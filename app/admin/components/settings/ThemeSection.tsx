@@ -195,7 +195,7 @@ const PRESET_OPTIONS = PRESET_IDS.map((value) => ({
 function PresetPreview({ value }: { value: string }) {
   const i = themeInfo(value);
   return (
-    <div className="preset-card-preview" data-frame={i.frame}>
+    <div className="preset-card-preview" data-frame={i.frame} aria-hidden="true">
       <div className="mini-header">
         <span className={`mini-specimen type-${i.type}`}>Aa</span>
         <span className="mini-line" />

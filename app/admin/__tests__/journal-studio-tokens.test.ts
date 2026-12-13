@@ -17,9 +17,13 @@ function ruleBody(css: string, selector: string): string {
 }
 
 describe('Journal Studio CSS theme tokens', () => {
-  it('defines light-mode admin surface tokens in tokens.css', () => {
+  it('defines light-mode admin surface and contrast tokens in tokens.css', () => {
     expect(tokensCss).toContain('--admin-bg-raised: #ffffff;');
     expect(tokensCss).toContain('--admin-text: #1a1a1a;');
+    expect(tokensCss).toContain('--admin-accent: #1d4ed8;');
+    expect(tokensCss).toContain('--admin-success: #166534;');
+    expect(tokensCss).toContain('--admin-warning: #92400e;');
+    expect(tokensCss).toContain('--admin-error: #b91c1c;');
   });
 
   it('does not reference the undefined --admin-surface token', () => {
@@ -40,5 +44,9 @@ describe('Journal Studio CSS theme tokens', () => {
     expect(rawEditor).toContain('background: var(--admin-bg-input);');
     expect(rawEditor).toContain('color: var(--admin-text);');
     expect(rawEditor).not.toContain('#f4f4f5');
+
+    const cardMeta = ruleBody(studioCss, '.journal-admin-card-meta');
+    expect(cardMeta).not.toContain('opacity:');
+    expect(cardMeta).toContain('color: var(--admin-text-secondary);');
   });
 });

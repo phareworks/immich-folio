@@ -63,11 +63,11 @@
   --admin-text-secondary: #555555;
   /* ≥4.6:1 on white and on #efefee; #888888 was 3.1–3.5:1. */
   --admin-text-muted: #6b6b6b;
-  --admin-accent: #2563eb;
+  --admin-accent: #1d4ed8;
   --admin-on-accent: #ffffff;
-  --admin-success: #16a34a;
-  --admin-warning: #b45309;
-  --admin-error: #dc2626;
+  --admin-success: #166534;
+  --admin-warning: #92400e;
+  --admin-error: #b91c1c;
   --admin-error-bg: #fef2f2;
   --admin-error-border: #fecaca;
   --admin-btn-primary-bg: #1a1a1a;

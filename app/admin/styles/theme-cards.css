@@ -392,13 +392,13 @@
 
 .btn-outline-danger {
   background: transparent;
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #ef4444;
+  border-color: color-mix(in srgb, var(--admin-error) 45%, transparent);
+  color: var(--admin-error);
 }
 
 .btn-outline-danger:hover {
-  background: rgba(239, 68, 68, 0.12);
-  border-color: #ef4444;
+  background: color-mix(in srgb, var(--admin-error) 12%, transparent);
+  border-color: var(--admin-error);
 }
 
 /* ── Theme Settings Section Upgrades ─────────────────────────── */
