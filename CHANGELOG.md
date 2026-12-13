@@ -7,6 +7,129 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases up to and including v0.9.2 are documented in the
 [GitHub releases](https://github.com/phareworks/immich-folio/releases).
 
+## [0.24.0] — 2026-12-13
+
+### Added
+
+- **Opt-in MapLibre GL JS 3D globe renderer for `/map`**
+  ([#946](https://github.com/phareworks/immich-folio/pull/946), closes
+  [#945](https://github.com/phareworks/immich-folio/issues/945)). Contributed by
+  [@fsx8](https://github.com/fsx8). Switch between the classic Leaflet flat map
+  and an interactive WebGL 3D globe with a live Globe/Mercator projection
+  toggle, dark and light mode styling, a self-hosted same-origin worker
+  (`/maplibre-gl-worker.mjs`), and the new **EOX Sentinel-2 Cloudless**
+  satellite basemap option (`eox-s2cloudless`).
+- **Six 3D album cover styles & two new theme presets (_Atelier_ & _Darkroom_)**
+  ([#967](https://github.com/phareworks/immich-folio/pull/967),
+  [#968](https://github.com/phareworks/immich-folio/pull/968)). Choose between
+  Acrylic Block, Acrylic + Stack, Archival Slipcase, Passepartout Fan, Acrylic
+  Scrub, and Light-Table Slides globally or per page, alongside two new dark and
+  light presets and a 6-language PDF Showbook generator.
+- **Journal Studio v2**
+  ([#964](https://github.com/phareworks/immich-folio/pull/964),
+  [#976](https://github.com/phareworks/immich-folio/pull/976), closes
+  [#970](https://github.com/phareworks/immich-folio/issues/970)). Overhauled
+  long-form story editor with Lighttable auto-compose, quiet-chrome canvas,
+  Filmstrip drag-and-drop with magnetic photo snap, CLIP search, `/` slash menu,
+  embedded live map, undo/redo, album memory, 1-click publish toggle, draft
+  live-link guard, list filters, `?new=1` entry dialog, and a multi-workflow
+  guide.
+- **Living-room slideshow, single-photo OG cards & Web Share in Lightbox**
+  ([#952](https://github.com/phareworks/immich-folio/pull/952),
+  [#953](https://github.com/phareworks/immich-folio/pull/953)). Play albums as a
+  hands-free slideshow with speed controls, shuffle, auto-hide chrome, and
+  Screen Wake Lock; share individual photos via Web Share or 1200×630 dynamic
+  Open Graph preview cards.
+- **Instant Share dialog with offline QR code**
+  ([#954](https://github.com/phareworks/immich-folio/pull/954)). Generate
+  offline Level-H QR codes (with optional site favicon) directly inside the
+  admin panel for albums, pages, and proofing links.
+- **Admin Settings editorial redesign & creator workflow polish**
+  ([#948](https://github.com/phareworks/immich-folio/pull/948),
+  [#975](https://github.com/phareworks/immich-folio/pull/975),
+  [#977](https://github.com/phareworks/immich-folio/pull/977),
+  [#978](https://github.com/phareworks/immich-folio/pull/978),
+  [#979](https://github.com/phareworks/immich-folio/pull/979),
+  [#980](https://github.com/phareworks/immich-folio/pull/980),
+  [#982](https://github.com/phareworks/immich-folio/pull/982), closes
+  [#934](https://github.com/phareworks/immich-folio/issues/934),
+  [#969](https://github.com/phareworks/immich-folio/issues/969),
+  [#971](https://github.com/phareworks/immich-folio/issues/971),
+  [#972](https://github.com/phareworks/immich-folio/issues/972),
+  [#973](https://github.com/phareworks/immich-folio/issues/973),
+  [#974](https://github.com/phareworks/immich-folio/issues/974),
+  [#981](https://github.com/phareworks/immich-folio/issues/981)):
+  - Editorial split-row redesign across all 8 Settings tabs, reload/cache
+    toasts, Escape-dismissible status dropdown, effective `SITE_URL` display,
+    and clean live theme-preview teardown on unmount or discard.
+  - Floating Settings `SaveBar` now includes an **Abort Changes** button while
+    dirty and a **↗ Visit Page** link (`/?fresh=1` in a new tab) right after
+    saving, plus a dirty-state tooltip on the PageBuilder preview link.
+  - Multi-select `AlbumPicker`, UUID pickers in About/Proofing, live cover
+    focal-point preview in `AlbumDrawer`, and PageBuilder URL sync across tabs
+    and drawers.
+  - Editable Proofing sessions with `AlbumPicker`; Messages inbox with
+    unread filter, mark-all-read, and copy-email action.
+  - InstallWizard upfront config/env detection, admin-disabled copy, album
+    thumbnails, and select-all toggle.
+  - Localized `AdminDiagnosticBanner`, locale-aware date formatting
+    (`dateLocale`), German glossary alignment, and updated help text across all
+    6 admin languages.
+
+### Changed
+
+- **Unified editorial visuals & brand artwork**
+  ([#955](https://github.com/phareworks/immich-folio/pull/955),
+  [#963](https://github.com/phareworks/immich-folio/pull/963)). New brand icons,
+  monochrome editorial 404/login visuals, OG backdrop, and architecture &
+  darkroom workflow diagrams.
+- **Frontend performance & architecture refactor**
+  ([#960](https://github.com/phareworks/immich-folio/pull/960),
+  [#961](https://github.com/phareworks/immich-folio/pull/961)). Split client
+  i18n bundles, lazy-loaded Lightbox and PageBuilder modals, removed unnecessary
+  client directives on icons, prioritized LCP images, unified journal auth, and
+  shared markdown backup helpers.
+- **Dependencies & repository home**
+  ([#941](https://github.com/phareworks/immich-folio/pull/941),
+  [#942](https://github.com/phareworks/immich-folio/pull/942),
+  [#943](https://github.com/phareworks/immich-folio/pull/943),
+  [#949](https://github.com/phareworks/immich-folio/pull/949),
+  [#950](https://github.com/phareworks/immich-folio/pull/950)). Updated Next.js
+  to 16.4.6, React to 19.3.1, Prettier to 3.10.2, `eslint-config-prettier` to
+  10.1.9, and `@types/leaflet` to 1.9.23; updated GitHub and GHCR URLs to
+  `phareworks/immich-folio`.
+
+### Fixed
+
+- **Light & Dark mode contrast across Journal Studio and Admin UI**
+  ([#983](https://github.com/phareworks/immich-folio/pull/983)). Replaced
+  undefined `--admin-surface` dark fallbacks and dark-only overlays in Journal
+  Studio modals, editor topbar, raw Markdown editor, and cards with adaptive
+  `--admin-*` tokens; removed parent `opacity` dimming on Journal status pills,
+  subpage descriptions, and theme preset specs; calibrated light-mode
+  accent/status tokens (`--admin-accent`, `--admin-success`, `--admin-warning`,
+  `--admin-error`) to clear WCAG AA `4.5:1`; and fixed overlay action button
+  contrast in light mode.
+
+### Security
+
+- **Media proxy, metadata scrubbing & Docker hardening**
+  ([#957](https://github.com/phareworks/immich-folio/pull/957),
+  [#958](https://github.com/phareworks/immich-folio/pull/958),
+  [#959](https://github.com/phareworks/immich-folio/pull/959)). Enforced
+  private `no-store` media caching and hardened video range handling; hardened
+  XMP default namespaces, TIFF SubIFDs, PNG/WebP scrubbing, MP4 GPS tracks, and
+  download safety; ignored proxy headers when `TRUSTED_PROXY_HOPS=0`, added
+  auth rate-limit tests, and hardened Docker defaults.
+
+### Internal
+
+- Included API routes in Vitest coverage and added route tests for install,
+  backups, map, and fonts
+  ([#962](https://github.com/phareworks/immich-folio/pull/962)).
+- Removed `.jules/sentinel.md` and unused `pnpm-lock.yaml`
+  ([#939](https://github.com/phareworks/immich-folio/pull/939)).
+
 ## [0.23.0] — 2026-11-27
 
 ### Added
