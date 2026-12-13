@@ -422,7 +422,7 @@ export const settings: AdminDictionary['settings'] = {
     watermarkTitle: 'Dynamisches Wasserzeichen',
     watermarkSub: 'Copyright-Text über die Bilder in der Lightbox legen.',
     watermarkEnable: 'Wasserzeichen aktivieren',
-    watermarkEnableDesc: 'Legt einen Copyright-Text über die Bildansichten des Portfolios',
+    watermarkEnableDesc: 'Legt einen Copyright-Text über die Bilder in der Lightbox',
     watermarkText: 'Text des Wasserzeichens',
     position: 'Position',
     positionAria: 'Position des Wasserzeichens',

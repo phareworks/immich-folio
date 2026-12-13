@@ -228,7 +228,7 @@ export const pages: AdminDictionary['pages'] = {
       'Remplace le style de présentation 3D des couvertures d’albums uniquement sur cette page.',
     photoGrid: 'Grille des photos (albums de cette page)',
     photoGridHint:
-      'La disposition des photos à l’intérieur de chaque album de cette page. Laissez les deux champs vides pour suivre Paramètres › Grille ; un album peut toujours la remplacer dans gallery.yaml.',
+      'La disposition des photos à l’intérieur de chaque album de cette page. Laissez les deux champs vides pour suivre Paramètres › Grille ; un album peut toujours remplacer la mise en page dans ses détails (ou colonnes et espacement dans gallery.yaml).',
     essayHeading: 'Éditeur de récit',
     essayIntro:
       'Composez visuellement du texte, des citations et des photos larges ou pleine largeur.',

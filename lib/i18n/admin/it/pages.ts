@@ -223,7 +223,7 @@ export const pages: AdminDictionary['pages'] = {
       'Sostituisce lo stile di presentazione 3D delle copertine degli album solo in questa pagina.',
     photoGrid: 'Griglia delle foto (album di questa pagina)',
     photoGridHint:
-      'Come sono disposte le foto dentro ogni album di questa pagina. Lascia vuoti entrambi i campi per seguire Impostazioni › Griglia; un singolo album può comunque modificarlo in gallery.yaml.',
+      'Come sono disposte le foto dentro ogni album di questa pagina. Lascia vuoti entrambi i campi per seguire Impostazioni › Griglia; un singolo album può comunque modificare il layout nei dettagli dell’album (o colonne e spaziatura in gallery.yaml).',
     essayHeading: 'Editor dei racconti',
     essayIntro: 'Componi visivamente testo, citazioni e foto larghe o a tutta pagina.',
     essayPickerTitle: 'Seleziona una foto per il racconto',

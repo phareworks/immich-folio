@@ -131,4 +131,31 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearing: 'Wird neu geladen…',
     clearCache: 'Neu laden',
   },
+
+  banner: {
+    heading: 'Admin-Diagnose: Seite mit 0 Fotos geladen',
+    leadPath: (path: string) => `Die Seite ${path} ist in deiner Galerie-Konfiguration aktiv`,
+    leadAlbums: (count: number) =>
+      ` mit ${count} ${count === 1 ? 'konfiguriertem Album' : 'konfigurierten Alben'}`,
+    leadEnd: ', aber Immich hat keine zugänglichen Alben oder Fotos zurückgeliefert.',
+    checklistTitle: 'Mögliche Ursachen & Checkliste:',
+    causeVisibilityTitle: 'Albumzugriff in Immich:',
+    causeVisibilityDetail:
+      'Prüfe, ob die konfigurierten Alben in Immich noch existieren und mit dem aktuellen API-Schlüssel lesbar sind.',
+    causeCacheTitle: 'Cache-Verzögerung:',
+    causeCacheDetail:
+      'Wenn du das Album gerade erst hinzugefügt oder Berechtigungen geändert hast, nutze „Neu laden (ohne Cache)“.',
+    causeUuidTitle: 'Album-UUID:',
+    causeUuidDetail:
+      'Prüfe im Seiten-Builder, ob die Album-UUID exakt der Immich-Album-ID entspricht.',
+    reloadFresh: 'Neu laden (ohne Cache)',
+    openPages: 'Seiten-Builder öffnen',
+    backToGallery: 'Zurück zur Galerie',
+    reasonAlbumNotFound: (albumSlug: string) =>
+      `Album „${albumSlug}“ wurde nicht gefunden oder lieferte keine Fotos von Immich.`,
+    reasonSingleAlbumEmpty: (albumName: string) =>
+      `Einzelalbum „${albumName}“ wurde nicht gefunden oder lieferte 0 Fotos.`,
+    reasonStandaloneNotFound: (slug: string) =>
+      `Eigenständiger Album-Slug „${slug}“ wurde in den veröffentlichten Immich-Alben nicht gefunden.`,
+  },
 };

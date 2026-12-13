@@ -118,4 +118,31 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearing: 'Herladen…',
     clearCache: 'Herladen',
   },
+
+  banner: {
+    heading: 'Beheerdersdiagnose: pagina geladen met 0 foto’s',
+    leadPath: (path: string) => `De pagina ${path} is actief in je galerijconfiguratie`,
+    leadAlbums: (count: number) =>
+      ` met ${count} ${count === 1 ? 'geconfigureerd album' : 'geconfigureerde albums'}`,
+    leadEnd: ', maar Immich gaf geen toegankelijke albums of bestanden terug.',
+    checklistTitle: 'Mogelijke oorzaken & checklist:',
+    causeVisibilityTitle: 'Albumtoegang in Immich:',
+    causeVisibilityDetail:
+      'Controleer of de geconfigureerde albums nog in Immich bestaan en leesbaar zijn met de huidige API-sleutel.',
+    causeCacheTitle: 'Cache-vertraging:',
+    causeCacheDetail:
+      'Heb je het album net toegevoegd of rechten gewijzigd, klik dan hieronder op Opnieuw laden zonder cache.',
+    causeUuidTitle: 'Album-UUID:',
+    causeUuidDetail:
+      'Controleer in de Paginabouwer of de album-UUID overeenkomt met het Immich-album-ID.',
+    reloadFresh: 'Opnieuw laden (?fresh=1)',
+    openPages: 'Paginabouwer openen',
+    backToGallery: 'Terug naar galerij',
+    reasonAlbumNotFound: (albumSlug: string) =>
+      `Album “${albumSlug}” is niet gevonden of gaf geen bestanden terug vanuit Immich.`,
+    reasonSingleAlbumEmpty: (albumName: string) =>
+      `Het losse album “${albumName}” is niet gevonden of gaf 0 bestanden terug.`,
+    reasonStandaloneNotFound: (slug: string) =>
+      `De losse album-slug “${slug}” is niet gevonden in de gepubliceerde Immich-albums.`,
+  },
 };

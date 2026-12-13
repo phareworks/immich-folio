@@ -61,7 +61,8 @@ function greeting(t: AdminDictionary['shell']['overview']): string {
 }
 
 export default function AdminOverview() {
-  const t = useAdminDictionary().shell.overview;
+  const dict = useAdminDictionary();
+  const t = dict.shell.overview;
   const [data, setData] = useState<OverviewData | null>(null);
 
   useEffect(() => {
@@ -201,7 +202,9 @@ export default function AdminOverview() {
           </Link>
           <Link href="/admin/analytics" className="overview-stat">
             <span className="overview-stat-label">{t.views7}</span>
-            <span className="overview-stat-value">{data ? views7.toLocaleString() : '–'}</span>
+            <span className="overview-stat-value">
+              {data ? views7.toLocaleString(dict.dateLocale) : '–'}
+            </span>
             <span className="overview-stat-note">{t.cookieless}</span>
           </Link>
         </div>

@@ -409,7 +409,9 @@ export default function DiagnosticsView() {
       <PageHeader
         kicker={t.header.kicker}
         title={headline}
-        description={ranAt ? t.header.lastRun(ranAt.toLocaleString()) : t.header.running}
+        description={
+          ranAt ? t.header.lastRun(ranAt.toLocaleString(dict.dateLocale)) : t.header.running
+        }
         actions={
           <>
             <button className="admin-btn admin-btn-sm" onClick={run} disabled={loading}>
@@ -461,7 +463,9 @@ export default function DiagnosticsView() {
           <span className="diag-vital-val">{status?.backups?.count ?? '—'}</span>
           <span className="diag-vital-meta">
             {status?.backups?.lastBackup
-              ? t.vitals.latest(new Date(status.backups.lastBackup).toLocaleDateString())
+              ? t.vitals.latest(
+                  new Date(status.backups.lastBackup).toLocaleDateString(dict.dateLocale),
+                )
               : t.vitals.noneYet}
           </span>
         </div>

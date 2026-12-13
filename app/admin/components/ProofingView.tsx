@@ -28,10 +28,10 @@ type Download = AdminProofSession['download'];
 /** In the order the download select offers them. */
 const DOWNLOADS: Download[] = ['none', 'selection', 'album'];
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: string | null, dateLocale: string): string {
   if (!iso) return '—';
   const date = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(dateLocale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 /** Changes; the loads go through useAdminFetch. */
@@ -44,7 +44,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 function CreateForm({ onCreated }: { onCreated: () => void }) {
-  const p = useAdminDictionary().visitors.proofing;
+  const dict = useAdminDictionary();
+  const p = dict.visitors.proofing;
   const t = p.create;
   const albumsLoad = useAdminFetch<{ albums: AlbumOption[] }>('/api/admin/albums');
   const albums = useMemo(
@@ -190,7 +191,8 @@ function SessionCard({
   onToggle: () => void;
   onChanged: () => void;
 }) {
-  const p = useAdminDictionary().visitors.proofing;
+  const dict = useAdminDictionary();
+  const p = dict.visitors.proofing;
   const t = p.card;
   // Fetched again when the client changes the selection or submits it.
   const picksLoad = useAdminFetch<{ picks: AdminProofPick[] }>(
@@ -260,8 +262,8 @@ function SessionCard({
   const summary = [
     session.albumName ?? t.albumMissing,
     t.selected(session.selected, session.albumAssetCount),
-    t.created(formatDate(session.createdAt)),
-    ...(session.expiresOn ? [t.validUntil(formatDate(session.expiresOn))] : []),
+    t.created(formatDate(session.createdAt, dict.dateLocale)),
+    ...(session.expiresOn ? [t.validUntil(formatDate(session.expiresOn, dict.dateLocale))] : []),
   ].join(' · ');
 
   return (
@@ -277,7 +279,9 @@ function SessionCard({
           <p className="analytics-subtitle">{summary}</p>
           <p className="analytics-subtitle">
             {downloadsText}
-            {session.submittedAt ? ` · ${t.submitted(formatDate(session.submittedAt))}` : ''}
+            {session.submittedAt
+              ? ` · ${t.submitted(formatDate(session.submittedAt, dict.dateLocale))}`
+              : ''}
           </p>
         </div>
         <div className="proofing-card-actions">

@@ -22,8 +22,9 @@ export const system: AdminDictionary['system'] = {
       shortcutSlideshow:
         'Wisselt tussen uit, 3 s, 5 s, 10 s en weer uit. Elke pijltoets of veegbeweging stopt de diavoorstelling.',
       shortcutCopyLink:
-        'Kopieert een link naar de foto op het scherm. De link volgt de positie: als je het album herschikt, verandert de foto waar hij uitkomt.',
-      shortcutDownload: 'Alleen voor albums met download: true in gallery.yaml.',
+        'Kopieert een stabiele link naar de foto op het scherm — blijft geldig, ook als je het album herschikt.',
+      shortcutDownload:
+        'Alleen voor albums waarbij originele downloads zijn ingeschakeld onder Pagina’s › Albumdetails.',
       shortcutZoom:
         'Alleen waar fotozoom aanstaat (in de instellingen, op de pagina of het album) en de foto een bron op volledige resolutie heeft.',
       shortcutZoomReset:

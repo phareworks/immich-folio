@@ -40,7 +40,8 @@ function replyHref(m: ContactMessage, t: AdminDictionary['visitors']['messages']
 }
 
 export default function MessagesView() {
-  const v = useAdminDictionary().visitors;
+  const dict = useAdminDictionary();
+  const v = dict.visitors;
   const t = v.messages;
   const confirm = useConfirm();
   const notify = useNotify();
@@ -164,7 +165,7 @@ export default function MessagesView() {
                   </span>
                   <span className="messages-preview">{m.message.slice(0, 120)}</span>
                   <time className="messages-date" dateTime={m.receivedAt}>
-                    {new Date(m.receivedAt).toLocaleString()}
+                    {new Date(m.receivedAt).toLocaleString(dict.dateLocale)}
                   </time>
                 </button>
                 {expanded && (
