@@ -16,8 +16,8 @@ export const settings: AdminDictionary['settings'] = {
       general: 'General',
       theme: 'Tema',
       grid: 'Cuadrícula',
-      footer: 'Pie de página',
-      legal: 'Información legal',
+      footer: 'Navegación y pie de página',
+      legal: 'Contacto y legal',
       seo: 'SEO',
       security: 'Seguridad y protección',
       about: 'Sobre mí',
@@ -205,6 +205,10 @@ export const settings: AdminDictionary['settings'] = {
       'Preajustes como {editorial}, {minimal} y {classic} usan fondos claros y cálidos en tono crema en el modo claro, y carbón en el modo oscuro.',
     lightMode: 'Modo claro (crema / beis)',
     darkMode: 'Modo oscuro (carbón)',
+    adminPreviewTitle: 'Modo de vista previa admin',
+    adminPreviewBadge: 'Solo navegador · sin guardar',
+    adminPreviewDesc:
+      'Cambia la vista previa clara u oscura en tu navegador sin modificar el modo predeterminado para visitantes.',
     accentTitle: 'Color de acento',
     accentSub: 'Elige un color de acento principal para enlaces, botones y resaltados.',
     /** Tooltips on the accent colour swatches. */

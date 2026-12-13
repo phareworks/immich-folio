@@ -117,5 +117,8 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       'Albumlijsten en fotometadata uit Immich. Herladen leegt de cache en leest de configuratie opnieuw in; de volgende paginaweergaven zijn trager, verder niets.',
     clearing: 'Herladen…',
     clearCache: 'Herladen',
+    clearCacheSuccess: 'Cache geleegd en configuratie herladen.',
+    clearCacheFailed: (status: number) => `Cache legen mislukt (HTTP ${status}).`,
+    clearCacheNetworkError: 'Kan de server niet bereiken om de cache te legen.',
   },
 };

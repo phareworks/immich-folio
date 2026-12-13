@@ -13,8 +13,8 @@ export const settings: AdminDictionary['settings'] = {
       general: 'Algemeen',
       theme: 'Thema',
       grid: 'Raster',
-      footer: 'Voettekst',
-      legal: 'Juridisch',
+      footer: 'Navigatie en voettekst',
+      legal: 'Contact en juridisch',
       seo: 'SEO',
       security: 'Beveiliging & bescherming',
       about: 'Over mij',
@@ -197,6 +197,10 @@ export const settings: AdminDictionary['settings'] = {
       'Voorinstellingen als {editorial}, {minimal} & {classic} hebben in de lichte modus warme, lichte crèmetinten als achtergrond en in de donkere modus antraciet.',
     lightMode: 'Lichte modus (crème / beige)',
     darkMode: 'Donkere modus (antraciet)',
+    adminPreviewTitle: 'Beheerders-voorvertoning',
+    adminPreviewBadge: 'Alleen browser · niet opgeslagen',
+    adminPreviewDesc:
+      'Schakelt het lichte/donkere voorbeeld alleen in deze browser om, zonder de bezoekersstandaard hierboven te wijzigen.',
     accentTitle: 'Accentkleur',
     accentSub: 'Kies een accentkleur voor links, knoppen en markeringen.',
     swatches: {

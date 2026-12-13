@@ -60,6 +60,8 @@ export const shell: AdminDictionary['shell'] = {
     reload: 'Herladen',
     reloadTitle: 'Configuratie herladen en cache legen',
     reloadFailed: (status: number) => `Herladen mislukt (HTTP ${status}).`,
+    reloadSuccess: 'Configuratie herladen en cache geleegd.',
+    reloadNetworkError: 'Kan de server niet bereiken om te herladen.',
     signOut: 'Afmelden',
   },
 
@@ -87,6 +89,7 @@ export const shell: AdminDictionary['shell'] = {
     cacheItems: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
     version: 'Versie',
     updateAvailable: (version: string) => `Versie ${version} is beschikbaar`,
+    openDiagnostics: 'Diagnostiek openen →',
   },
 
   health: {

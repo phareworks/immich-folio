@@ -19,10 +19,11 @@ export default function SeoSection({
   const t = dict.settings.seo;
   const v3 = dict.settings.editor.v3;
 
+  const envFallback = siteUrlInfo?.source === 'env' ? siteUrlInfo.effective : null;
   const templateFallback = `%s | ${settings.seo?.title || settings.title || t.titleTemplateFallback}`;
   const previewTitle = settings.seo?.title || settings.title || t.snippetTitle;
   const previewDesc = settings.seo?.description || settings.subtitle || t.snippetDesc;
-  const previewUrl = settings.url?.trim() || siteUrlInfo?.effective || 'https://yourportfolio.com';
+  const previewUrl = settings.url?.trim() || envFallback || 'https://yourportfolio.com';
 
   return (
     <div className="settings-panel v3-panel">
@@ -77,10 +78,18 @@ export default function SeoSection({
               id="seo-site-url"
               value={settings.url || ''}
               onChange={(e) => update('url', e.target.value)}
-              placeholder="https://folio.example"
+              placeholder={envFallback || 'https://folio.example'}
               aria-invalid={fieldErrors?.url ? true : undefined}
               aria-describedby={fieldErrors?.url ? 'seo-site-url-error' : 'seo-site-url-hint'}
             />
+            {envFallback && !settings.url?.trim() && (
+              <p className="admin-hint">
+                {rich(t.siteUrlFromEnv, {
+                  variable: <code>SITE_URL</code>,
+                  value: <code>{envFallback}</code>,
+                })}
+              </p>
+            )}
             <FieldError id="seo-site-url-error" message={fieldErrors?.url} />
           </div>
 

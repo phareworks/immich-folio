@@ -14,8 +14,8 @@ export const settings = {
       general: 'General',
       theme: 'Theme',
       grid: 'Grid',
-      footer: 'Footer',
-      legal: 'Legal',
+      footer: 'Navigation & Footer',
+      legal: 'Contact & Legal',
       seo: 'SEO',
       security: 'Security & Protection',
       about: 'About',
@@ -199,6 +199,10 @@ export const settings = {
       'Presets like {editorial}, {minimal} & {classic} feature warm light/cream backgrounds in Light Mode and charcoal in Dark Mode.',
     lightMode: 'Light Mode (Cream / Beige)',
     darkMode: 'Dark Mode (Charcoal)',
+    adminPreviewTitle: 'Admin Preview Mode',
+    adminPreviewBadge: 'Browser only · not saved',
+    adminPreviewDesc:
+      'Switches the light/dark preview for your current browser without changing the visitor default above.',
     accentTitle: 'Accent Color',
     accentSub: 'Pick a primary accent color for links, buttons, and highlights.',
     /** Tooltips on the accent colour swatches. */

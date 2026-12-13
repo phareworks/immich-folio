@@ -120,5 +120,8 @@ export const diagnostics = {
       'Album lists and photo metadata from Immich. Reloading clears it and re-reads the config; the next page views are slower, nothing else.',
     clearing: 'Reloading…',
     clearCache: 'Reload',
+    clearCacheSuccess: 'Cache cleared and config reloaded.',
+    clearCacheFailed: (status: number) => `Could not clear cache (HTTP ${status}).`,
+    clearCacheNetworkError: 'Could not reach the server to clear cache.',
   },
 };

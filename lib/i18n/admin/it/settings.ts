@@ -15,8 +15,8 @@ export const settings: AdminDictionary['settings'] = {
       general: 'Generale',
       theme: 'Tema',
       grid: 'Griglia',
-      footer: 'Piè di pagina',
-      legal: 'Note legali',
+      footer: 'Navigazione e piè di pagina',
+      legal: 'Contatti e note legali',
       seo: 'SEO',
       security: 'Sicurezza e protezione',
       about: 'Chi sono',
@@ -201,6 +201,10 @@ export const settings: AdminDictionary['settings'] = {
       'Preset come {editorial}, {minimal} e {classic} hanno sfondi caldi chiari/crema in modalità chiara e antracite in modalità scura.',
     lightMode: 'Modalità chiara (crema / beige)',
     darkMode: 'Modalità scura (antracite)',
+    adminPreviewTitle: 'Modalità anteprima admin',
+    adminPreviewBadge: 'Solo browser · non salvato',
+    adminPreviewDesc:
+      'Cambia l’anteprima chiara/scura solo in questo browser senza modificare il valore predefinito per i visitatori.',
     accentTitle: 'Colore d’accento',
     accentSub: 'Scegli un colore d’accento per link, pulsanti ed evidenziazioni.',
     swatches: {

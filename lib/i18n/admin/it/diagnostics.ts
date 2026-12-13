@@ -121,5 +121,8 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       'Elenchi degli album e metadati delle foto da Immich. Ricaricare svuota la cache e rilegge la configurazione; le prossime visualizzazioni sono più lente, nient’altro.',
     clearing: 'Ricaricamento…',
     clearCache: 'Ricarica',
+    clearCacheSuccess: 'Cache svuotata e configurazione ricaricata.',
+    clearCacheFailed: (status: number) => `Impossibile svuotare la cache (HTTP ${status}).`,
+    clearCacheNetworkError: 'Impossibile raggiungere il server per svuotare la cache.',
   },
 };
