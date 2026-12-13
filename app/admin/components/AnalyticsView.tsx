@@ -27,7 +27,8 @@ interface AnalyticsData {
 }
 
 export default function AnalyticsView() {
-  const v = useAdminDictionary().visitors;
+  const dict = useAdminDictionary();
+  const v = dict.visitors;
   const t = v.analytics;
   const analytics = useAdminFetch<AnalyticsData>('/api/admin/analytics');
   const data = analytics.data;
@@ -83,7 +84,7 @@ export default function AnalyticsView() {
       <div className="analytics-metrics-grid">
         <div className="metric-card">
           <span className="metric-label">{t.totalViews}</span>
-          <span className="metric-value">{totalViews.toLocaleString()}</span>
+          <span className="metric-value">{totalViews.toLocaleString(dict.dateLocale)}</span>
           <span className="metric-sub">{t.lifetime}</span>
         </div>
         <div className="metric-card">

@@ -133,4 +133,31 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearCacheFailed: (status: number) => `No se pudo vaciar la caché (HTTP ${status}).`,
     clearCacheNetworkError: 'No se pudo conectar con el servidor para vaciar la caché.',
   },
+
+  banner: {
+    heading: 'Diagnóstico admin: página cargada con 0 fotos',
+    leadPath: (path: string) => `La página ${path} está activa en la configuración de la galería`,
+    leadAlbums: (count: number) =>
+      ` con ${count} ${count === 1 ? 'álbum configurado' : 'álbumes configurados'}`,
+    leadEnd: ', pero Immich no devolvió álbumes ni recursos accesibles.',
+    checklistTitle: 'Posibles causas y lista de comprobación:',
+    causeVisibilityTitle: 'Acceso al álbum en Immich:',
+    causeVisibilityDetail:
+      'Comprueba que los álbumes configurados sigan existiendo en Immich y sean legibles con la clave API actual.',
+    causeCacheTitle: 'Retardo de caché:',
+    causeCacheDetail:
+      'Si acabas de añadir el álbum o cambiar permisos, usa «Recargar sin caché» abajo.',
+    causeUuidTitle: 'UUID del álbum:',
+    causeUuidDetail:
+      'Comprueba en el editor de páginas que el UUID coincide con el ID del álbum en Immich.',
+    reloadFresh: 'Recargar sin caché (?fresh=1)',
+    openPages: 'Abrir editor de páginas',
+    backToGallery: 'Volver a la galería',
+    reasonAlbumNotFound: (albumSlug: string) =>
+      `No se encontró el álbum «${albumSlug}» o no devolvió recursos de Immich.`,
+    reasonSingleAlbumEmpty: (albumName: string) =>
+      `El álbum único «${albumName}» no se encontró o devolvió 0 recursos.`,
+    reasonStandaloneNotFound: (slug: string) =>
+      `El slug de álbum independiente «${slug}» no se encontró entre los álbumes publicados de Immich.`,
+  },
 };

@@ -164,6 +164,7 @@ export default function PageBuilder() {
   // Logout (#592). `serverState` is what a discard goes back to.
   const draft = useDraft<GalleryState>('page-builder', gallery, dirty);
   const serverState = useRef<GalleryState | null>(null);
+  const hydratedRef = useRef(false);
   /** gallery.yaml as loaded, sent back on save so a change elsewhere is caught (#601). */
   const versionRef = useRef<string | null>(null);
   const versionedSave = useVersionedSave();
@@ -229,11 +230,15 @@ export default function PageBuilder() {
       serverState.current = parsed;
       setSavedGallery(parsed);
       const restored = draft.load(JSON.stringify(parsed));
-      setGallery(restored ?? parsed);
+      const initialState = restored ?? parsed;
+      setGallery(initialState);
       // Not merely "set when restored": on a reload after a backup restore the
       // editor may have been dirty, and now shows the server state.
       setDirty(restored !== null);
-      openAlbumFromLink(restored ?? parsed);
+
+      const initialParams = new URLSearchParams(window.location.search);
+      const hasDeepLink = initialParams.has('album') || initialParams.has('page');
+      openAlbumFromLink(initialState);
 
       // A failed album list is survivable — it only empties the picker, and
       // saving with it empty changes nothing in gallery.yaml. It is said,
@@ -250,6 +255,20 @@ export default function PageBuilder() {
         notify('error', t.pageListFailed(pagesRes.error));
       }
       openPageFromLink();
+
+      if (!hydratedRef.current && !hasDeepLink) {
+        const subpageParam = initialParams.get('subpage');
+        const viewParam = initialParams.get('view');
+        if (subpageParam) {
+          const matchIdx = initialState.subpages.findIndex(
+            (sp) => slugify(sp.name) === subpageParam,
+          );
+          if (matchIdx !== -1) setExpandedSubpage(matchIdx);
+        } else if (viewParam === 'albums') {
+          setOverview('albums');
+        }
+      }
+      hydratedRef.current = true;
     } catch (err) {
       console.error('Failed to load admin data:', err);
       setLoadError(err instanceof Error ? err.message : t.loadFailed);
@@ -301,6 +320,33 @@ export default function PageBuilder() {
     setExpandedSubpage(null);
     setSelectedPage(slug);
   }
+
+  // Keep active PageBuilder selection in sync with the URL so a browser reload
+  // stays on the current page, subpage, or standalone albums view.
+  useEffect(() => {
+    if (!hydratedRef.current || loading || loadError || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('page');
+    params.delete('subpage');
+    params.delete('view');
+
+    if (selectedPage !== null) {
+      params.set('page', selectedPage);
+    } else if (expandedSubpage !== null) {
+      const sp = gallery.subpages[expandedSubpage];
+      const spSlug = sp ? slugify(sp.name) : '';
+      if (spSlug) params.set('subpage', spSlug);
+    } else if (overview === 'albums') {
+      params.set('view', 'albums');
+    }
+
+    const query = params.toString();
+    const nextUrl = window.location.pathname + (query ? `?${query}` : '');
+    const currentUrl = window.location.pathname + window.location.search;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [loading, loadError, selectedPage, expandedSubpage, overview, gallery.subpages]);
 
   function discardDraft() {
     draft.discard();
@@ -952,7 +998,7 @@ export default function PageBuilder() {
             </div>
             <button
               type="button"
-              className={`pb-row-main pb-row-solo ${expandedSubpage === null && overview === 'hero' ? 'active' : ''}`}
+              className={`pb-row-main pb-row-solo ${selectedPage === null && expandedSubpage === null && overview === 'hero' ? 'active' : ''}`}
               onClick={() => selectOverview('hero')}
             >
               <span className="pb-row-thumb">
@@ -1069,7 +1115,7 @@ export default function PageBuilder() {
             </div>
             <button
               type="button"
-              className={`pb-row-main pb-row-solo ${expandedSubpage === null && overview === 'albums' ? 'active' : ''}`}
+              className={`pb-row-main pb-row-solo ${selectedPage === null && expandedSubpage === null && overview === 'albums' ? 'active' : ''}`}
               onClick={() => selectOverview('albums')}
             >
               <span className="pb-row-thumb">

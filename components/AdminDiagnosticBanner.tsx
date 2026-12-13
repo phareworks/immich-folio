@@ -1,11 +1,14 @@
 import Link from 'next/link';
-import { IconRefresh } from './Icons';
+import { IconGear, IconRefresh } from './Icons';
+import { adminEn } from '@/lib/i18n/admin/en';
+import type { AdminDictionary } from '@/lib/i18n/admin';
 
 interface AdminDiagnosticBannerProps {
   slug: string;
   subpageName?: string;
   configuredAlbumCount?: number;
   reason?: string;
+  dict?: AdminDictionary['diagnostics']['banner'];
 }
 
 export function AdminDiagnosticBanner({
@@ -13,128 +16,64 @@ export function AdminDiagnosticBanner({
   subpageName,
   configuredAlbumCount = 0,
   reason,
+  dict = adminEn.diagnostics.banner,
 }: AdminDiagnosticBannerProps) {
+  const pathLabel = subpageName ? `/${slug} (“${subpageName}”)` : `/${slug}`;
+
   return (
-    <div
-      style={{
-        maxWidth: '680px',
-        margin: '60px auto',
-        padding: '24px',
-        borderRadius: '12px',
-        backgroundColor: '#1c1c1e',
-        border: '1px solid #333336',
-        color: '#f2f2f7',
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-        <span style={{ fontSize: '24px' }}>⚠️</span>
-        <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#ffd60a' }}>
-          Admin Diagnostic: Subpage loaded with 0 photos
-        </h2>
+    <div className="admin-diagnostic-banner" role="region" aria-label={dict.heading}>
+      <div className="admin-diagnostic-banner__header">
+        <svg
+          width={20}
+          height={20}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="svg-icon admin-diagnostic-banner__icon"
+          aria-hidden="true"
+        >
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+          <path d="M12 9v4" />
+          <path d="M12 17h.01" />
+        </svg>
+        <h2>{dict.heading}</h2>
       </div>
 
-      <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#aeaeb2', margin: '0 0 16px 0' }}>
-        The subpage <strong>/{slug}</strong> {subpageName ? `("${subpageName}")` : ''} is active in{' '}
-        <code style={{ background: '#2c2c2e', padding: '2px 6px', borderRadius: '4px' }}>
-          gallery.yaml
-        </code>
-        {configuredAlbumCount > 0 ? `, and configured with ${configuredAlbumCount} album(s)` : ''},
-        but Immich returned no accessible albums or assets.
+      <p className="admin-diagnostic-banner__lead">
+        {dict.leadPath(pathLabel)}
+        {configuredAlbumCount > 0 ? dict.leadAlbums(configuredAlbumCount) : ''}
+        {dict.leadEnd}
       </p>
 
-      {reason && (
-        <div
-          style={{
-            background: '#2c2c2e',
-            padding: '12px',
-            borderRadius: '6px',
-            fontSize: '13px',
-            color: '#ff9f0a',
-            marginBottom: '16px',
-          }}
-        >
-          {reason}
-        </div>
-      )}
+      {reason && <div className="admin-diagnostic-banner__reason">{reason}</div>}
 
-      <div style={{ marginBottom: '20px' }}>
-        <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', color: '#f2f2f7' }}>
-          Possible Causes & Checklist:
-        </h4>
-        <ul
-          style={{
-            margin: 0,
-            paddingLeft: '20px',
-            fontSize: '13px',
-            color: '#d1d1d6',
-            lineHeight: 1.8,
-          }}
-        >
+      <div className="admin-diagnostic-banner__checklist">
+        <h3>{dict.checklistTitle}</h3>
+        <ul>
           <li>
-            <strong>Album visibility in Immich:</strong> Sharing controls whether other Immich users
-            can see an album. Folio can list and publish any album from this account, so check the
-            gallery configuration before exposing one.
+            <strong>{dict.causeVisibilityTitle}</strong> {dict.causeVisibilityDetail}
           </li>
           <li>
-            <strong>Cache Lag:</strong> If you just added the album or changed permissions, click{' '}
-            <em>Force Reload Fresh</em> below.
+            <strong>{dict.causeCacheTitle}</strong> {dict.causeCacheDetail}
           </li>
           <li>
-            <strong>Album UUID:</strong> Check if the album UUID in your Page Builder matches the
-            exact Immich Album ID.
+            <strong>{dict.causeUuidTitle}</strong> {dict.causeUuidDetail}
           </li>
         </ul>
       </div>
 
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-        <a
-          href={`/${slug}?fresh=1`}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '6px',
-            backgroundColor: '#0a84ff',
-            color: '#ffffff',
-            textDecoration: 'none',
-            fontSize: '13px',
-            fontWeight: 500,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <IconRefresh size={14} aria-hidden="true" /> Force Reload Fresh (?fresh=1)
+      <div className="admin-diagnostic-banner__actions">
+        <a href={`/${slug}?fresh=1`} className="empty-state__button">
+          <IconRefresh size={14} aria-hidden="true" /> {dict.reloadFresh}
         </a>
-        <Link
-          href="/admin"
-          style={{
-            padding: '8px 16px',
-            borderRadius: '6px',
-            backgroundColor: '#2c2c2e',
-            color: '#f2f2f7',
-            border: '1px solid #3a3a3c',
-            textDecoration: 'none',
-            fontSize: '13px',
-            fontWeight: 500,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          ⚙️ Open Page Builder (/admin)
+        <Link href="/admin/pages" className="empty-state__button empty-state__button--quiet">
+          <IconGear size={14} aria-hidden="true" /> {dict.openPages}
         </Link>
-        <Link
-          href="/"
-          style={{
-            padding: '8px 16px',
-            borderRadius: '6px',
-            color: '#8e8e93',
-            textDecoration: 'none',
-            fontSize: '13px',
-          }}
-        >
-          Back to Gallery
+        <Link href="/" className="admin-diagnostic-banner__back">
+          {dict.backToGallery}
         </Link>
       </div>
     </div>

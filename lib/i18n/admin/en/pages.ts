@@ -217,7 +217,7 @@ export const pages = {
     coverStyleHint: 'Overrides the 3D presentation style of album covers on this page only.',
     photoGrid: 'Photo Grid (Albums On This Page)',
     photoGridHint:
-      'How the photos inside every album on this page are laid out. Leave both empty to follow Settings › Grid; a single album can still override this in gallery.yaml.',
+      'How the photos inside every album on this page are laid out. Leave both empty to follow Settings › Grid; a single album can still override the layout in Album details (or columns and gap in gallery.yaml).',
     essayHeading: 'Story Builder',
     essayIntro: 'Compose text, quotes, and fullbleed/wide photos visually.',
     essayPickerTitle: 'Select Photo for the Story',

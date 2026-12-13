@@ -19,8 +19,8 @@ export const system = {
         'Absent on browsers with no element fullscreen, such as Safari on iPhone.',
       shortcutSlideshow: 'Cycles off, 3s, 5s, 10s and back to off. Any arrow or swipe stops it.',
       shortcutCopyLink:
-        'Copies a link to the photo on screen. Positional: reordering the album moves where it lands.',
-      shortcutDownload: 'Only for albums with download: true in gallery.yaml.',
+        'Copies a stable link to the photo on screen — stays valid even if the album is reordered.',
+      shortcutDownload: 'Only for albums with original downloads enabled in Pages › Album details.',
       shortcutZoom:
         'Only where zoom is on (settings, page or album) and the photo has a full-resolution source.',
       shortcutZoomReset: 'Back to the whole photo. Esc does the same before it closes the viewer.',

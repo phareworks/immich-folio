@@ -230,7 +230,7 @@ export const pages: AdminDictionary['pages'] = {
       'Overschrijft de 3D-presentatiestijl van de albumomslagen alleen op deze pagina.',
     photoGrid: 'Fotoraster (albums op deze pagina)',
     photoGridHint:
-      'Hoe de foto’s in elk album op deze pagina worden ingedeeld. Laat beide leeg om Instellingen › Raster te volgen; een afzonderlijk album kan dit in gallery.yaml nog steeds overschrijven.',
+      'Hoe de foto’s in elk album op deze pagina worden ingedeeld. Laat beide leeg om Instellingen › Raster te volgen; een afzonderlijk album kan de opmaak nog overschrijven in Albumdetails (of kolommen en tussenruimte in gallery.yaml).',
     essayHeading: 'Verhaalbouwer',
     essayIntro: 'Stel tekst, citaten en paginabrede of brede foto’s visueel samen.',
     essayPickerTitle: 'Foto voor het verhaal kiezen',

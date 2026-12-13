@@ -19,6 +19,7 @@ import { journal } from './journal';
 import { pickers } from './pickers';
 
 export const adminEn = {
+  dateLocale: 'en-US',
   common,
   shell,
   settings,

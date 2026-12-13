@@ -133,4 +133,31 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearCacheFailed: (status: number) => `Impossible de vider le cache (HTTP ${status}).`,
     clearCacheNetworkError: 'Impossible de joindre le serveur pour vider le cache.',
   },
+
+  banner: {
+    heading: 'Diagnostic admin : page chargée avec 0 photo',
+    leadPath: (path: string) => `La page ${path} est active dans la configuration de votre galerie`,
+    leadAlbums: (count: number) =>
+      ` avec ${count} ${isOne(count) ? 'album configuré' : 'albums configurés'}`,
+    leadEnd: ', mais Immich n’a renvoyé aucun album ni média accessible.',
+    checklistTitle: 'Causes possibles & vérifications :',
+    causeVisibilityTitle: 'Accès à l’album dans Immich :',
+    causeVisibilityDetail:
+      'Vérifiez que les albums configurés existent toujours dans Immich et sont lisibles avec la clé API actuelle.',
+    causeCacheTitle: 'Délai de cache :',
+    causeCacheDetail:
+      'Si vous venez d’ajouter l’album ou de modifier les droits, utilisez « Recharger sans cache » ci-dessous.',
+    causeUuidTitle: 'UUID de l’album :',
+    causeUuidDetail:
+      'Vérifiez dans l’éditeur de pages que l’UUID correspond bien à l’ID d’album Immich.',
+    reloadFresh: 'Recharger sans cache (?fresh=1)',
+    openPages: 'Ouvrir l’éditeur de pages',
+    backToGallery: 'Retour à la galerie',
+    reasonAlbumNotFound: (albumSlug: string) =>
+      `L’album « ${albumSlug} » est introuvable ou n’a renvoyé aucun média depuis Immich.`,
+    reasonSingleAlbumEmpty: (albumName: string) =>
+      `L’album unique « ${albumName} » est introuvable ou a renvoyé 0 média.`,
+    reasonStandaloneNotFound: (slug: string) =>
+      `Le slug d’album autonome « ${slug} » est introuvable parmi les albums Immich publiés.`,
+  },
 };

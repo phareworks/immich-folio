@@ -466,7 +466,9 @@ export default function AdminDashboard({ onLogout, children }: Props) {
                           title={status?.backups?.lastBackup || dict.common.none}
                         >
                           {status?.backups?.lastBackup
-                            ? new Date(status.backups.lastBackup).toLocaleDateString()
+                            ? new Date(status.backups.lastBackup).toLocaleDateString(
+                                dict.dateLocale,
+                              )
                             : dict.common.none}
                         </span>
                       </div>

@@ -199,7 +199,7 @@ export default function BackupManagerModal({ isOpen, onClose, onRestoreSuccess }
                 const dateObj = item.timestamp ? new Date(item.timestamp) : null;
                 const formattedDate =
                   dateObj && !isNaN(dateObj.getTime())
-                    ? dateObj.toLocaleString(undefined, {
+                    ? dateObj.toLocaleString(dict.dateLocale, {
                         dateStyle: 'medium',
                         timeStyle: 'medium',
                       })

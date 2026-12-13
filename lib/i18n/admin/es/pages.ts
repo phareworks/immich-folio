@@ -230,7 +230,7 @@ export const pages: AdminDictionary['pages'] = {
       'Cambia el estilo de presentación 3D de las portadas de álbumes solo en esta página.',
     photoGrid: 'Cuadrícula de fotos (álbumes de esta página)',
     photoGridHint:
-      'Cómo se distribuyen las fotos dentro de cada álbum de esta página. Deja ambos vacíos para seguir Ajustes › Cuadrícula; un álbum concreto aún puede cambiarlo en gallery.yaml.',
+      'Cómo se distribuyen las fotos dentro de cada álbum de esta página. Deja ambos vacíos para seguir Ajustes › Cuadrícula; un álbum concreto puede cambiar el diseño en los detalles del álbum (o columnas y separación en gallery.yaml).',
     essayHeading: 'Editor de relatos',
     essayIntro: 'Compón visualmente textos, citas y fotos anchas o a sangre.',
     essayPickerTitle: 'Seleccionar foto para el relato',

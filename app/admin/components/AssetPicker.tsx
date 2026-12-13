@@ -247,7 +247,7 @@ export default function AssetPicker({
 
   function formatDate(dateStr: string): string {
     try {
-      return new Date(dateStr).toLocaleDateString(undefined, {
+      return new Date(dateStr).toLocaleDateString(dict.dateLocale, {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
