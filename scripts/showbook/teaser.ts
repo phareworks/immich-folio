@@ -186,7 +186,7 @@ body {
         <span class="dot"></span>
         <span class="brand-name">IMMICH FOLIO</span>
         <span class="divider"></span>
-        <span class="mono-meta">SHOWBOOK · V0.23.0</span>
+        <span class="mono-meta">SHOWBOOK · V0.24.0</span>
       </div>
       <div class="mono-meta mono-meta--right">16 PAGES · 4:3 DIGITAL MONOGRAPH · 6 LANGUAGES</div>
     </header>

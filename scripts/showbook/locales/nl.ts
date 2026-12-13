@@ -1,14 +1,14 @@
 import type { ShowbookCopy } from '../types.ts';
 
 export const nl: ShowbookCopy = {
-  editionLabel: 'SHOWBOOK · V0.23.0',
+  editionLabel: 'SHOWBOOK · V0.24.0',
   runningBrand: 'IMMICH FOLIO',
   cover: {
     kicker: 'SELF-HOSTED FOTOGRAFIEPORTFOLIO',
     titleLines: ['JOUW', 'IMMICH', 'OP HET', 'PODIUM.'],
     subtitle:
       'Publiceer geselecteerde Immich-albums als een snel portfolio en fotojournaal op galerieniveau — terwijl je Immich-server volledig privé op je lokale netwerk blijft.',
-    metaLeft: 'EDITIE V0.23.0 · STUDIO MODERN',
+    metaLeft: 'EDITIE V0.24.0 · STUDIO MODERN',
     metaRight: 'FOTOGRAFIE · ARCHITECTUUR · GIDS',
     exifLabel: '',
   },
@@ -414,7 +414,7 @@ export const nl: ShowbookCopy = {
     statement: 'JOUW ARCHIEF BLIJFT VAN JOU. JOUW WERK KRIJGT HET LICHT DAT HET VERDIENT.',
     plateLabel: 'SLOTPLAAT · ',
     meta: [
-      { label: 'PROJECT', value: 'Immich Folio · Release v0.23.0' },
+      { label: 'PROJECT', value: 'Immich Folio · Release v0.24.0' },
       {
         label: 'BRONCODE',
         value: 'github.com/phareworks/immich-folio',
