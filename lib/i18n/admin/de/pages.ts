@@ -152,6 +152,16 @@ export const pages: AdminDictionary['pages'] = {
     /** "50% 25%" and "top" are CSS values; keep them as written. */
     coverFocalPointPlaceholder:
       'z. B. "50% 25%" oder "top" — woran sich der Zuschnitt des Covers ausrichtet',
+    coverFocalPointHint:
+      'Klicke oben in die Cover-Vorschau oder wähle eine Vorgabe, um den Ausschnitt festzulegen.',
+    coverFocalPointReset: 'Zurücksetzen',
+    coverFocalPointPresets: {
+      center: 'Mitte',
+      top: 'Oben',
+      bottom: 'Unten',
+      left: 'Links',
+      right: 'Rechts',
+    },
     customHero: 'Eigenes Coverfoto',
     heroAlt: 'Cover',
     removeHero: 'Eigenes Coverfoto entfernen',
@@ -386,6 +396,9 @@ export const pages: AdminDictionary['pages'] = {
     removeFact: 'Fakt entfernen',
     addFact: 'Fakt hinzufügen',
     albumUuidPlaceholder: 'Immich-Album-UUID (die Albumauswahl unter Seiten zeigt die IDs)',
+    selectAlbum: 'Album wählen',
+    changeAlbum: 'Album ändern',
+    albumLabel: 'Immich-Album',
     countPlaceholder: 'Anzahl (alle)',
     count: 'Anzahl',
     skipPlaceholder: 'Überspringen (0)',

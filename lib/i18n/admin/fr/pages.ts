@@ -158,6 +158,16 @@ export const pages: AdminDictionary['pages'] = {
     /** "50% 25%" and "top" are CSS values; keep them as written. */
     coverFocalPointPlaceholder:
       'par ex. « 50% 25% » ou « top » — le point d’ancrage du recadrage de la couverture',
+    coverFocalPointHint:
+      'Cliquez sur l’aperçu ci-dessus ou choisissez un préréglage pour ajuster le recadrage.',
+    coverFocalPointReset: 'Réinitialiser',
+    coverFocalPointPresets: {
+      center: 'Centre',
+      top: 'Haut',
+      bottom: 'Bas',
+      left: 'Gauche',
+      right: 'Droite',
+    },
     customHero: 'Photo de couverture personnalisée',
     heroAlt: 'Couverture',
     removeHero: 'Retirer la photo de couverture personnalisée',
@@ -397,6 +407,9 @@ export const pages: AdminDictionary['pages'] = {
     removeFact: 'Retirer le repère',
     addFact: 'Ajouter un repère',
     albumUuidPlaceholder: 'UUID de l’album Immich (le sélecteur d’albums de Pages affiche les ID)',
+    selectAlbum: 'Choisir un album',
+    changeAlbum: 'Changer d’album',
+    albumLabel: 'Album Immich',
     countPlaceholder: 'Nombre (tout)',
     count: 'Nombre',
     skipPlaceholder: 'Ignorer (0)',

@@ -11,19 +11,12 @@
 
 import { arrayMove } from '@dnd-kit/sortable';
 import type { GalleryState } from './galleryYaml';
-import type { AlbumEntry, PickerTarget, Section, Subpage } from './types';
+import type { AlbumEntry, AlbumListAddress, Section, Subpage } from './types';
 import { adminEn } from '@/lib/i18n/admin/en';
 import type { AdminDictionary } from '@/lib/i18n/admin';
 
 /** The seed names of a new subpage or section, in the panel's language. */
 type Defaults = AdminDictionary['pages']['defaults'];
-
-/**
- * Where a list of albums lives: the standalone list, a subpage's own list, or
- * a section of a subpage. PickerTarget and ActiveEditAlbumAddress both carry
- * this shape.
- */
-type AlbumListAddress = Pick<PickerTarget, 'type' | 'subpageIndex' | 'sectionIndex'>;
 
 function mapSubpage(g: GalleryState, index: number, fn: (sp: Subpage) => Subpage): GalleryState {
   if (!g.subpages[index]) return g;
@@ -73,6 +66,19 @@ export function albumsAt(g: GalleryState, at: AlbumListAddress): AlbumEntry[] | 
 
 export const addAlbum = (g: GalleryState, at: AlbumListAddress, entry: AlbumEntry) =>
   mapAlbums(g, at, (albums) => [...albums, entry]);
+
+/** Append several albums in pick order, skipping any already configured anywhere on the site. */
+export const addAlbums = (g: GalleryState, at: AlbumListAddress, entries: AlbumEntry[]) => {
+  const used = usedAlbumIds(g);
+  const seen = new Set<string>();
+  const fresh = entries.filter((entry) => {
+    if (used.has(entry.id) || seen.has(entry.id)) return false;
+    seen.add(entry.id);
+    return true;
+  });
+  if (fresh.length === 0) return g;
+  return mapAlbums(g, at, (albums) => [...albums, ...fresh]);
+};
 
 export const updateAlbum = (
   g: GalleryState,
