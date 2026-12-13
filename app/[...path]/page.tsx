@@ -21,16 +21,18 @@ import { notFound } from 'next/navigation';
 import { toPhotoItems } from './photoItems';
 import { displayTitle } from './displayTitle';
 import { imageUrl, assetPlaceholder, archiveUrl } from '@/lib/urls';
-import { ogImageUrl } from '@/lib/ogImage';
+import { ogImageUrl, ogPhotoImageUrl } from '@/lib/ogImage';
 import { encodeAssetId, decodeAssetId } from '@/lib/tokens';
 import { encodeEmail } from '@/lib/emailObfuscation';
 import {
   buildCoverGridVars,
   getConfig,
   hasExifPanelContent,
+  MULTI_PHOTO_CARD_STYLES,
   normalizeSlug,
   resolveProofing,
   resolveZoom,
+  type AlbumCardStyle,
   type GridConfig,
 } from '@/lib/config';
 import { isProtected, isAuthenticated, withoutLockedAlbums } from '@/lib/auth';
@@ -50,6 +52,7 @@ import { mapBlockAssetIds } from '@/lib/journal';
 import { strictestPrecision, type LocationPrecision } from '@/lib/mapPrecision';
 import { resolveEssayFile, generatedEssayCaption } from '@/lib/essaySource';
 import { getServerDictionary } from '@/lib/i18n/server';
+import { getAdminDictionary, resolveAdminLocale } from '@/lib/i18n/admin';
 import { contentPageMetadata, renderContentPage } from './contentPage';
 import { loadAlbumBlocks } from './essayPayload';
 import { isLocked, routeExists } from './routeExists';
@@ -95,7 +98,8 @@ export async function generateMetadata({ params, searchParams }: PathPageProps):
   // a link-preview bot can render the photo itself rather than the album's
   // generic card (#588).
   const sp = (await searchParams) || {};
-  const photoToken = typeof sp.photo === 'string' ? sp.photo : undefined;
+  const photoToken =
+    typeof sp.photo === 'string' ? sp.photo.trim().split(/\s+/)[0] || undefined : undefined;
   const photoAssetId = photoToken ? decodeAssetId(photoToken) : null;
   let photoAsset: ImmichAsset | undefined;
 
@@ -155,19 +159,21 @@ export async function generateMetadata({ params, searchParams }: PathPageProps):
     if (photoAssetId) photoAsset = album.assets.find((a) => a.id === photoAssetId);
   }
 
+  const config = getConfig();
   // The title stays the album's — it's still the context a reader wants —
   // but the description prefers the photo's own caption, and the image is
-  // the photo itself rather than the generated text card.
+  // a signed 1200×630 social card featuring the photo itself.
   const ogDescription =
     photoAsset?.exifInfo?.description?.trim() ||
     description ||
     (subtitle ? `${title} — ${subtitle}` : undefined);
-  const ogImage = photoAsset ? imageUrl(photoAsset, 'preview') : ogImageUrl(title, subtitle);
+  const ogImage = photoAsset
+    ? ogPhotoImageUrl(encodeAssetId(photoAsset.id), title, config.siteTitle || subtitle)
+    : ogImageUrl(title, subtitle);
 
   // An unlisted subpage or standalone album is reachable by link only: out of
   // the nav, the home page and the sitemap. Indexing it, or an album below a
   // hidden subpage, would undo that.
-  const config = getConfig();
   const hidden =
     ((path.length === 2 || immich.isSubpageSlug(slug)) &&
       config.subpages.some((sp) => sp.slug === slug && sp.hidden === true)) ||
@@ -380,10 +386,13 @@ async function PathContent({ params, searchParams }: PathPageProps) {
 
     if (!album) {
       if (await isAdminAuthenticated()) {
+        const bannerDict = getAdminDictionary(resolveAdminLocale(config.adminLang, config.lang))
+          .diagnostics.banner;
         return (
           <AdminDiagnosticBanner
             slug={`${subpageSlug}/${albumSlug}`}
-            reason={`Album "${albumSlug}" could not be found or returned no assets from Immich.`}
+            reason={bannerDict.reasonAlbumNotFound(albumSlug)}
+            dict={bannerDict}
           />
         );
       }
@@ -454,11 +463,14 @@ async function PathContent({ params, searchParams }: PathPageProps) {
     if (!result || result.albums.length === 0) {
       if (await isAdminAuthenticated()) {
         const spConfig = config.subpages.find((sp) => sp.slug === slug);
+        const bannerDict = getAdminDictionary(resolveAdminLocale(config.adminLang, config.lang))
+          .diagnostics.banner;
         return (
           <AdminDiagnosticBanner
             slug={slug}
             subpageName={spConfig?.name}
             configuredAlbumCount={spConfig?.albumIds.length}
+            dict={bannerDict}
           />
         );
       }
@@ -616,12 +628,15 @@ async function PathContent({ params, searchParams }: PathPageProps) {
       const album = await immich.getAlbumBySlug(albums[0].slug, slug, forceFresh);
       if (!album) {
         if (await isAdminAuthenticated()) {
+          const bannerDict = getAdminDictionary(resolveAdminLocale(config.adminLang, config.lang))
+            .diagnostics.banner;
           return (
             <AdminDiagnosticBanner
               slug={slug}
               subpageName={result.subpage.name}
               configuredAlbumCount={result.subpage.albumIds.length}
-              reason={`Single album "${albums[0].albumName}" was not found or returned 0 assets.`}
+              reason={bannerDict.reasonSingleAlbumEmpty(albums[0].albumName)}
+              dict={bannerDict}
             />
           );
         }
@@ -701,6 +716,29 @@ async function PathContent({ params, searchParams }: PathPageProps) {
         : album;
     });
 
+    const cardStyle: AlbumCardStyle =
+      result.subpage.coverStyle ?? config.theme.albumCardStyle ?? 'default';
+
+    const albumsWithPreviews = MULTI_PHOTO_CARD_STYLES.has(cardStyle)
+      ? await (async () => {
+          const fullAlbums = await Promise.all(
+            albumsWithCover.map((album) => immich.getAlbum(album.id, forceFresh)),
+          );
+          return albumsWithCover.map((album, i) => {
+            const coverId = coverAssets[i]?.id ?? album.albumThumbnailAssetId;
+            const previewCovers = (fullAlbums[i]?.assets ?? [])
+              .filter((asset) => asset.type === 'IMAGE' && asset.id !== coverId)
+              .slice(0, 3)
+              .map((asset) => ({
+                id: asset.id,
+                isEdited: asset.isEdited,
+                updatedAt: asset.updatedAt,
+              }));
+            return previewCovers.length > 0 ? { ...album, previewCovers } : album;
+          });
+        })()
+      : albumsWithCover;
+
     // 1-based position among the enabled subpages — drives the header kicker.
     const enabledSubpages = config.subpages.filter((sp) => sp.enabled !== false);
     const subpageIndex = enabledSubpages.findIndex((sp) => sp.slug === slug);
@@ -719,10 +757,14 @@ async function PathContent({ params, searchParams }: PathPageProps) {
         slug={slug}
         title={result.subpage.title || result.subpage.name}
         subtitle={result.subpage.subtitle}
-        albums={albumsWithCover}
+        albums={albumsWithPreviews}
         coverPlaceholders={coverPlaceholders}
         sections={result.subpage.sections}
         gridStyle={buildCoverGridStyle(result.subpage.coverGrid)}
+        cardStyle={cardStyle}
+        slideLabelMode={config.theme.slideLabelMode}
+        slideLabelText={config.theme.slideLabelText}
+        siteTitle={config.siteTitle}
         {...(subpageIndex >= 0 ? { index: subpageIndex + 1 } : {})}
         {...(nextSubpage
           ? {
@@ -745,10 +787,13 @@ async function PathContent({ params, searchParams }: PathPageProps) {
   const album = await immich.getAlbumBySlug(slug, undefined, forceFresh);
   if (!album) {
     if (await isAdminAuthenticated()) {
+      const bannerDict = getAdminDictionary(resolveAdminLocale(config.adminLang, config.lang))
+        .diagnostics.banner;
       return (
         <AdminDiagnosticBanner
           slug={slug}
-          reason={`Standalone album slug "${slug}" could not be found in published Immich albums.`}
+          reason={bannerDict.reasonStandaloneNotFound(slug)}
+          dict={bannerDict}
         />
       );
     }

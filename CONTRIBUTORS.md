@@ -1,6 +1,6 @@
 # Contributors
 
-Immich Folio is maintained by [@ralksta](https://github.com/ralksta) and made
+Immich Folio is maintained by [@phareworks](https://github.com/phareworks) and made
 better by the people below. Thank you — every one of these made the project
 easier to live with.
 
@@ -33,6 +33,10 @@ easier to live with.
   their configured Display Title for the page heading, browser and social
   metadata, share card, hero image alt text, and password gate instead of
   falling back to the raw Immich album name.
+- **[@fsx8](https://github.com/fsx8)** — built the opt-in MapLibre GL JS 3D
+  globe renderer for `/map` in v0.24.0, complete with a globe/Mercator toggle,
+  dark and light mode support, a self-hosted same-origin worker, and the EOX
+  Sentinel-2 cloudless satellite basemap option.
 - **[Jules](https://jules.google.com)** — an automated reviewer that has been
   quietly hardening the project in the background: better screen-reader support
   in the photo grid, and a series of fixes keeping the public endpoints from

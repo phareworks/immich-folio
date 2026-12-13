@@ -1,14 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import * as Icons from '../Icons';
 import type { SaveStatus } from '../SaveBar';
+import { SplitSection } from './fields';
 import { useDraft, readDraft } from '../useDraft';
 import { useContentRestored } from '../contentRestored';
 import { useVersionedSave } from '../useVersionedSave';
 import { useLatest } from '../useLatest';
 import { useAdminDictionary } from '../AdminI18n';
 import { adminGet } from '../useAdminFetch';
+
+const AssetPicker = dynamic(() => import('../AssetPicker'), { ssr: false });
 
 interface AboutMeta {
   portrait?: string;
@@ -74,6 +78,16 @@ export function useAboutEditor(active: boolean) {
   /** about.md as loaded, sent back on save so a change elsewhere is caught (#601). */
   const versionRef = useRef<string | null>(null);
   const versionedSave = useVersionedSave();
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearStatusTimer = useCallback(() => {
+    if (statusTimerRef.current !== null) {
+      clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearStatusTimer(), [clearStatusTimer]);
 
   const applyAbout = (value: AboutDraft) => {
     setAboutMeta(value.meta);
@@ -116,6 +130,7 @@ export function useAboutEditor(active: boolean) {
   async function saveAboutContent() {
     if (!aboutLoaded) return;
 
+    clearStatusTimer();
     setAboutSaving(true);
     setAboutStatus(null);
     const cleanedMeta = { ...aboutMeta };
@@ -157,7 +172,8 @@ export function useAboutEditor(active: boolean) {
           kind: 'success',
           message: editor.saved,
         });
-        setTimeout(() => setAboutStatus(null), 4000);
+        clearStatusTimer();
+        statusTimerRef.current = setTimeout(() => setAboutStatus(null), 10000);
       } else {
         setAboutStatus({
           kind: 'error',
@@ -193,6 +209,7 @@ export function useAboutEditor(active: boolean) {
   });
 
   function updateAboutMeta(key: string, value: unknown) {
+    clearStatusTimer();
     setAboutMeta((m) => ({ ...m, [key]: value }));
     setAboutDirty(true);
     setAboutStatus(null);
@@ -208,11 +225,13 @@ export function useAboutEditor(active: boolean) {
     status: aboutStatus as SaveStatus,
     updateMeta: updateAboutMeta,
     setBody: (value: string) => {
+      clearStatusTimer();
       setAboutBody(value);
       setAboutDirty(true);
       setAboutStatus(null);
     },
     setGearText: (value: string) => {
+      clearStatusTimer();
       setAboutGearText(value);
       setAboutDirty(true);
       setAboutStatus(null);
@@ -221,6 +240,7 @@ export function useAboutEditor(active: boolean) {
     draftStatus: draft.status,
     dismissDraft: draft.dismiss,
     discardDraft: () => {
+      clearStatusTimer();
       draft.discard();
       if (serverAbout) applyAbout(serverAbout);
       setAboutDirty(false);
@@ -238,67 +258,142 @@ export function useAboutEditor(active: boolean) {
 export type AboutEditor = ReturnType<typeof useAboutEditor>;
 
 export default function AboutSection({ about }: { about: AboutEditor }) {
-  const t = useAdminDictionary().settings.about;
-  return (
-    <div className="settings-panel">
-      <div className="settings-section-header">
-        <h3>
-          <Icons.IconCamera size={18} /> {t.title}
-        </h3>
-        <p className="settings-section-sub">{t.sub}</p>
-      </div>
+  const dict = useAdminDictionary();
+  const t = dict.settings.about;
+  const v3 = dict.settings.editor.v3;
+  const [showPortraitPicker, setShowPortraitPicker] = useState(false);
+  const [failedPortraitId, setFailedPortraitId] = useState<string | null>(null);
+  const portraitId = about.meta.portrait?.trim() || '';
+  const showThumbnail = Boolean(portraitId) && failedPortraitId !== portraitId;
+  const gearCount = about.gearText
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean).length;
 
+  return (
+    <div className="settings-panel v3-panel">
       {about.loading ? (
         <div className="admin-spinner" style={{ margin: '2rem auto' }} />
       ) : (
         <>
-          <div className="admin-field">
-            <label htmlFor="about-portrait-asset-id">{t.portrait}</label>
-            <input
-              id="about-portrait-asset-id"
-              value={about.meta.portrait || ''}
-              onChange={(e) => about.updateMeta('portrait', e.target.value)}
-              placeholder={t.portraitPlaceholder}
-            />
-          </div>
-          <div className="admin-field">
-            <label htmlFor="about-name">{t.name}</label>
-            <input
-              id="about-name"
-              value={about.meta.name || ''}
-              onChange={(e) => about.updateMeta('name', e.target.value)}
-              placeholder={t.namePlaceholder}
-            />
-          </div>
-          <div className="admin-field">
-            <label htmlFor="about-location">{t.location}</label>
-            <input
-              id="about-location"
-              value={about.meta.location || ''}
-              onChange={(e) => about.updateMeta('location', e.target.value)}
-              placeholder={t.locationPlaceholder}
-            />
-          </div>
-          <div className="admin-field">
-            <label htmlFor="about-gear">{t.gear}</label>
-            <textarea
-              id="about-gear"
-              value={about.gearText}
-              onChange={(e) => about.setGearText(e.target.value)}
-              placeholder={`Leica Q3\nSummilux 35mm f/1.4`}
-              rows={4}
-            />
-          </div>
-          <div className="admin-field">
-            <label htmlFor="about-biography">{t.biography}</label>
-            <textarea
-              id="about-biography"
-              value={about.body}
-              onChange={(e) => about.setBody(e.target.value)}
-              placeholder={t.biographyPlaceholder}
-              rows={6}
-            />
-          </div>
+          <SplitSection
+            num={v3.num.profile}
+            title={t.title}
+            description={t.sub}
+            badge={<span className="v3-mono-badge">{v3.aboutFileBadge}</span>}
+            keywords={`${t.portrait} ${t.name} ${t.location}`}
+          >
+            <div className="v3-surface-box v3-about-portrait">
+              <div className="v3-about-avatar" aria-hidden="true">
+                {showThumbnail ? (
+                  <img
+                    src={`/api/admin/thumbnail/${encodeURIComponent(portraitId)}`}
+                    alt=""
+                    onError={() => setFailedPortraitId(portraitId)}
+                  />
+                ) : (
+                  <Icons.IconCamera size={18} />
+                )}
+              </div>
+              <div className="admin-field" style={{ flex: 1, marginBottom: 0 }}>
+                <div className="v3-label-row">
+                  <label htmlFor="about-portrait-asset-id">{t.portrait}</label>
+                  <div className="v3-about-portrait-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-xs admin-btn-secondary"
+                      onClick={() => setShowPortraitPicker(true)}
+                    >
+                      <Icons.IconCamera size={12} />{' '}
+                      {portraitId ? t.changePortrait : t.pickPortrait}
+                    </button>
+                    {portraitId && (
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn-xs admin-btn-ghost"
+                        onClick={() => about.updateMeta('portrait', '')}
+                      >
+                        {t.clearPortrait}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  id="about-portrait-asset-id"
+                  value={about.meta.portrait || ''}
+                  onChange={(e) => about.updateMeta('portrait', e.target.value)}
+                  placeholder={t.portraitPlaceholder}
+                />
+              </div>
+            </div>
+            {showPortraitPicker && (
+              <AssetPicker
+                enableAlbumSelection
+                onSelect={(assetId) => {
+                  about.updateMeta('portrait', assetId);
+                  setFailedPortraitId(null);
+                  setShowPortraitPicker(false);
+                }}
+                onClose={() => setShowPortraitPicker(false)}
+                currentAssetIds={portraitId ? [portraitId] : []}
+                title={t.pickPortraitTitle}
+              />
+            )}
+
+            <div className="v3-fields-2col">
+              <div className="admin-field">
+                <label htmlFor="about-name">{t.name}</label>
+                <input
+                  id="about-name"
+                  value={about.meta.name || ''}
+                  onChange={(e) => about.updateMeta('name', e.target.value)}
+                  placeholder={t.namePlaceholder}
+                />
+              </div>
+              <div className="admin-field">
+                <label htmlFor="about-location">{t.location}</label>
+                <input
+                  id="about-location"
+                  value={about.meta.location || ''}
+                  onChange={(e) => about.updateMeta('location', e.target.value)}
+                  placeholder={t.locationPlaceholder}
+                />
+              </div>
+            </div>
+          </SplitSection>
+
+          <SplitSection
+            num={v3.num.gearBio}
+            title={t.gear}
+            description={t.biography}
+            keywords={`${t.gear} ${t.biography} markdown`}
+          >
+            <div className="v3-about-editor-grid">
+              <div className="admin-field">
+                <div className="v3-label-row">
+                  <label htmlFor="about-gear">{t.gear}</label>
+                  <span className="v3-mono-badge">{v3.gearItems(gearCount)}</span>
+                </div>
+                <textarea
+                  id="about-gear"
+                  value={about.gearText}
+                  onChange={(e) => about.setGearText(e.target.value)}
+                  placeholder={`Leica Q3\nSummilux 35mm f/1.4`}
+                  rows={8}
+                />
+              </div>
+              <div className="admin-field">
+                <label htmlFor="about-biography">{t.biography}</label>
+                <textarea
+                  id="about-biography"
+                  value={about.body}
+                  onChange={(e) => about.setBody(e.target.value)}
+                  placeholder={t.biographyPlaceholder}
+                  rows={8}
+                />
+              </div>
+            </div>
+          </SplitSection>
         </>
       )}
     </div>

@@ -18,6 +18,24 @@
   overflow: hidden;
 }
 
+.install-card__visual {
+  position: relative;
+  height: 156px;
+  background-color: #0c0c0c;
+  background-image: url('../assets/install-hero.webp');
+  background-size: cover;
+  background-position: center;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.install-card__visual::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(12, 12, 12, 0.15) 0%, rgba(12, 12, 12, 0.5) 100%);
+  pointer-events: none;
+}
+
 .install-card__header {
   padding: 1.75rem 2rem 1.25rem;
   border-bottom: 1px solid var(--admin-border);
@@ -148,9 +166,39 @@
 
 /* ── Albums ──────────────────────────────────────────────────── */
 
+.install-notice {
+  margin: 0.75rem 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--admin-border);
+  border-left: 3px solid var(--admin-accent);
+  border-radius: 6px;
+  color: var(--admin-text);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.install-albums__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.install-albums__count {
+  font-size: 0.8rem;
+  color: var(--admin-text-muted);
+}
+
+.install-albums__bulk {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .install-albums__list {
   list-style: none;
-  margin: 0.75rem 0 0;
+  margin: 0.5rem 0 0;
   padding: 0;
   max-height: 320px;
   overflow-y: auto;
@@ -166,9 +214,32 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.6rem 0.75rem;
+  padding: 0.55rem 0.75rem;
   cursor: pointer;
   font-size: 0.875rem;
+}
+
+.install-albums__thumb-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--admin-bg-elevated);
+  border: 1px solid var(--admin-border);
+}
+
+.install-albums__thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.install-albums__thumb-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .install-albums__item:hover {
@@ -265,6 +336,12 @@
 }
 
 /* ── Responsive ──────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .install-card__visual {
+    height: 120px;
+  }
+}
 
 @media (max-width: 480px) {
   .install-steps {

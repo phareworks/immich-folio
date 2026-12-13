@@ -74,6 +74,8 @@ export interface Subpage {
   grid?: { columns?: number; gap?: number; aspectRatio?: string; layout?: string };
   /** The album-cover tiles on this page only (#523). */
   coverGrid?: { columns?: number; gap?: number; aspectRatio?: string; layout?: string };
+  /** Per-subpage 3D album cover style override. */
+  coverStyle?: string;
   /** Map precision for every album here that does not set its own (#469). */
   location?: string;
 }
@@ -123,12 +125,16 @@ export interface ImmichAlbumInfo {
   isConfigured: boolean;
 }
 
-/** Where the album picker inserts the album it returns. */
-export interface PickerTarget {
+/** Where a list of albums lives in gallery.yaml. */
+export interface AlbumListAddress {
   type: 'standalone' | 'subpage' | 'section';
   subpageIndex?: number;
   sectionIndex?: number;
 }
+
+/** Where the album picker inserts the album(s) it returns, or a single-pick callback. */
+export type PickerTarget =
+  AlbumListAddress | { type: 'callback'; onSelect: (albumId: string) => void };
 
 export interface HeroPickerTarget {
   albumId?: string;

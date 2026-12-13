@@ -20,6 +20,12 @@ export const pickers: AdminDictionary['pickers'] = {
     /** Badge on an album that is already on the site. */
     inUse: 'Verwendet',
     select: 'Wählen',
+    multiTitle: 'Alben wählen',
+    pickAlbums: 'Alben auswählen',
+    selectedCount: (count: number) => `${count} ausgewählt`,
+    clear: 'Zurücksetzen',
+    addAlbums: (count: number) => (count > 1 ? `${count} Alben hinzufügen` : 'Album hinzufügen'),
+    selectedBadge: 'Ausgewählt',
   },
 
   assetPicker: {
@@ -60,6 +66,12 @@ export const pickers: AdminDictionary['pickers'] = {
     uuidPlaceholder: 'Oder Asset-UUID direkt einfügen...',
     uuidLabel: 'Asset-UUID',
     invalidUuid: 'Ungültiges UUID-Format',
+    smartSearchToggle: 'KI-Suche',
+    smartSearchHint: 'Nach Bildinhalt über Immich-CLIP suchen (z. B. „Sonnenuntergang am Meer“)',
+    smartSearchPlaceholder:
+      'Szene beschreiben (z. B. „Sonnenuntergang am Strand“, „Hund im Schnee“)…',
+    smartSearchFallback:
+      'Die KI-Suche war nicht erreichbar — stattdessen Treffer aus Dateiname & Beschreibung.',
   },
 
   /** The editor for `sort: manual`: pinned photos first, the rest in Immich order. */

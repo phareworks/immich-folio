@@ -135,4 +135,142 @@ describe('InstallWizard connection step', () => {
       }),
     });
   });
+
+  it('renders the decorative header visual hidden from screen readers', () => {
+    const { container } = render(
+      <InstallWizard
+        initialApiUrl="https://photos.example.com"
+        hasConfiguredCredentials={false}
+        setupToken="setup-token"
+      />,
+    );
+    const visual = container.querySelector('.install-card__visual');
+    expect(visual).toBeTruthy();
+    expect(visual?.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('InstallWizard UX polish (upfront notices, thumbnails, select-all & admin-disabled copy)', () => {
+  it('shows upfront config/env notices, album thumbnails, select-all/clear, and avoids promising /admin when disabled', async () => {
+    const createObjectURL = vi.fn(() => 'blob:mock-thumb-1');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
+
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/install/albums') {
+        return {
+          ok: true,
+          json: async () => ({
+            albums: [
+              {
+                id: 'a1',
+                albumName: 'Alps',
+                assetCount: 10,
+                description: '',
+                thumbnailAssetId: '11111111-1111-4111-8111-111111111111',
+              },
+              {
+                id: 'a2',
+                albumName: 'Baltic',
+                assetCount: 5,
+                description: '',
+                thumbnailAssetId: null,
+              },
+            ],
+          }),
+        };
+      }
+      if (url === '/api/install/thumbnail') {
+        return {
+          ok: true,
+          blob: async () => new Blob(['img'], { type: 'image/jpeg' }),
+        };
+      }
+      if (url === '/api/install') {
+        return {
+          ok: true,
+          json: async () => ({ ok: true, galleryWritten: false, settingsWritten: false }),
+        };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(
+      <InstallWizard
+        initialApiUrl="https://photos.example.com"
+        hasConfiguredCredentials
+        hasExistingGallery
+        hasExistingSettings
+        hasEnvAdminPassword={false}
+        setupToken="setup-token"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection & continue' }));
+
+    // Step 1: upfront gallery.yaml notice, thumbnail fetch, and select-all/clear.
+    expect(await screen.findByText(/An existing/)).toBeTruthy();
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    const thumbImg = container.querySelector('img.install-albums__thumb') as HTMLImageElement;
+    expect(thumbImg.getAttribute('src')).toBe('blob:mock-thumb-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(screen.getByText('2 of 2 selected')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByText('0 of 2 selected')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Skip — continue/ }));
+
+    // Step 2: upfront settings.yaml notice.
+    expect(await screen.findByText(/settings\.yaml/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review install' }));
+
+    // Step 3: Admin panel shows Disabled.
+    expect(screen.getByText('Disabled')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+
+    // Done screen: does not link to /admin and mentions direct YAML editing.
+    await screen.findByText('Install complete');
+    expect(screen.queryByRole('link', { name: 'Open admin panel' })).toBeNull();
+    expect(screen.getByText(/The admin panel is disabled/)).toBeTruthy();
+    expect(screen.getByText(/settings\.yaml already existed/)).toBeTruthy();
+  });
+
+  it('surfaces ADMIN_PASSWORD env upfront and keeps /admin CTA when password input is blank', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/install/albums') {
+          return { ok: true, json: async () => ({ albums: [] }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({ ok: true, galleryWritten: true, settingsWritten: true }),
+        };
+      }),
+    );
+
+    render(
+      <InstallWizard
+        initialApiUrl="https://photos.example.com"
+        hasConfiguredCredentials
+        hasEnvAdminPassword
+        setupToken="setup-token"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection & continue' }));
+    await screen.findByText(/No albums found/);
+    fireEvent.click(screen.getByRole('button', { name: /Skip — continue/ }));
+
+    expect(await screen.findByText(/is already configured in the environment/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review install' }));
+    expect(screen.getByText('Enabled (via ADMIN_PASSWORD env)')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    await screen.findByText('Install complete');
+    const adminLink = screen.getByRole('link', { name: 'Open admin panel' });
+    expect(adminLink.getAttribute('href')).toBe('/admin');
+  });
 });

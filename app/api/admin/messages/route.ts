@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAdmin';
 import { getConfig } from '@/lib/config';
-import { deleteMessage, isMessageId, listMessages, setRead } from '@/lib/contact';
+import { deleteMessage, isMessageId, listMessages, markAllRead, setRead } from '@/lib/contact';
 
 /**
  * The contact form inbox (#702). Listing also applies the retention period,
@@ -21,9 +21,17 @@ export const GET = withAdmin(async () => {
   );
 });
 
-/** PATCH { id, read } — mark a message read or unread. */
+/** PATCH { id, read } or { all: true, read: true } — mark message(s) read or unread. */
 export const PATCH = withAdmin(async (request: NextRequest) => {
-  const body = (await request.json().catch(() => null)) as { id?: unknown; read?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    id?: unknown;
+    read?: unknown;
+    all?: unknown;
+  } | null;
+  if (body?.all === true && body.read === true) {
+    const count = await markAllRead();
+    return NextResponse.json({ ok: true, count });
+  }
   if (!body || !isMessageId(body.id) || typeof body.read !== 'boolean') {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }

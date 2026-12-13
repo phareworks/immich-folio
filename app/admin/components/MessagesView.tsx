@@ -40,13 +40,17 @@ function replyHref(m: ContactMessage, t: AdminDictionary['visitors']['messages']
 }
 
 export default function MessagesView() {
-  const v = useAdminDictionary().visitors;
+  const dict = useAdminDictionary();
+  const v = dict.visitors;
   const t = v.messages;
   const confirm = useConfirm();
   const notify = useNotify();
   const inbox = useAdminFetch<InboxData>('/api/admin/messages');
   const data = inbox.data;
   const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [markingAll, setMarkingAll] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   async function markRead(m: ContactMessage, read: boolean) {
     const res = await fetch('/api/admin/messages', {
@@ -99,7 +103,47 @@ export default function MessagesView() {
     );
   }
 
+  async function markAllAsRead() {
+    setMarkingAll(true);
+    try {
+      const res = await fetch('/api/admin/messages', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true, read: true }),
+      });
+      if (!res.ok) {
+        if (!reportIfSessionExpired(res)) notify('error', t.markAllReadFailed(res.status));
+        return;
+      }
+      inbox.mutate((d) => ({
+        ...d,
+        messages: d.messages.map((x) => ({ ...x, read: true })),
+      }));
+    } catch {
+      notify('error', t.markAllReadFailed(0));
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
+  function copyEmail(m: ContactMessage) {
+    if (!navigator.clipboard) {
+      window.prompt(t.copyEmailPrompt, m.email);
+      return;
+    }
+    navigator.clipboard.writeText(m.email).then(
+      () => {
+        setCopiedId(m.id);
+        setTimeout(() => setCopiedId((cur) => (cur === m.id ? null : cur)), 2000);
+      },
+      () => window.prompt(t.copyEmailPrompt, m.email),
+    );
+  }
+
   const unread = data.messages.filter((m) => !m.read).length;
+  // Keep an already-open message visible after clicking it in Unread mode marks it read.
+  const visibleMessages =
+    filter === 'unread' ? data.messages.filter((m) => !m.read || open === m.id) : data.messages;
 
   return (
     <div className="messages-view">
@@ -135,66 +179,127 @@ export default function MessagesView() {
       )}
 
       {data.messages.length === 0 ? (
-        <div className="analytics-panel messages-empty">{t.empty}</div>
+        <div className="analytics-panel messages-empty admin-empty-state">
+          <div
+            className="admin-empty-state__visual admin-empty-state__visual--messages"
+            aria-hidden="true"
+          />
+          <p className="analytics-empty">{t.empty}</p>
+        </div>
       ) : (
-        <ul className="messages-list">
-          {data.messages.map((m) => {
-            const expanded = open === m.id;
-            return (
-              <li
-                key={m.id}
-                className={`messages-item${m.read ? '' : ' messages-item--unread'}${expanded ? ' messages-item--open' : ''}`}
+        <>
+          <div className="messages-toolbar">
+            <div
+              className="segmented-control segmented-control--sm"
+              role="group"
+              aria-label={t.filterLabel}
+            >
+              <button
+                type="button"
+                className={`segment-btn${filter === 'all' ? ' active' : ''}`}
+                aria-pressed={filter === 'all'}
+                onClick={() => setFilter('all')}
               >
-                <button
-                  type="button"
-                  className="messages-summary"
-                  onClick={() => toggle(m)}
-                  aria-expanded={expanded}
-                >
-                  <span className="messages-dot" aria-hidden="true" />
-                  <span className="messages-from">
-                    {m.name}
-                    {!m.read && <span className="sr-only">{t.unreadMarker}</span>}
-                  </span>
-                  <span className="messages-preview">{m.message.slice(0, 120)}</span>
-                  <time className="messages-date" dateTime={m.receivedAt}>
-                    {new Date(m.receivedAt).toLocaleString()}
-                  </time>
-                </button>
-                {expanded && (
-                  <div className="messages-body">
-                    <p className="messages-meta">
-                      {m.name} &lt;{m.email}&gt;
-                    </p>
-                    <p className="messages-text">{m.message}</p>
-                    <div className="messages-actions">
-                      <a
-                        className="admin-btn admin-btn-primary admin-btn-sm"
-                        href={replyHref(m, t)}
-                      >
-                        {t.reply}
-                      </a>
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn-ghost admin-btn-sm"
-                        onClick={() => markRead(m, false)}
-                      >
-                        {t.markUnread}
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn-ghost admin-btn-sm"
-                        onClick={() => remove(m)}
-                      >
-                        <Icons.IconTrash size={14} /> {t.delete}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                {t.filterAll(data.messages.length)}
+              </button>
+              <button
+                type="button"
+                className={`segment-btn${filter === 'unread' ? ' active' : ''}`}
+                aria-pressed={filter === 'unread'}
+                onClick={() => setFilter('unread')}
+              >
+                {t.filterUnread(unread)}
+              </button>
+            </div>
+            {unread > 0 && (
+              <button
+                type="button"
+                className="admin-btn admin-btn-ghost admin-btn-sm"
+                disabled={markingAll}
+                onClick={markAllAsRead}
+              >
+                <Icons.IconCheck size={14} /> {t.markAllRead}
+              </button>
+            )}
+          </div>
+
+          {visibleMessages.length === 0 ? (
+            <div className="analytics-panel messages-empty">
+              <p className="analytics-empty">{t.noUnread}</p>
+            </div>
+          ) : (
+            <ul className="messages-list">
+              {visibleMessages.map((m) => {
+                const expanded = open === m.id;
+                return (
+                  <li
+                    key={m.id}
+                    className={`messages-item${m.read ? '' : ' messages-item--unread'}${expanded ? ' messages-item--open' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="messages-summary"
+                      onClick={() => toggle(m)}
+                      aria-expanded={expanded}
+                    >
+                      <span className="messages-dot" aria-hidden="true" />
+                      <span className="messages-from">
+                        {m.name}
+                        {!m.read && <span className="sr-only">{t.unreadMarker}</span>}
+                      </span>
+                      <span className="messages-preview">{m.message.slice(0, 120)}</span>
+                      <time className="messages-date" dateTime={m.receivedAt}>
+                        {new Date(m.receivedAt).toLocaleString(dict.dateLocale)}
+                      </time>
+                    </button>
+                    {expanded && (
+                      <div className="messages-body">
+                        <p className="messages-meta">
+                          {m.name} &lt;{m.email}&gt;
+                        </p>
+                        <p className="messages-text">{m.message}</p>
+                        <div className="messages-actions">
+                          <a
+                            className="admin-btn admin-btn-primary admin-btn-sm"
+                            href={replyHref(m, t)}
+                          >
+                            {t.reply}
+                          </a>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-ghost admin-btn-sm"
+                            onClick={() => copyEmail(m)}
+                          >
+                            {copiedId === m.id ? (
+                              <Icons.IconCheck size={14} />
+                            ) : (
+                              <Icons.IconCopy size={14} />
+                            )}{' '}
+                            {copiedId === m.id ? t.emailCopied : t.copyEmail}
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-ghost admin-btn-sm"
+                            onClick={() => markRead(m, false)}
+                          >
+                            {t.markUnread}
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-ghost admin-btn-sm"
+                            onClick={() => remove(m)}
+                          >
+                            <Icons.IconTrash size={14} /> {t.delete}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );

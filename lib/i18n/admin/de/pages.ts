@@ -144,7 +144,7 @@ export const pages: AdminDictionary['pages'] = {
       'Besucher können das ganze Album oder ihre ausgewählten Fotos als ZIP herunterladen',
     zoomInherit: 'Von Seite / Website-Einstellungen übernehmen',
     zoomHint:
-      'Besucher können in der Bildansicht in ein Foto zoomen, um die Schärfe zu prüfen. JPEG- und AVIF-Originale werden ohne ihre GPS-Daten gezeigt; HEIC und RAW brauchen die Vorschauen in voller Größe von Immich. PNG, WebP, GIF und in Immich bearbeitete Fotos werden nie gezoomt. Gilt dort, wo das Album hier aufgeführt ist.',
+      'Besucher können in der Lightbox in ein Foto zoomen, um die Schärfe zu prüfen. JPEG- und AVIF-Originale werden ohne ihre GPS-Daten gezeigt; HEIC und RAW brauchen die Vorschauen in voller Größe von Immich. PNG, WebP, GIF und in Immich bearbeitete Fotos werden nie gezoomt. Gilt dort, wo das Album hier aufgeführt ist.',
     layoutOverride: 'Abweichendes Layout (experimentell)',
     layoutOverrideAria: 'Abweichendes Layout',
     layoutInherit: 'Von Seite / globalen Einstellungen übernehmen',
@@ -152,6 +152,16 @@ export const pages: AdminDictionary['pages'] = {
     /** "50% 25%" and "top" are CSS values; keep them as written. */
     coverFocalPointPlaceholder:
       'z. B. "50% 25%" oder "top" — woran sich der Zuschnitt des Covers ausrichtet',
+    coverFocalPointHint:
+      'Klicke oben in die Cover-Vorschau oder wähle eine Vorgabe, um den Ausschnitt festzulegen.',
+    coverFocalPointReset: 'Zurücksetzen',
+    coverFocalPointPresets: {
+      center: 'Mitte',
+      top: 'Oben',
+      bottom: 'Unten',
+      left: 'Links',
+      right: 'Rechts',
+    },
     customHero: 'Eigenes Coverfoto',
     heroAlt: 'Cover',
     removeHero: 'Eigenes Coverfoto entfernen',
@@ -169,6 +179,8 @@ export const pages: AdminDictionary['pages'] = {
     uuidTitle: 'Immich-Album-UUID',
     copyUuid: 'UUID kopieren',
     copyUuidAria: 'Immich-Album-UUID kopieren',
+    createJournal: 'Als Journal',
+    createJournalTitle: 'Aus diesem Album einen Journal-Eintrag zaubern',
     done: 'Fertig',
   },
 
@@ -194,7 +206,7 @@ export const pages: AdminDictionary['pages'] = {
         desc: 'Im Header-Menü und in den Listen der Startseite, über die URL erreichbar',
       },
       unlisted: {
-        title: 'Ungelistet (experimentell)',
+        title: 'Nicht gelistet (experimentell)',
         desc: 'Nicht in Menüs oder auf der Startseite, aber über den direkten Link erreichbar',
       },
       disabled: {
@@ -212,9 +224,12 @@ export const pages: AdminDictionary['pages'] = {
     coverGrid: 'Raster der Albumcover',
     coverGridHint:
       'Legt fest, wie die Albumcover auf dieser Seite angeordnet werden — die Fotos in den Alben sind davon nicht betroffen. Lass die Spaltenzahl leer, um der Rastereinstellung der Website zu folgen, und den Abstand leer, um den Abstand des Designs zu behalten. Auf Tablet-Breite stehen höchstens zwei Cover pro Reihe.',
+    coverStyle: 'Stil der Albumcover',
+    coverStyleInherit: 'Vom Website-Design übernehmen',
+    coverStyleHint: 'Überschreibt den 3D-Präsentationsstil der Albumcover nur auf dieser Seite.',
     photoGrid: 'Fotoraster (Alben dieser Seite)',
     photoGridHint:
-      'Wie die Fotos in jedem Album dieser Seite angeordnet werden. Lass beide Felder leer, um Einstellungen › Raster zu folgen; ein einzelnes Album kann das in gallery.yaml weiterhin überschreiben.',
+      'Wie die Fotos in jedem Album dieser Seite angeordnet werden. Lass beide Felder leer, um Einstellungen › Raster zu folgen; ein einzelnes Album kann das Layout in den Album-Details (oder Spalten und Abstand in gallery.yaml) weiterhin überschreiben.',
     essayHeading: 'Story-Editor',
     essayIntro: 'Text, Zitate und randlose oder breite Fotos visuell zusammenstellen.',
     essayPickerTitle: 'Foto für die Story wählen',
@@ -250,7 +265,7 @@ export const pages: AdminDictionary['pages'] = {
     disabled: 'Deaktiviert',
     unlistedTitle: 'In der Navigation ausgeblendet, über den direkten Link erreichbar',
     /** Short state badges in a list row; one word. */
-    unlisted: 'Ungelistet',
+    unlisted: 'Nicht gelistet',
     off: 'Aus',
     missing: 'Fehlt',
     draft: 'Entwurf',
@@ -381,6 +396,9 @@ export const pages: AdminDictionary['pages'] = {
     removeFact: 'Fakt entfernen',
     addFact: 'Fakt hinzufügen',
     albumUuidPlaceholder: 'Immich-Album-UUID (die Albumauswahl unter Seiten zeigt die IDs)',
+    selectAlbum: 'Album wählen',
+    changeAlbum: 'Album ändern',
+    albumLabel: 'Immich-Album',
     countPlaceholder: 'Anzahl (alle)',
     count: 'Anzahl',
     skipPlaceholder: 'Überspringen (0)',
@@ -420,5 +438,23 @@ export const pages: AdminDictionary['pages'] = {
     subpage: (slug: string) => `/${slug} ist schon eine Seite.`,
     album: (slug: string) => `/${slug} ist schon ein eigenständiges Album.`,
     journal: (slug: string) => `Ein Journal-Eintrag nutzt den Slug „${slug}“ bereits.`,
+  },
+  shareDialog: {
+    shareButton: 'Teilen & QR',
+    title: (name: string) => `„${name}“ teilen`,
+    urlLabel: 'Link zum Teilen',
+    copyLink: 'Link kopieren',
+    copied: 'Kopiert',
+    downloadSvg: 'SVG laden',
+    downloadPng: 'PNG laden',
+    openLink: 'Link öffnen',
+    statusPublic: 'Öffentlich',
+    statusUnlisted: 'Nicht gelistet (nur per Link)',
+    statusPassword: 'Mit Passwort geschützt',
+    passwordNote: 'Besucher brauchen das Seiten- oder Albumpasswort — gib es separat weiter.',
+    localhostHint:
+      'Hinterlege unter Einstellungen → SEO deine öffentliche Website-URL, damit exportierte QR-Codes auf deine Live-Domain zeigen.',
+    qrAlt: (name: string) => `QR-Code für ${name}`,
+    includeFavicon: 'Favicon im QR-Code anzeigen',
   },
 };

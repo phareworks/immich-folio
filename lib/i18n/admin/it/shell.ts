@@ -59,6 +59,8 @@ export const shell: AdminDictionary['shell'] = {
     reload: 'Ricarica',
     reloadTitle: 'Ricarica la configurazione e svuota la cache',
     reloadFailed: (status: number) => `Ricaricamento non riuscito (HTTP ${status}).`,
+    reloadSuccess: 'Configurazione ricaricata e cache svuotata.',
+    reloadNetworkError: 'Impossibile raggiungere il server per ricaricare.',
     signOut: 'Esci',
   },
 
@@ -87,6 +89,7 @@ export const shell: AdminDictionary['shell'] = {
     cacheItems: (n: number) => `${n} ${n === 1 ? 'elemento' : 'elementi'}`,
     version: 'Versione',
     updateAvailable: (version: string) => `È disponibile la versione ${version}`,
+    openDiagnostics: 'Apri diagnostica →',
   },
 
   health: {
@@ -167,7 +170,9 @@ export const shell: AdminDictionary['shell'] = {
     discard: 'Annulla modifiche',
     preview: '↗ Anteprima del sito',
     previewTitle: 'Apri il sito in una nuova scheda (senza cache)',
+    previewTitleDirty: 'Apre l’ultima versione salvata — salva prima per includere le modifiche',
     saving: 'Salvataggio...',
+    visitPage: '↗ Visita la pagina',
   },
 
   overview: {

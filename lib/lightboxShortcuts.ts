@@ -118,13 +118,13 @@ export const LIGHTBOX_SHORTCUTS: readonly LightboxShortcut[] = [
     bindings: [{ display: 'C', eventKeys: ['c', 'C'], action: 'copyLink' }],
     labelKey: 'shortcutCopyLink',
     availability: 'always',
-    note: 'Copies a link to the photo on screen. Positional: reordering the album moves where it lands.',
+    note: 'Copies a stable link to the photo on screen — stays valid even if the album is reordered.',
   },
   {
     bindings: [{ display: 'D', eventKeys: ['d', 'D'], action: 'download' }],
     labelKey: 'shortcutDownload',
     availability: 'download',
-    note: 'Only for albums with download: true in gallery.yaml.',
+    note: 'Only for albums with original downloads enabled in Pages › Album details.',
   },
   {
     // `=` is `+` without Shift on US and many other layouts; the numpad sends

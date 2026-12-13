@@ -18,6 +18,12 @@ export const pickers = {
     /** Badge on an album that is already on the site. */
     inUse: 'In use',
     select: 'Select',
+    multiTitle: 'Select Albums',
+    pickAlbums: 'Pick albums',
+    selectedCount: (count: number) => `${count} selected`,
+    clear: 'Clear',
+    addAlbums: (count: number) => (count > 1 ? `Add ${count} albums` : 'Add album'),
+    selectedBadge: 'Selected',
   },
 
   assetPicker: {
@@ -58,6 +64,11 @@ export const pickers = {
     uuidPlaceholder: 'Or paste asset UUID directly...',
     uuidLabel: 'Asset UUID',
     invalidUuid: 'Invalid UUID format',
+    smartSearchToggle: 'Smart',
+    smartSearchHint: 'Search by visual scene using Immich CLIP AI (e.g. “sunset over ocean”)',
+    smartSearchPlaceholder: 'Describe a scene (e.g. “sunset at the beach”, “dog in snow”)…',
+    smartSearchFallback:
+      'Smart search was unavailable — showing filename/description matches instead.',
   },
 
   /** The editor for `sort: manual`: pinned photos first, the rest in Immich order. */

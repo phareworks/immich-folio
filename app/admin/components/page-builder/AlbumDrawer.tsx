@@ -3,7 +3,16 @@
 import { useMemo, useState } from 'react';
 import { DEFAULT_ALBUM_SORT } from '@/lib/albumSort';
 import { slugFieldValue } from '@/lib/journal';
-import { IconCamera, IconCopy, IconGripVertical, IconImage, IconTrash, IconX } from '../Icons';
+import {
+  IconBook,
+  IconCamera,
+  IconCopy,
+  IconGripVertical,
+  IconImage,
+  IconQrCode,
+  IconTrash,
+  IconX,
+} from '../Icons';
 import { Listbox } from '../Listbox';
 import { sortOptions } from './sortOptions';
 import type { AlbumEntry, HeroPickerTarget, OrderEditorTarget } from './types';
@@ -12,6 +21,12 @@ import ZoomOverrideField from '../fields/ZoomOverrideField';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { useAdminDictionary } from '../AdminI18n';
 import { PHOTO_LAYOUTS } from '@/lib/admin/layouts';
+import {
+  COVER_POSITION_PRESETS,
+  formatCoverPosition,
+  isValidCoverPosition,
+  parseCoverPositionPercent,
+} from './coverPosition';
 
 interface AlbumDrawerProps {
   album: AlbumEntry;
@@ -23,6 +38,7 @@ interface AlbumDrawerProps {
   onClose: () => void;
   onPickHero: (target: HeroPickerTarget | null) => void;
   onEditOrder: (target: OrderEditorTarget | null) => void;
+  onShare?: () => void;
   /**
    * Only standalone albums can be unlisted. A subpage album is hidden by
    * hiding its page, so the control would be a no-op there.
@@ -65,6 +81,7 @@ export default function AlbumDrawer({
   onClose,
   onPickHero,
   onEditOrder,
+  onShare,
   showVisibility = false,
   link,
 }: AlbumDrawerProps) {
@@ -74,6 +91,20 @@ export default function AlbumDrawer({
   const heroThumb = album.heroImage || thumbnailId;
   const cardRef = useModalDialog(onClose);
   const [copied, setCopied] = useState(false);
+  const validCoverPosition =
+    album.coverPosition && isValidCoverPosition(album.coverPosition)
+      ? album.coverPosition.trim()
+      : undefined;
+  const focalPoint = parseCoverPositionPercent(validCoverPosition);
+
+  function handleCoverClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (!heroThumb) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    onUpdate({ coverPosition: formatCoverPosition(x, y) });
+  }
 
   async function copyLink() {
     if (!link) return;
@@ -116,9 +147,27 @@ export default function AlbumDrawer({
         <div className="album-drawer-body">
           <div className="admin-sheet-columns">
             <div className="admin-sheet-col">
-              <div className="modal-cover-container">
+              <div
+                className={`modal-cover-container${heroThumb ? ' is-interactive' : ''}`}
+                onClick={handleCoverClick}
+                title={heroThumb ? t.coverFocalPointHint : undefined}
+              >
                 {heroThumb ? (
-                  <img src={`/api/admin/thumbnail/${heroThumb}`} alt="" loading="lazy" />
+                  <>
+                    <img
+                      src={`/api/admin/thumbnail/${heroThumb}`}
+                      alt=""
+                      loading="lazy"
+                      style={
+                        validCoverPosition ? { objectPosition: validCoverPosition } : undefined
+                      }
+                    />
+                    <span
+                      className="modal-cover-focal-dot"
+                      aria-hidden="true"
+                      style={{ left: `${focalPoint.x}%`, top: `${focalPoint.y}%` }}
+                    />
+                  </>
                 ) : (
                   <div className="modal-cover-placeholder">
                     <IconCamera />
@@ -183,6 +232,16 @@ export default function AlbumDrawer({
                     <button type="button" className="admin-btn admin-btn-sm" onClick={copyLink}>
                       {copied ? t.linkCopied : t.copyLink}
                     </button>
+                    {onShare && (
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn-sm"
+                        onClick={onShare}
+                        title={dict.pages.shareDialog.shareButton}
+                      >
+                        <IconQrCode size={14} /> {dict.pages.shareDialog.shareButton}
+                      </button>
+                    )}
                   </div>
                   <span className="admin-field-hint">{t.linkHint}</span>
                 </div>
@@ -317,6 +376,33 @@ export default function AlbumDrawer({
                   onChange={(e) => onUpdate({ coverPosition: e.target.value || undefined })}
                   placeholder={t.coverFocalPointPlaceholder}
                 />
+                <div className="focal-preset-row">
+                  {COVER_POSITION_PRESETS.map((preset) => {
+                    const active =
+                      validCoverPosition === preset.value || validCoverPosition === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={`admin-btn admin-btn-xs ${active ? 'admin-btn-primary' : 'admin-btn-secondary'}`}
+                        aria-pressed={active}
+                        onClick={() => onUpdate({ coverPosition: preset.value })}
+                      >
+                        {t.coverFocalPointPresets[preset.id]}
+                      </button>
+                    );
+                  })}
+                  {album.coverPosition && (
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-xs admin-btn-ghost"
+                      onClick={() => onUpdate({ coverPosition: undefined })}
+                    >
+                      {t.coverFocalPointReset}
+                    </button>
+                  )}
+                </div>
+                <p className="admin-hint">{t.coverFocalPointHint}</p>
               </div>
 
               {/* Hero Image Selection */}
@@ -419,6 +505,13 @@ export default function AlbumDrawer({
               <IconCopy size={12} />
             </button>
           </div>
+          <a
+            href={`/admin/journal?fromAlbum=${encodeURIComponent(album.id)}`}
+            className="admin-btn admin-btn-sm admin-btn-secondary"
+            title={t.createJournalTitle}
+          >
+            <IconBook size={14} /> {t.createJournal}
+          </a>
           <button
             className="admin-btn admin-btn-primary"
             onClick={() => onClose()}

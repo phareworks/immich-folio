@@ -24,7 +24,8 @@ vi.mock('@/lib/env', () => ({
     IMAGE_CACHE_VERSION: '1',
     IMMICH_TIMEOUT_MS: 15000,
     RATE_LIMIT_RPM: 1500,
-    TRUSTED_PROXY_HOPS: 0,
+    // Contact-route tests below pass distinct `x-real-ip` headers per case.
+    TRUSTED_PROXY_HOPS: 1,
   },
 }));
 
@@ -185,6 +186,7 @@ const OPEN: Record<string, string> = {
   favicon: 'the gate page shows the site icon',
   install: 'the first-run wizard; setup-token gated, refuses once installed',
   'install/albums': 'the first-run wizard; setup-token gated, refuses once installed',
+  'install/thumbnail': 'the first-run wizard; setup-token gated, refuses once installed',
   webhook: 'server-to-server from Immich, HMAC-verified',
   contact:
     'the Impressum links the form as its second contact channel, and /contact is served to a locked site',

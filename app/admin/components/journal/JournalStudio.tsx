@@ -1,21 +1,28 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { JournalEntrySummary } from '@/lib/journal';
+import type { JournalEntrySummary, JournalBlock } from '@/lib/journal';
 import { serializeJournalMarkdown, sanitizeSlug, slugFieldValue } from '@/lib/journal';
 import { JOURNAL_TEMPLATES } from '@/lib/journalTemplates';
+import {
+  composeJournalFromAssets,
+  type AdminAssetMeta,
+  type AutoComposeOptions,
+} from '@/lib/journalAutoCompose';
 import {
   IconTrash,
   IconLink,
   IconPlus,
-  IconBook,
   IconClock,
   IconCalendar,
   IconLock,
+  IconSearch,
+  IconX,
 } from '../Icons';
 import './journal-studio.css';
 import { JournalEditor } from './JournalEditor';
+import { AlbumLighttableModal } from './AlbumLighttableModal';
 import { useNotify } from '../Notifications';
 import { useAdminFetch } from '../useAdminFetch';
 import { useContentRestored } from '../contentRestored';
@@ -24,7 +31,6 @@ import PageHeader from '../PageHeader';
 import { useConfirm } from '../ConfirmDialog';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import AlbumPicker from '../AlbumPicker';
-import AssetPicker from '../AssetPicker';
 import { useAdminDictionary } from '../AdminI18n';
 import type { MapTilesConfig } from '@/lib/mapTiles';
 
@@ -44,9 +50,39 @@ interface JournalStudioProps {
   /** `config.map`, passed by the server route: a map block renders only when the site has a map. */
   mapEnabled?: boolean;
   mapTiles?: MapTilesConfig;
+  /** Preselected Immich album ID when arriving via "Create Journal" from AlbumDrawer. */
+  initialAlbumId?: string;
+  /** Open the create modal immediately (e.g. via `/admin/journal?new=1`). */
+  initialCreate?: boolean;
 }
 
-export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: JournalStudioProps) {
+const BLOCK_BADGE_LABELS: Partial<Record<JournalBlock['type'], string>> = {
+  photo: 'Photo',
+  'photo-pair': 'Pair',
+  'photo-grid': 'Grid',
+  quote: 'Quote',
+  facts: 'Facts',
+  map: 'Map',
+  album: 'Album',
+};
+
+function templateBlockBadges(blocks: JournalBlock[]): string[] {
+  const seen = new Set<string>();
+  for (const block of blocks) {
+    const label = BLOCK_BADGE_LABELS[block.type];
+    if (label) seen.add(label);
+    if (seen.size >= 4) break;
+  }
+  return [...seen];
+}
+
+export function JournalStudio({
+  slug: activeSlug,
+  mapEnabled,
+  mapTiles,
+  initialAlbumId,
+  initialCreate,
+}: JournalStudioProps) {
   const dict = useAdminDictionary();
   const t = dict.journal.studio;
   const tc = t.create;
@@ -55,8 +91,10 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
   const notify = useNotify();
   const router = useRouter();
   const list = useAdminFetch<{ entries?: JournalEntrySummary[] }>('/api/admin/journal');
-  const entries = list.data?.entries ?? [];
+  const entries = useMemo(() => list.data?.entries ?? [], [list.data]);
   const fetchEntries = list.reload;
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
 
   // A restored entry may be one that was deleted, or have a new title.
   useContentRestored(({ target }) => {
@@ -64,29 +102,89 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
   });
 
   // New Entry Modal
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(() =>
+    Boolean(initialAlbumId || initialCreate),
+  );
+
+  // Drop one-shot `?new=` so reloading after closing the dialog doesn't re-open it.
+  useEffect(() => {
+    if (!initialCreate || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('new')) return;
+    params.delete('new');
+    const query = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
+  }, [initialCreate]);
+
+  const draftCount = useMemo(
+    () => entries.filter((entry) => entry.frontmatter.draft).length,
+    [entries],
+  );
+  const publishedCount = entries.length - draftCount;
+  const filteredEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return entries.filter((entry) => {
+      if (statusFilter === 'draft' && !entry.frontmatter.draft) return false;
+      if (statusFilter === 'published' && entry.frontmatter.draft) return false;
+      if (!q) return true;
+      return (
+        (entry.frontmatter.title ?? '').toLowerCase().includes(q) ||
+        entry.slug.toLowerCase().includes(q) ||
+        (entry.frontmatter.subtitle ?? '').toLowerCase().includes(q) ||
+        (entry.frontmatter.author ?? '').toLowerCase().includes(q) ||
+        entry.excerpt.toLowerCase().includes(q)
+      );
+    });
+  }, [entries, searchQuery, statusFilter]);
   const [newTitle, setNewTitle] = useState('');
   const [newSlug, setNewSlug] = useState('');
   const [creating, setCreating] = useState(false);
   /** null = start blank, matching the previous (only) behavior. */
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
-  const [createTab, setCreateTab] = useState<'start' | 'albums'>('start');
+  const [createTab, setCreateTab] = useState<'start' | 'albums'>(() =>
+    initialAlbumId ? 'albums' : 'start',
+  );
   const [albumList, setAlbumList] = useState<SharedAlbum[] | null>(null);
   const [loadingAlbums, setLoadingAlbums] = useState(false);
-  const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
-  const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
+  const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(
+    () => initialAlbumId ?? null,
+  );
+  const [selectedAssets, setSelectedAssets] = useState<AdminAssetMeta[]>([]);
+  const [composeOptions, setComposeOptions] = useState<Partial<AutoComposeOptions>>({});
   const [showAlbumPicker, setShowAlbumPicker] = useState(false);
-  const [showAssetPicker, setShowAssetPicker] = useState(false);
+  const [showLighttable, setShowLighttable] = useState(() => Boolean(initialAlbumId));
   const closeCreateModal = () => {
     setShowCreateModal(false);
     setSelectedTemplateId(null);
     setCreateTab('start');
     setSelectedAlbumId(null);
-    setSelectedAssetIds([]);
+    setSelectedAssets([]);
+    setComposeOptions({});
     setShowAlbumPicker(false);
-    setShowAssetPicker(false);
+    setShowLighttable(false);
   };
   const createCardRef = useModalDialog(closeCreateModal, showCreateModal);
+
+  useEffect(() => {
+    if (!initialAlbumId || albumList !== null) return;
+    let live = true;
+    fetch('/api/admin/albums')
+      .then((res) => (res.ok ? (res.json() as Promise<{ albums?: SharedAlbum[] }>) : null))
+      .then((data) => {
+        if (!live || !data) return;
+        const listData = data.albums ?? [];
+        setAlbumList(listData);
+        const match = listData.find((a) => a.id === initialAlbumId);
+        if (match) {
+          setNewTitle((prev) => (prev ? prev : match.albumName));
+          setNewSlug((prev) => (prev ? prev : sanitizeSlug(match.albumName)));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [initialAlbumId, albumList]);
 
   const openAlbumPicker = async () => {
     if (albumList === null) {
@@ -116,23 +214,31 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
       const template = selectedTemplateId
         ? JOURNAL_TEMPLATES.find((tpl) => tpl.id === selectedTemplateId)
         : undefined;
-      const selectedPhotoBlocks = selectedAssetIds.map((assetId) => ({
-        type: 'photo' as const,
-        assetId,
-        layout: 'contained' as const,
-      }));
-      const content =
-        template || selectedPhotoBlocks.length > 0
-          ? serializeJournalMarkdown({
-              frontmatter: {
-                title: newTitle.trim(),
-                date: new Date().toISOString().slice(0, 10),
-                draft: true,
-              },
-              blocks: [...(template?.blocks ?? []), ...selectedPhotoBlocks],
-              referencedAssetIds: [],
-            })
-          : undefined;
+      const selectedAlbum = selectedAlbumId
+        ? albumList?.find((album) => album.id === selectedAlbumId)
+        : undefined;
+      let content: string | undefined;
+      if (selectedAssets.length > 0) {
+        const composed = composeJournalFromAssets(selectedAssets, {
+          ...composeOptions,
+          title: newTitle.trim(),
+          subtitle: selectedAlbum?.description || undefined,
+          preferredCoverAssetId: selectedAlbum?.thumbnailAssetId,
+          mapEnabled,
+          labels: dict.journal.autoComposeLabels,
+        });
+        content = serializeJournalMarkdown(composed);
+      } else if (template) {
+        content = serializeJournalMarkdown({
+          frontmatter: {
+            title: newTitle.trim(),
+            date: new Date().toISOString().slice(0, 10),
+            draft: true,
+          },
+          blocks: template.blocks,
+          referencedAssetIds: [],
+        });
+      }
 
       const res = await fetch('/api/admin/journal', {
         method: 'POST',
@@ -152,7 +258,8 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
         setSelectedTemplateId(null);
         setCreateTab('start');
         setSelectedAlbumId(null);
-        setSelectedAssetIds([]);
+        setSelectedAssets([]);
+        setComposeOptions({});
         fetchEntries();
         if (data.entry?.slug) {
           router.push(`/admin/journal/${data.entry.slug}`);
@@ -229,9 +336,13 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
           hasData={!!list.data}
         />
       ) : entries.length === 0 ? (
-        <div style={{ padding: '5rem 2rem', textAlign: 'center', opacity: 0.6 }}>
+        <div className="admin-empty-state admin-empty-state--journal">
+          <div
+            className="admin-empty-state__visual admin-empty-state__visual--journal"
+            aria-hidden="true"
+          />
           <h3>{t.emptyTitle}</h3>
-          <p style={{ margin: '8px 0 1.5rem', fontSize: '0.9rem' }}>{t.emptyText}</p>
+          <p className="admin-empty-state__text">{t.emptyText}</p>
           <button
             type="button"
             className="admin-btn admin-btn-primary"
@@ -241,78 +352,161 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
           </button>
         </div>
       ) : (
-        <div className="journal-list-grid">
-          {entries.map((entry) => (
-            <div key={entry.slug} className="journal-admin-card">
-              <div className="journal-admin-card-cover">
-                {entry.frontmatter.coverAssetId || entry.fallbackCoverAssetId ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/admin/thumbnail/${encodeURIComponent(entry.frontmatter.coverAssetId || entry.fallbackCoverAssetId || '')}`}
-                    alt={entry.frontmatter.title || entry.slug}
-                  />
-                ) : (
-                  <IconBook size={36} className="svg-icon journal-card-cover-placeholder" />
-                )}
-              </div>
-              <div className="journal-admin-card-body">
-                <h3 className="journal-admin-card-title">
-                  {entry.frontmatter.title || entry.slug}
-                </h3>
-                <div className="journal-admin-card-slug">/journal/{entry.slug}</div>
-
-                <div className="journal-admin-card-meta">
-                  {entry.frontmatter.date && (
-                    <span>
-                      <IconCalendar size={12} /> {entry.frontmatter.date}
-                    </span>
-                  )}
-                  <span>
-                    <IconClock size={12} /> {t.readingTime(entry.readingTimeMinutes)}
-                  </span>
-                  {entry.frontmatter.draft ? (
-                    <span className="journal-status-pill is-draft">{t.draft}</span>
-                  ) : (
-                    <span className="journal-status-pill is-published">{t.published}</span>
-                  )}
-                  {entry.frontmatter.password && (
-                    <span>
-                      <IconLock size={12} /> {t.password}
-                    </span>
-                  )}
-                </div>
-
-                <div className="journal-admin-card-actions">
-                  <button
-                    type="button"
-                    className="admin-btn admin-btn-sm admin-btn-primary"
-                    onClick={() => router.push(`/admin/journal/${entry.slug}`)}
-                  >
-                    {t.editInStudio}
-                  </button>
-                  <a
-                    href={`/journal/${entry.slug}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="admin-btn admin-btn-sm admin-btn-secondary"
-                    title={t.viewLive}
-                  >
-                    <IconLink size={14} />
-                  </a>
-                  <button
-                    type="button"
-                    className="admin-btn admin-btn-sm admin-btn-danger"
-                    onClick={() => handleDelete(entry.slug, entry.frontmatter.title)}
-                    title={t.deleteEntry}
-                    style={{ marginLeft: 'auto' }}
-                  >
-                    <IconTrash size={14} />
-                  </button>
-                </div>
-              </div>
+        <>
+          <div className="journal-list-toolbar">
+            <div className="journal-list-search">
+              <IconSearch size={14} aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                aria-label={t.searchLabel}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="admin-btn-icon"
+                  aria-label={t.clearFilters}
+                  onClick={() => setSearchQuery('')}
+                >
+                  <IconX size={13} />
+                </button>
+              )}
             </div>
-          ))}
-        </div>
+            <div
+              className="segmented-control segmented-control--sm"
+              role="group"
+              aria-label={t.filterStatusLabel}
+            >
+              <button
+                type="button"
+                className={`segment-btn${statusFilter === 'all' ? ' active' : ''}`}
+                aria-pressed={statusFilter === 'all'}
+                onClick={() => setStatusFilter('all')}
+              >
+                {t.filterAll(entries.length)}
+              </button>
+              <button
+                type="button"
+                className={`segment-btn${statusFilter === 'published' ? ' active' : ''}`}
+                aria-pressed={statusFilter === 'published'}
+                onClick={() => setStatusFilter('published')}
+              >
+                {t.filterPublished(publishedCount)}
+              </button>
+              <button
+                type="button"
+                className={`segment-btn${statusFilter === 'draft' ? ' active' : ''}`}
+                aria-pressed={statusFilter === 'draft'}
+                onClick={() => setStatusFilter('draft')}
+              >
+                {t.filterDraft(draftCount)}
+              </button>
+            </div>
+          </div>
+
+          {filteredEntries.length === 0 ? (
+            <div className="journal-list-empty">
+              <p>{t.noMatches}</p>
+              <button
+                type="button"
+                className="admin-btn admin-btn-sm admin-btn-secondary"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('all');
+                }}
+              >
+                {t.clearFilters}
+              </button>
+            </div>
+          ) : (
+            <div className="journal-list-grid">
+              {filteredEntries.map((entry) => (
+                <div key={entry.slug} className="journal-admin-card">
+                  <div className="journal-admin-card-cover">
+                    {entry.frontmatter.coverAssetId || entry.fallbackCoverAssetId ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/api/admin/thumbnail/${encodeURIComponent(entry.frontmatter.coverAssetId || entry.fallbackCoverAssetId || '')}`}
+                        alt={entry.frontmatter.title || entry.slug}
+                      />
+                    ) : (
+                      <div className="journal-admin-card-cover-fallback" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="journal-admin-card-body">
+                    <h3 className="journal-admin-card-title">
+                      {entry.frontmatter.title || entry.slug}
+                    </h3>
+                    <div className="journal-admin-card-slug">/journal/{entry.slug}</div>
+
+                    <div className="journal-admin-card-meta">
+                      {entry.frontmatter.date && (
+                        <span>
+                          <IconCalendar size={12} /> {entry.frontmatter.date}
+                        </span>
+                      )}
+                      <span>
+                        <IconClock size={12} /> {t.readingTime(entry.readingTimeMinutes)}
+                      </span>
+                      {entry.frontmatter.draft ? (
+                        <span className="journal-status-pill is-draft">{t.draft}</span>
+                      ) : (
+                        <span className="journal-status-pill is-published">{t.published}</span>
+                      )}
+                      {entry.frontmatter.password && (
+                        <span>
+                          <IconLock size={12} /> {t.password}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="journal-admin-card-actions">
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn-sm admin-btn-primary"
+                        onClick={() => router.push(`/admin/journal/${entry.slug}`)}
+                      >
+                        {t.editInStudio}
+                      </button>
+                      {entry.frontmatter.draft ? (
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-sm admin-btn-secondary"
+                          disabled
+                          title={t.liveDraftDisabled}
+                          aria-label={t.liveDraftDisabled}
+                        >
+                          <IconLink size={14} />
+                        </button>
+                      ) : (
+                        <a
+                          href={`/journal/${entry.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="admin-btn admin-btn-sm admin-btn-secondary"
+                          title={t.viewLive}
+                        >
+                          <IconLink size={14} />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn-sm admin-btn-danger"
+                        onClick={() => handleDelete(entry.slug, entry.frontmatter.title)}
+                        title={t.deleteEntry}
+                        style={{ marginLeft: 'auto' }}
+                      >
+                        <IconTrash size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {/* Create Modal */}
@@ -422,26 +616,50 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
                       className={`journal-template-card${selectedTemplateId === null ? ' is-selected' : ''}`}
                       onClick={() => setSelectedTemplateId(null)}
                     >
-                      <span className="journal-template-card-name">{tc.blank}</span>
-                      <span className="journal-template-card-desc">{tc.blankDescription}</span>
+                      <span
+                        className="journal-template-card-thumb journal-template-card-thumb--blank"
+                        aria-hidden="true"
+                      />
+                      <span className="journal-template-card-body">
+                        <span className="journal-template-card-name">{tc.blank}</span>
+                        <span className="journal-template-card-desc">{tc.blankDescription}</span>
+                      </span>
                     </button>
-                    {JOURNAL_TEMPLATES.map((template) => (
-                      <button
-                        key={template.id}
-                        type="button"
-                        className={`journal-template-card${selectedTemplateId === template.id ? ' is-selected' : ''}`}
-                        onClick={() => setSelectedTemplateId(template.id)}
-                      >
-                        <span className="journal-template-card-name">
-                          {templateText[template.id as keyof typeof templateText]?.name ??
-                            template.name}
-                        </span>
-                        <span className="journal-template-card-desc">
-                          {templateText[template.id as keyof typeof templateText]?.description ??
-                            template.description}
-                        </span>
-                      </button>
-                    ))}
+                    {JOURNAL_TEMPLATES.map((template) => {
+                      const badges = templateBlockBadges(template.blocks);
+                      return (
+                        <button
+                          key={template.id}
+                          type="button"
+                          className={`journal-template-card${selectedTemplateId === template.id ? ' is-selected' : ''}`}
+                          onClick={() => setSelectedTemplateId(template.id)}
+                        >
+                          <span
+                            className={`journal-template-card-thumb journal-template-card-thumb--${template.id}`}
+                            aria-hidden="true"
+                          />
+                          <span className="journal-template-card-body">
+                            <span className="journal-template-card-name">
+                              {templateText[template.id as keyof typeof templateText]?.name ??
+                                template.name}
+                            </span>
+                            <span className="journal-template-card-desc">
+                              {templateText[template.id as keyof typeof templateText]
+                                ?.description ?? template.description}
+                            </span>
+                            {badges.length > 0 && (
+                              <span className="journal-template-card-pills">
+                                {badges.map((badge) => (
+                                  <span key={badge} className="journal-template-card-pill">
+                                    {badge}
+                                  </span>
+                                ))}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="journal-create-album-source">
@@ -463,22 +681,22 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
                         <button
                           type="button"
                           className="admin-btn admin-btn-secondary"
-                          onClick={() => setShowAssetPicker(true)}
+                          onClick={() => setShowLighttable(true)}
                         >
-                          {selectedAssetIds.length
-                            ? tc.choosePhotosSelected(selectedAssetIds.length)
+                          {selectedAssets.length
+                            ? tc.choosePhotosSelected(selectedAssets.length)
                             : tc.choosePhotos}
                         </button>
-                        {selectedAssetIds.length > 0 && (
+                        {selectedAssets.length > 0 && (
                           <div
                             className="journal-create-photo-selection"
                             aria-label={tc.selectedPhotos}
                           >
-                            {selectedAssetIds.map((assetId) => (
+                            {selectedAssets.map((asset) => (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
-                                key={assetId}
-                                src={`/api/admin/thumbnail/${encodeURIComponent(assetId)}`}
+                                key={asset.id}
+                                src={`/api/admin/thumbnail/${encodeURIComponent(asset.id)}`}
                                 alt=""
                                 loading="lazy"
                               />
@@ -518,25 +736,33 @@ export function JournalStudio({ slug: activeSlug, mapEnabled, mapTiles }: Journa
           usedAlbumIds={new Set()}
           onSelect={(albumId) => {
             setSelectedAlbumId(albumId);
-            setSelectedAssetIds([]);
+            setSelectedAssets([]);
+            const match = albumList.find((a) => a.id === albumId);
+            if (match && !newTitle.trim()) {
+              setNewTitle(match.albumName);
+              setNewSlug(sanitizeSlug(match.albumName));
+            }
             setShowAlbumPicker(false);
-            setShowAssetPicker(true);
+            setShowLighttable(true);
           }}
           onClose={() => setShowAlbumPicker(false)}
         />
       )}
-      {showAssetPicker && selectedAlbumId && (
-        <AssetPicker
+      {showLighttable && selectedAlbumId && (
+        <AlbumLighttableModal
           key={selectedAlbumId}
-          title={tc.pickerTitle}
           albumId={selectedAlbumId}
-          albumOnly
-          onSelectMany={(assetIds) => {
-            setSelectedAssetIds(assetIds);
-            setShowAssetPicker(false);
+          albumName={albumList?.find((a) => a.id === selectedAlbumId)?.albumName}
+          title={tc.pickerTitle}
+          initialSelectedAssetIds={selectedAssets.map((a) => a.id)}
+          initialOptions={composeOptions}
+          mapEnabled={mapEnabled}
+          onConfirm={({ assets, options }) => {
+            setSelectedAssets(assets);
+            setComposeOptions(options);
+            setShowLighttable(false);
           }}
-          initialSelectedAssetIds={selectedAssetIds}
-          onClose={() => setShowAssetPicker(false)}
+          onClose={() => setShowLighttable(false)}
         />
       )}
     </div>

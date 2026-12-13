@@ -23,6 +23,49 @@
   padding: 96px 24px;
 }
 
+.empty-state--not-found,
+.empty-state--error,
+.empty-state--proof-expired {
+  padding: 56px 24px 96px;
+}
+
+.empty-state__visual {
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto 36px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-secondary);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.empty-state__visual--not-found {
+  background-image: url('../assets/not-found-dark.webp');
+}
+
+[data-theme='light'] .empty-state__visual--not-found {
+  background-image: url('../assets/not-found-light.webp');
+}
+
+.empty-state__visual--error {
+  background-image: url('../assets/error-dark.webp');
+}
+
+[data-theme='light'] .empty-state__visual--error {
+  background-image: url('../assets/error-light.webp');
+}
+
+.empty-state__visual--proof-expired {
+  background-image: url('../assets/proof-expired-dark.webp');
+}
+
+[data-theme='light'] .empty-state__visual--proof-expired {
+  background-image: url('../assets/proof-expired-light.webp');
+}
+
 .empty-state__text {
   font-size: 1.1rem;
   color: var(--text-secondary);
@@ -76,4 +119,98 @@
   color: var(--text-primary);
   border-color: var(--border-hover);
   opacity: 1;
+}
+
+/* Admin-only diagnostic banner rendered when a public route resolves 0 photos */
+.admin-diagnostic-banner {
+  max-width: 680px;
+  margin: 60px auto;
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.admin-diagnostic-banner__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-diagnostic-banner__icon {
+  color: var(--warning);
+  flex-shrink: 0;
+}
+
+.admin-diagnostic-banner__header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--warning);
+}
+
+.admin-diagnostic-banner__lead {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin: 0 0 16px;
+}
+
+.admin-diagnostic-banner__reason {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--warning);
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+}
+
+.admin-diagnostic-banner__checklist {
+  margin-bottom: 20px;
+}
+
+.admin-diagnostic-banner__checklist h3 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-diagnostic-banner__checklist ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.admin-diagnostic-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-diagnostic-banner__actions .empty-state__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+}
+
+.admin-diagnostic-banner__back {
+  padding: 10px 12px;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: color var(--transition-fast);
+}
+
+.admin-diagnostic-banner__back:hover {
+  color: var(--text-primary);
 }

@@ -152,6 +152,16 @@ export const pages: AdminDictionary['pages'] = {
     coverFocalPoint: 'Punto focal de la portada (experimental)',
     /** "50% 25%" and "top" are CSS values; keep them as written. */
     coverFocalPointPlaceholder: 'p. ej. "50% 25%" o "top": dónde se ancla el recorte de la portada',
+    coverFocalPointHint:
+      'Haz clic en la vista previa de arriba o elige un ajuste para fijar el encuadre.',
+    coverFocalPointReset: 'Restablecer',
+    coverFocalPointPresets: {
+      center: 'Centro',
+      top: 'Arriba',
+      bottom: 'Abajo',
+      left: 'Izquierda',
+      right: 'Derecha',
+    },
     customHero: 'Foto de portada personalizada',
     heroAlt: 'Portada',
     removeHero: 'Quitar la foto de portada personalizada',
@@ -169,6 +179,8 @@ export const pages: AdminDictionary['pages'] = {
     uuidTitle: 'UUID del álbum de Immich',
     copyUuid: 'Copiar UUID',
     copyUuidAria: 'Copiar el UUID del álbum de Immich',
+    createJournal: 'Crear diario',
+    createJournalTitle: 'Convertir este álbum en una entrada del diario',
     done: 'Listo',
   },
 
@@ -212,9 +224,13 @@ export const pages: AdminDictionary['pages'] = {
     coverGrid: 'Cuadrícula de portadas de álbumes',
     coverGridHint:
       'Cambia cómo se distribuyen las portadas de los álbumes en esta página; las fotos de dentro de los álbumes no se ven afectadas. Deja vacío el número de columnas para seguir el ajuste de cuadrícula del sitio, y el espaciado vacío para mantener el del tema. En anchos de tableta se muestran como máximo dos portadas por fila.',
+    coverStyle: 'Estilo de portadas de álbumes',
+    coverStyleInherit: 'Heredar del tema del sitio',
+    coverStyleHint:
+      'Cambia el estilo de presentación 3D de las portadas de álbumes solo en esta página.',
     photoGrid: 'Cuadrícula de fotos (álbumes de esta página)',
     photoGridHint:
-      'Cómo se distribuyen las fotos dentro de cada álbum de esta página. Deja ambos vacíos para seguir Ajustes › Cuadrícula; un álbum concreto aún puede cambiarlo en gallery.yaml.',
+      'Cómo se distribuyen las fotos dentro de cada álbum de esta página. Deja ambos vacíos para seguir Ajustes › Cuadrícula; un álbum concreto puede cambiar el diseño en los detalles del álbum (o columnas y separación en gallery.yaml).',
     essayHeading: 'Editor de relatos',
     essayIntro: 'Compón visualmente textos, citas y fotos anchas o a sangre.',
     essayPickerTitle: 'Seleccionar foto para el relato',
@@ -381,6 +397,9 @@ export const pages: AdminDictionary['pages'] = {
     addFact: 'Añadir dato',
     albumUuidPlaceholder:
       'UUID del álbum de Immich (el selector de álbumes de Páginas muestra los ID)',
+    selectAlbum: 'Elegir álbum',
+    changeAlbum: 'Cambiar álbum',
+    albumLabel: 'Álbum de Immich',
     countPlaceholder: 'Cantidad (todas)',
     count: 'Cantidad',
     skipPlaceholder: 'Omitir (0)',
@@ -420,5 +439,23 @@ export const pages: AdminDictionary['pages'] = {
     subpage: (slug: string) => `/${slug} ya es una página.`,
     album: (slug: string) => `/${slug} ya es un álbum independiente.`,
     journal: (slug: string) => `Una entrada del diario ya usa la ruta «${slug}».`,
+  },
+  shareDialog: {
+    shareButton: 'Compartir y QR',
+    title: (name: string) => `Compartir «${name}»`,
+    urlLabel: 'Enlace para compartir',
+    copyLink: 'Copiar enlace',
+    copied: 'Copiado',
+    downloadSvg: 'Descargar SVG',
+    downloadPng: 'Descargar PNG',
+    openLink: 'Abrir enlace',
+    statusPublic: 'Público',
+    statusUnlisted: 'Oculto (solo con enlace)',
+    statusPassword: 'Requiere contraseña',
+    passwordNote: 'Los visitantes necesitarán la contraseña — compártela por separado.',
+    localhostHint:
+      'Configura tu URL pública en Ajustes → SEO para que los códigos QR exportados apunten a tu dominio real.',
+    qrAlt: (name: string) => `Código QR para ${name}`,
+    includeFavicon: 'Mostrar favicon en el código QR',
   },
 };

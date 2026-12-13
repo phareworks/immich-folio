@@ -10,6 +10,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import * as Icons from './Icons';
 import SaveBar, { type SaveStatus } from './SaveBar';
 import { useUnsavedGuard } from './useUnsavedGuard';
 import { useDraft } from './useDraft';
@@ -37,7 +38,7 @@ import LegalSection from './settings/LegalSection';
 import SeoSection from './settings/SeoSection';
 import SecuritySection from './settings/SecuritySection';
 import AboutSection, { useAboutEditor } from './settings/AboutSection';
-import PageHeader from './PageHeader';
+import { SettingsFilterContext } from './settings/fields';
 import { sameDraft } from './sameDraft';
 import { useAdminDictionary } from './AdminI18n';
 import { adminGet } from './useAdminFetch';
@@ -98,6 +99,11 @@ export default function SettingsEditor() {
   /** Set by any edit; `dirty` below also asks whether the edits changed anything. */
   const [edited, setDirty] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(null);
+  const [filterQuery, setFilterQuery] = useState('');
+  const filterInputRef = useRef<HTMLInputElement>(null);
+  const skipNextSlashRef = useRef(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const matchBadgeRef = useRef<HTMLSpanElement>(null);
 
   const about = useAboutEditor(activeSection === 'about');
 
@@ -105,6 +111,9 @@ export default function SettingsEditor() {
   // builder's and the journal's do (#592) — useUnsavedGuard only covers
   // leaving the browser.
   const [serverSettings, setServerSettings] = useState<Settings>({});
+  const initialPresetRef = useRef<string | null>(null);
+  const initialAccentRef = useRef<{ accent: string; adminAccent: string } | null>(null);
+  const latestServerTheme = useLatest(serverSettings.theme);
   // Typing a value back to what was saved is not an unsaved change (QA A-19).
   const dirty = edited && !sameDraft(settings, serverSettings);
   // The draft never sees `sitePassword`: sessionStorage is readable by any
@@ -117,6 +126,16 @@ export default function SettingsEditor() {
   /** settings.yaml as loaded, sent back on save so a change elsewhere is caught (#601). */
   const versionRef = useRef<string | null>(null);
   const versionedSave = useVersionedSave();
+  const saveStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearSaveStatusTimer = useCallback(() => {
+    if (saveStatusTimerRef.current !== null) {
+      clearTimeout(saveStatusTimerRef.current);
+      saveStatusTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearSaveStatusTimer(), [clearSaveStatusTimer]);
 
   useEffect(() => {
     loadSettings();
@@ -131,16 +150,71 @@ export default function SettingsEditor() {
 
   // Sync picked preset & accent color to document element immediately for live feedback
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      if (settings.theme?.preset) {
-        document.documentElement.setAttribute('data-preset', settings.theme.preset);
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (initialPresetRef.current === null && initialAccentRef.current === null) {
+      initialPresetRef.current = root.getAttribute('data-preset');
+      initialAccentRef.current = {
+        accent: root.style.getPropertyValue('--accent'),
+        adminAccent: root.style.getPropertyValue('--admin-accent'),
+      };
+    }
+
+    if (settings.theme?.preset) {
+      root.setAttribute('data-preset', settings.theme.preset);
+    } else if (initialPresetRef.current) {
+      root.setAttribute('data-preset', initialPresetRef.current);
+    } else {
+      root.removeAttribute('data-preset');
+    }
+
+    if (settings.theme?.accent) {
+      root.style.setProperty('--accent', settings.theme.accent);
+      root.style.setProperty('--admin-accent', settings.theme.accent);
+    } else {
+      if (initialAccentRef.current?.accent) {
+        root.style.setProperty('--accent', initialAccentRef.current.accent);
+      } else {
+        root.style.removeProperty('--accent');
       }
-      if (settings.theme?.accent) {
-        document.documentElement.style.setProperty('--accent', settings.theme.accent);
-        document.documentElement.style.setProperty('--admin-accent', settings.theme.accent);
+      if (initialAccentRef.current?.adminAccent) {
+        root.style.setProperty('--admin-accent', initialAccentRef.current.adminAccent);
+      } else {
+        root.style.removeProperty('--admin-accent');
       }
     }
   }, [settings.theme?.preset, settings.theme?.accent]);
+
+  // Restore saved theme attributes/styles when leaving the editor with unsaved edits.
+  useEffect(() => {
+    return () => {
+      if (typeof document === 'undefined') return;
+      const root = document.documentElement;
+      const saved = latestServerTheme.current;
+      if (saved?.preset) {
+        root.setAttribute('data-preset', saved.preset);
+      } else if (initialPresetRef.current) {
+        root.setAttribute('data-preset', initialPresetRef.current);
+      } else {
+        root.removeAttribute('data-preset');
+      }
+      if (saved?.accent) {
+        root.style.setProperty('--accent', saved.accent);
+        root.style.setProperty('--admin-accent', saved.accent);
+      } else {
+        if (initialAccentRef.current?.accent) {
+          root.style.setProperty('--accent', initialAccentRef.current.accent);
+        } else {
+          root.style.removeProperty('--accent');
+        }
+        if (initialAccentRef.current?.adminAccent) {
+          root.style.setProperty('--admin-accent', initialAccentRef.current.adminAccent);
+        } else {
+          root.style.removeProperty('--admin-accent');
+        }
+      }
+    };
+  }, [latestServerTheme]);
 
   // ── Keyboard shortcut: ⌘+S / Ctrl+S ─────────────────────────
   const handleSaveRef = useCallback(() => {
@@ -153,11 +227,38 @@ export default function SettingsEditor() {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
         e.preventDefault();
         handleSaveRef();
+        return;
+      }
+      const active = document.activeElement as HTMLElement | null;
+      const tag = active?.tagName;
+      if (
+        e.key === '/' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        tag !== 'INPUT' &&
+        tag !== 'TEXTAREA' &&
+        tag !== 'SELECT' &&
+        !active?.isContentEditable
+      ) {
+        e.preventDefault();
+        skipNextSlashRef.current = true;
+        filterInputRef.current?.focus();
+        filterInputRef.current?.select();
+        setTimeout(() => {
+          skipNextSlashRef.current = false;
+        }, 100);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleSaveRef]);
+
+  useEffect(() => {
+    if (!filterQuery.trim() || !matchBadgeRef.current) return;
+    const count = stageRef.current?.querySelectorAll('.settings-split-row').length ?? 0;
+    matchBadgeRef.current.textContent = t.v3.filterCount(count);
+  }, [filterQuery, activeSection, loading, t.v3]);
 
   useUnsavedGuard(dirty || about.dirty);
 
@@ -207,6 +308,7 @@ export default function SettingsEditor() {
       }
       return copy;
     });
+    clearSaveStatusTimer();
     setDirty(true);
     setSaveStatus(null);
   }
@@ -234,6 +336,7 @@ export default function SettingsEditor() {
       }
       return copy;
     });
+    clearSaveStatusTimer();
     setDirty(true);
     setSaveStatus(null);
   }
@@ -242,6 +345,7 @@ export default function SettingsEditor() {
     // The form is not rendered in this state, but Cmd+S still reaches here.
     if (loadError) return;
 
+    clearSaveStatusTimer();
     setSaving(true);
     setSaveStatus(null);
 
@@ -291,7 +395,8 @@ export default function SettingsEditor() {
           message: t.saved,
         });
         router.refresh();
-        setTimeout(() => setSaveStatus(null), 5000);
+        clearSaveStatusTimer();
+        saveStatusTimerRef.current = setTimeout(() => setSaveStatus(null), 10000);
       } else if (!reportIfSessionExpired(result.res)) {
         const err = result.data ?? {};
         // A rejected save names the fields that caused it. Listing them beats
@@ -324,6 +429,19 @@ export default function SettingsEditor() {
   function saveAll() {
     if (dirty && !saving) handleSave();
     if (about.dirty && !about.saving) about.save();
+  }
+
+  function discardSettings() {
+    clearSaveStatusTimer();
+    settingsDraft.discard();
+    setSettings(serverSettings);
+    setDirty(false);
+    setSaveStatus(null);
+  }
+
+  function discardAll() {
+    if (dirty) discardSettings();
+    if (about.dirty) about.discardDraft();
   }
 
   if (loading) {
@@ -392,18 +510,15 @@ export default function SettingsEditor() {
         saving={saving || about.saving}
         status={saveBarStatus}
         onSave={saveAll}
+        onDiscard={discardAll}
+        showVisitOnSave
         label={t.saveChanges}
       />
 
       <DraftNotice
         status={settingsDraft.status}
         subject="settings"
-        onDiscard={() => {
-          settingsDraft.discard();
-          setSettings(serverSettings);
-          setDirty(false);
-          setSaveStatus(null);
-        }}
+        onDiscard={discardSettings}
         onRestore={() => {
           const value = settingsDraft.takeConflicting();
           if (!value) return;
@@ -420,25 +535,69 @@ export default function SettingsEditor() {
         onDismiss={about.dismissDraft}
       />
 
-      <PageHeader kicker={t.kicker} title={t.title} description={t.description} />
-
-      <div className="settings-layout">
-        {/* Sidebar */}
-        <nav className="settings-nav">
+      <header className="settings-topbar">
+        <nav className="settings-tabs" aria-label={t.title}>
           {SETTINGS_SECTIONS.map((id) => (
             <Link
               key={id}
               href={`/admin/settings/${id}`}
-              className={`settings-nav-item ${activeSection === id ? 'active' : ''}`}
+              className={`settings-tab ${activeSection === id ? 'active' : ''}`}
               aria-current={activeSection === id ? 'page' : undefined}
+              onClick={() => setFilterQuery('')}
             >
               {t.sections[id]}
             </Link>
           ))}
         </nav>
+        <div className="settings-topbar-right">
+          <div className="settings-filter">
+            <Icons.IconSearch size={13} />
+            <input
+              ref={filterInputRef}
+              type="search"
+              value={filterQuery}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (skipNextSlashRef.current) {
+                  skipNextSlashRef.current = false;
+                  if (next === '/' || next === `${filterQuery}/`) return;
+                }
+                setFilterQuery(next);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setFilterQuery('');
+                  e.currentTarget.blur();
+                }
+              }}
+              placeholder={t.v3.filterPlaceholder}
+              aria-label={t.v3.filterPlaceholder}
+            />
+            {!filterQuery && <kbd className="settings-filter-kbd">/</kbd>}
+          </div>
+        </div>
+      </header>
 
-        {/* Content */}
-        <div className="settings-content">
+      <div className="settings-page-bar">
+        <div className="settings-page-bar-title">
+          <span className="settings-page-kicker">{t.kicker}</span>
+          <h1>{t.sections[activeSection as (typeof SETTINGS_SECTIONS)[number]]}</h1>
+        </div>
+        <div className="settings-page-bar-meta">
+          {filterQuery.trim() && (
+            <span ref={matchBadgeRef} className="v3-mono-badge" aria-live="polite" />
+          )}
+          <span className="settings-live-sync" title={t.description}>
+            <span className="settings-live-sync-dot" aria-hidden="true" />
+            {t.v3.liveSync}
+          </span>
+        </div>
+      </div>
+
+      {/* Content */}
+      <SettingsFilterContext.Provider value={filterQuery}>
+        <div ref={stageRef} className="settings-content settings-sections-stage">
           {activeSection === 'general' && <GeneralSection {...props} siteTitleEnv={siteTitleEnv} />}
           {activeSection === 'theme' && <ThemeSection {...props} />}
           {activeSection === 'grid' && <GridSection {...props} />}
@@ -447,8 +606,9 @@ export default function SettingsEditor() {
           {activeSection === 'seo' && <SeoSection {...props} siteUrlInfo={siteUrlInfo} />}
           {activeSection === 'security' && <SecuritySection {...props} />}
           {activeSection === 'about' && <AboutSection about={about} />}
+          {filterQuery.trim() && <div className="settings-filter-empty">{t.v3.filterEmpty}</div>}
         </div>
-      </div>
+      </SettingsFilterContext.Provider>
     </div>
   );
 }
