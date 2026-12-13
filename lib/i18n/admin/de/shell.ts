@@ -175,6 +175,8 @@ export const shell: AdminDictionary['shell'] = {
     discard: 'Änderungen verwerfen',
     preview: '↗ Vorschau',
     previewTitle: 'Website in neuem Tab öffnen (ohne Cache)',
+    previewTitleDirty:
+      'Öffnet den zuletzt gespeicherten Stand — zuerst speichern, um Änderungen zu sehen',
     saving: 'Wird gespeichert...',
   },
 

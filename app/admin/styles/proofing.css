@@ -6,6 +6,34 @@
   gap: 0 1rem;
 }
 
+.proofing-album-trigger {
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  background: var(--admin-bg-input);
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.proofing-album-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.proofing-edit-form {
+  padding: 0.85rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-bg-elevated);
+}
+
 .proofing-card-head {
   display: flex;
   justify-content: space-between;

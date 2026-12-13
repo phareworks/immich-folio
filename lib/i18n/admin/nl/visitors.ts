@@ -28,6 +28,15 @@ export const visitors: AdminDictionary['visitors'] = {
     deleteTitle: (name: string) => `Het bericht van ${name} verwijderen?`,
     deleteMessage: 'Het wordt van deze server verwijderd en kan niet worden teruggezet.',
     deleteFailed: (status: number) => `Verwijderen mislukt (HTTP ${status}).`,
+    filterLabel: 'Berichten filteren',
+    filterAll: (n: number) => `Alle (${n})`,
+    filterUnread: (n: number) => `Ongelezen (${n})`,
+    markAllRead: 'Alles als gelezen markeren',
+    markAllReadFailed: (status: number) => `Alles als gelezen markeren mislukt (HTTP ${status}).`,
+    noUnread: 'Geen ongelezen berichten.',
+    copyEmail: 'E-mail kopiëren',
+    emailCopied: 'E-mail gekopieerd',
+    copyEmailPrompt: 'E-mailadres kopiëren:',
     /** The reply mail's subject line, prefilled in the owner's mail client. */
     replySubject: 'Re: je bericht',
     /** Introduces the quoted original in the reply mail. */
@@ -92,6 +101,10 @@ export const visitors: AdminDictionary['visitors'] = {
       deleteConfirm: (client: string) =>
         `De link voor ${client} verwijderen? Die werkt dan meteen niet meer.`,
       noPicks: 'Nog geen foto’s geselecteerd.',
+      editSettings: 'Instellingen bewerken',
+      saveSettings: 'Instellingen opslaan',
+      savingSettings: 'Opslaan…',
+      cancelEdit: 'Annuleren',
     },
   },
 

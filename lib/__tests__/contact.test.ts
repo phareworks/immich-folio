@@ -8,6 +8,7 @@ import {
   MIN_FILL_MS,
   deleteMessage,
   listMessages,
+  markAllRead,
   notifyNewMessage,
   saveMessage,
   setRead,
@@ -128,6 +129,18 @@ describe('message storage', () => {
     expect(await deleteMessage('../settings')).toBe(false);
     expect(await deleteMessage(msg.id)).toBe(true);
     expect(await listMessages(90, NOW)).toEqual([]);
+  });
+
+  it('marks all unread messages as read and returns the updated count', async () => {
+    const a = (await saveMessage(fields, 90, NOW)) as { id: string };
+    await saveMessage(fields, 90, NOW + 1);
+    await saveMessage(fields, 90, NOW + 2);
+    await setRead(a.id, true);
+
+    expect(await markAllRead()).toBe(2);
+    const listed = await listMessages(90, NOW + 2);
+    expect(listed.every((m) => m.read)).toBe(true);
+    expect(await markAllRead()).toBe(0);
   });
 });
 

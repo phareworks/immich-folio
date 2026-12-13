@@ -175,6 +175,7 @@ export const shell: AdminDictionary['shell'] = {
     discard: 'Descartar cambios',
     preview: '↗ Previsualizar el sitio',
     previewTitle: 'Abrir el sitio en una pestaña nueva (sin caché)',
+    previewTitleDirty: 'Abre la última versión guardada — guarda primero para ver tus cambios',
     saving: 'Guardando…',
   },
 
