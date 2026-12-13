@@ -20,6 +20,12 @@ export const pickers: AdminDictionary['pickers'] = {
     /** Badge on an album that is already on the site. */
     inUse: 'In gebruik',
     select: 'Kiezen',
+    multiTitle: 'Albums kiezen',
+    pickAlbums: 'Kies albums',
+    selectedCount: (count: number) => `${count} geselecteerd`,
+    clear: 'Wissen',
+    addAlbums: (count: number) => (count > 1 ? `${count} albums toevoegen` : 'Album toevoegen'),
+    selectedBadge: 'Geselecteerd',
   },
 
   assetPicker: {

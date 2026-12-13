@@ -36,9 +36,17 @@ interface EssayBlockEditorProps {
   markdown: string;
   onChange: (newMarkdown: string) => void;
   onSelectPhoto?: (callback: (assetId: string) => void) => void;
+  onSelectAlbum?: (callback: (albumId: string) => void) => void;
+  getAlbumName?: (albumId: string) => string;
 }
 
-export function EssayBlockEditor({ markdown, onChange, onSelectPhoto }: EssayBlockEditorProps) {
+export function EssayBlockEditor({
+  markdown,
+  onChange,
+  onSelectPhoto,
+  onSelectAlbum,
+  getAlbumName,
+}: EssayBlockEditorProps) {
   const t = useAdminDictionary().pages.essay;
   const [essay, setEssay] = useState<ParsedEssay>(() =>
     parseEssayMarkdown(markdown || `# ${t.starterTitle}\n\n${t.starterBody}`),
@@ -772,6 +780,32 @@ export function EssayBlockEditor({ markdown, onChange, onSelectPhoto }: EssayBlo
             {/* 9. ALBUM BLOCK */}
             {block.type === 'album' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
+                >
+                  {onSelectAlbum && (
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-xs admin-btn-secondary"
+                      onClick={() =>
+                        onSelectAlbum((albumId) => handleUpdateBlock(idx, { ...block, albumId }))
+                      }
+                    >
+                      <IconFolder size={12} /> {block.albumId ? t.changeAlbum : t.selectAlbum}
+                    </button>
+                  )}
+                  {block.albumId && getAlbumName && (
+                    <span
+                      style={{
+                        fontSize: '0.8rem',
+                        fontWeight: 500,
+                        color: 'var(--admin-text-primary)',
+                      }}
+                    >
+                      {t.albumLabel}: {getAlbumName(block.albumId)}
+                    </span>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={block.albumId}

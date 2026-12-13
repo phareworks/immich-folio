@@ -60,6 +60,8 @@ export const shell = {
     reload: 'Reload',
     reloadTitle: 'Reload config & clear cache',
     reloadFailed: (status: number) => `Reload failed (HTTP ${status}).`,
+    reloadSuccess: 'Configuration reloaded and cache cleared.',
+    reloadNetworkError: 'Could not reach the server to reload.',
     signOut: 'Sign out',
   },
 
@@ -92,6 +94,7 @@ export const shell = {
     cacheItems: (n: number) => `${n} items`,
     version: 'Version',
     updateAvailable: (version: string) => `Version ${version} is available`,
+    openDiagnostics: 'Open Diagnostics →',
   },
 
   /** The status badge's words; the colour is decided alongside (systemHealth.ts). */
@@ -174,6 +177,7 @@ export const shell = {
     discard: 'Discard changes',
     preview: '↗ Preview Site',
     previewTitle: 'Open site in new tab (bypassing cache)',
+    previewTitleDirty: 'Opens the last saved version — save first to include your changes',
     saving: 'Saving...',
   },
 

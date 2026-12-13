@@ -454,10 +454,16 @@ export default function PageBuilder() {
     setHeroPickerTarget(null);
   }
 
-  function handlePickAlbum(albumId: string) {
-    if (!pickerTarget) return;
+  function handlePickAlbums(albumIds: string[]) {
+    if (!pickerTarget || pickerTarget.type === 'callback') return;
     const target = pickerTarget;
-    edit((g) => ops.addAlbum(g, target, { id: albumId }));
+    edit((g) =>
+      ops.addAlbums(
+        g,
+        target,
+        albumIds.map((id) => ({ id })),
+      ),
+    );
     setPickerTarget(null);
   }
 
@@ -1318,14 +1324,25 @@ export default function PageBuilder() {
       )}
 
       {/* Album Picker Modal */}
-      {pickerTarget && (
-        <AlbumPicker
-          albums={immichAlbums}
-          onSelect={handlePickAlbum}
-          onClose={() => setPickerTarget(null)}
-          usedAlbumIds={ops.usedAlbumIds(gallery)}
-        />
-      )}
+      {pickerTarget &&
+        (pickerTarget.type === 'callback' ? (
+          <AlbumPicker
+            albums={immichAlbums}
+            onSelect={(id) => {
+              pickerTarget.onSelect(id);
+              setPickerTarget(null);
+            }}
+            onClose={() => setPickerTarget(null)}
+            usedAlbumIds={new Set()}
+          />
+        ) : (
+          <AlbumPicker
+            albums={immichAlbums}
+            onSelectMany={handlePickAlbums}
+            onClose={() => setPickerTarget(null)}
+            usedAlbumIds={ops.usedAlbumIds(gallery)}
+          />
+        ))}
 
       {/* Slide-over Drawer for Album Details (Centered 2-Column Modal) */}
       {(() => {

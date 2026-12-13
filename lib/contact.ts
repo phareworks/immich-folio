@@ -195,6 +195,32 @@ export async function setRead(id: string, read: boolean): Promise<boolean> {
   }
 }
 
+export async function markAllRead(): Promise<number> {
+  let names: string[];
+  try {
+    names = await fs.readdir(messagesDir());
+  } catch {
+    return 0;
+  }
+
+  let updated = 0;
+  for (const name of names) {
+    const id = name.replace(/\.json$/, '');
+    if (!ID_RE.test(id) || !name.endsWith('.json')) continue;
+    const file = path.join(messagesDir(), name);
+    try {
+      const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
+      if (isMessage(parsed) && parsed.read !== true) {
+        await writeMessage({ ...parsed, read: true });
+        updated += 1;
+      }
+    } catch {
+      // Ignore unreadable or corrupt files.
+    }
+  }
+  return updated;
+}
+
 export async function deleteMessage(id: string): Promise<boolean> {
   if (!isMessageId(id)) return false;
   try {

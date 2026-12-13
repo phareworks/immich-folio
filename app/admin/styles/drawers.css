@@ -348,6 +348,7 @@ h3 .svg-icon {
    inside is height:100%, so the box has no min-content height and the scrolling
    flex column would otherwise crush it to a couple of pixels. */
 .modal-cover-container {
+  position: relative;
   width: 100%;
   flex: none;
   aspect-ratio: 21 / 9;
@@ -357,6 +358,29 @@ h3 .svg-icon {
   border: 1px solid var(--admin-border);
   background: var(--admin-bg);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.modal-cover-container.is-interactive {
+  cursor: crosshair;
+}
+
+.modal-cover-focal-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: var(--admin-accent);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.focal-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
 }
 
 .modal-cover-container img {

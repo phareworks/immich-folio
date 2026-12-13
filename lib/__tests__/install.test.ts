@@ -512,4 +512,27 @@ describe('setup token', () => {
     await completeInstall({ apiUrl: 'http://immich.local', apiKey: 'k', albums: [] });
     expect(fs.existsSync(path.join(dir, '.setup-token'))).toBe(false);
   });
+
+  it('detects existing gallery.yaml, settings.yaml, and ADMIN_PASSWORD upfront', async () => {
+    const first = await loadInstall();
+    expect(first.getExistingConfigStatus()).toEqual({
+      hasGalleryYaml: false,
+      hasSettingsYaml: false,
+      hasEnvAdminPassword: false,
+    });
+
+    fs.writeFileSync(path.join(dir, 'gallery.yaml'), 'hero: []\n');
+    fs.writeFileSync(path.join(dir, 'settings.yaml'), 'title: Test\n');
+    process.env.__T_INSTALL_ADMIN = 'secret-env-password';
+    try {
+      const second = await loadInstall();
+      expect(second.getExistingConfigStatus()).toEqual({
+        hasGalleryYaml: true,
+        hasSettingsYaml: true,
+        hasEnvAdminPassword: true,
+      });
+    } finally {
+      delete process.env.__T_INSTALL_ADMIN;
+    }
+  });
 });

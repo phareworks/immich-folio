@@ -129,6 +129,9 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       'Listas de álbumes y metadatos de fotos de Immich. Recargar vacía la caché y vuelve a leer la configuración; las siguientes visitas serán más lentas, nada más.',
     clearing: 'Recargando…',
     clearCache: 'Recargar',
+    clearCacheSuccess: 'Caché vaciada y configuración recargada.',
+    clearCacheFailed: (status: number) => `No se pudo vaciar la caché (HTTP ${status}).`,
+    clearCacheNetworkError: 'No se pudo conectar con el servidor para vaciar la caché.',
   },
 
   banner: {

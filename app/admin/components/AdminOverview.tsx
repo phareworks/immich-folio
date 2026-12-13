@@ -215,7 +215,7 @@ export default function AdminOverview() {
           {t.quickActions}
         </h2>
         <div className="overview-actions">
-          <Link className="admin-btn admin-btn-ghost" href="/admin/journal">
+          <Link className="admin-btn admin-btn-ghost" href="/admin/journal?new=1">
             <Icons.IconPlus size={14} /> {t.newEntry}
           </Link>
           <Link className="admin-btn admin-btn-ghost" href="/admin/messages">

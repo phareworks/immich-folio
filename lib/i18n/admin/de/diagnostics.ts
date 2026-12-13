@@ -130,6 +130,9 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       'Albumlisten und Foto-Metadaten aus Immich. Neu laden leert den Cache und liest die Konfiguration neu ein; die nächsten Seitenaufrufe werden langsamer, sonst nichts.',
     clearing: 'Wird neu geladen…',
     clearCache: 'Neu laden',
+    clearCacheSuccess: 'Cache geleert und Konfiguration neu geladen.',
+    clearCacheFailed: (status: number) => `Cache konnte nicht geleert werden (HTTP ${status}).`,
+    clearCacheNetworkError: 'Server zum Leeren des Caches nicht erreichbar.',
   },
 
   banner: {

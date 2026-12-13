@@ -153,6 +153,16 @@ export const pages: AdminDictionary['pages'] = {
     /** "50% 25%" and "top" are CSS values; keep them as written. */
     coverFocalPointPlaceholder:
       'es. "50% 25%" o "top": dove deve ancorarsi il ritaglio della copertina',
+    coverFocalPointHint:
+      'Fai clic sull’anteprima in alto o scegli un’impostazione per regolare il ritaglio.',
+    coverFocalPointReset: 'Ripristina',
+    coverFocalPointPresets: {
+      center: 'Centro',
+      top: 'Alto',
+      bottom: 'Basso',
+      left: 'Sinistra',
+      right: 'Destra',
+    },
     customHero: 'Foto di copertina personalizzata',
     heroAlt: 'Copertina',
     removeHero: 'Rimuovi la foto di copertina personalizzata',
@@ -387,6 +397,9 @@ export const pages: AdminDictionary['pages'] = {
     removeFact: 'Rimuovi il dato',
     addFact: 'Aggiungi dato',
     albumUuidPlaceholder: 'UUID dell’album Immich (il selettore di album in Pagine mostra gli ID)',
+    selectAlbum: 'Scegli album',
+    changeAlbum: 'Cambia album',
+    albumLabel: 'Album di Immich',
     countPlaceholder: 'Quantità (tutte)',
     count: 'Quantità',
     skipPlaceholder: 'Salta (0)',

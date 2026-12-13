@@ -129,6 +129,9 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       'Listes d’albums et métadonnées des photos venant d’Immich. Recharger vide le cache et relit la configuration ; les prochains affichages sont plus lents, rien de plus.',
     clearing: 'Rechargement…',
     clearCache: 'Recharger',
+    clearCacheSuccess: 'Cache vidé et configuration rechargée.',
+    clearCacheFailed: (status: number) => `Impossible de vider le cache (HTTP ${status}).`,
+    clearCacheNetworkError: 'Impossible de joindre le serveur pour vider le cache.',
   },
 
   banner: {
