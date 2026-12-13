@@ -312,7 +312,6 @@ export default function SubpageDrawer({
                           style={{
                             fontSize: '0.8rem',
                             display: 'block',
-                            opacity: 0.75,
                           }}
                         >
                           {opt.desc}
