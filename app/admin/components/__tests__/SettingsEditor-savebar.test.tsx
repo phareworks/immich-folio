@@ -68,7 +68,7 @@ describe('SettingsEditor SaveBar (#981)', () => {
     expect(document.documentElement.style.getPropertyValue('--admin-accent')).toBe('#e60012');
 
     // Pick another preset too, then abort and ensure preset & accent both revert.
-    const salonButton = screen.getByRole('button', { name: /Aa Salon/i });
+    const salonButton = screen.getByRole('button', { name: /Salon/i });
     fireEvent.click(salonButton);
     expect(document.documentElement.getAttribute('data-preset')).toBe('salon');
 
