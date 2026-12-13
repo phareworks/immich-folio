@@ -86,6 +86,57 @@
   min-height: calc(100vh - 70px);
 }
 
+.journal-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.25rem 2rem 0;
+}
+
+.journal-list-search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 240px;
+  max-width: 360px;
+  padding: 0 0.65rem;
+  background: var(--admin-bg-input);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  color: var(--admin-text-muted);
+}
+
+.journal-list-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0.5rem 0;
+  color: var(--admin-text);
+  font-size: 0.85rem;
+}
+
+.journal-list-search input:focus {
+  outline: none;
+}
+
+.journal-list-search:focus-within {
+  border-color: var(--admin-border-focus);
+  box-shadow: 0 0 0 1px var(--admin-border-focus);
+}
+
+.journal-list-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 3rem 2rem;
+  text-align: center;
+  color: var(--admin-text-muted);
+}
+
 .journal-list-grid {
   display: grid;
   /* min(): on a phone the column is narrower than 320px, and a fixed minimum
