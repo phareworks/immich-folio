@@ -98,5 +98,42 @@ describe('AdminDashboard reload failure reporting', () => {
       ).toHaveLength(1),
     );
     expect(screen.getByRole('alert').textContent).toBe('');
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(
+        'Configuration reloaded and cache cleared.',
+      ),
+    );
+  });
+
+  it('links to /admin/diagnostics and closes the status dropdown on Escape', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/admin/messages') {
+          return new Response(JSON.stringify({ messages: [] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({}), { status: 200 });
+      }),
+    );
+
+    render(
+      <NotificationProvider>
+        <AdminDashboard onLogout={() => {}}>
+          <div>Panel</div>
+        </AdminDashboard>
+      </NotificationProvider>,
+    );
+
+    const toggle = screen.getByTitle('Show system status');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    const diagLink = screen.getByRole('link', { name: 'Open Diagnostics →' });
+    expect(diagLink.getAttribute('href')).toBe('/admin/diagnostics');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('link', { name: 'Open Diagnostics →' })).toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 });

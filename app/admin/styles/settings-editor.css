@@ -342,6 +342,36 @@
   flex-direction: column;
 }
 
+.status-dropdown-footer {
+  padding: 0.5rem 0.85rem;
+  border-top: 1px solid var(--admin-border);
+  background: var(--admin-bg-elevated);
+}
+
+.status-dropdown-link {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--admin-accent);
+  text-decoration: none;
+}
+
+.status-dropdown-link:hover {
+  text-decoration: underline;
+}
+
+.theme-admin-preview-box {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.theme-admin-preview-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 /* ── Grouped feature settings (#510) ──────────────────────────
    The features panel used to be one flat grid of identical cards. These give it
    the structure the config already had: labelled groups, and sub-settings that

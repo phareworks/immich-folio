@@ -16,8 +16,8 @@ export const settings: AdminDictionary['settings'] = {
       general: 'Allgemein',
       theme: 'Design',
       grid: 'Raster',
-      footer: 'Fußzeile',
-      legal: 'Rechtliches',
+      footer: 'Navigation & Fußzeile',
+      legal: 'Kontakt & Rechtliches',
       seo: 'SEO',
       security: 'Sicherheit & Schutz',
       about: 'Über mich',
@@ -204,6 +204,10 @@ export const settings: AdminDictionary['settings'] = {
       'Vorlagen wie {editorial}, {minimal} & {classic} haben im hellen Modus warme Creme-Hintergründe und im dunklen Modus Anthrazit.',
     lightMode: 'Heller Modus (Creme / Beige)',
     darkMode: 'Dunkler Modus (Anthrazit)',
+    adminPreviewTitle: 'Admin-Vorschaumodus',
+    adminPreviewBadge: 'Nur im Browser · nicht gespeichert',
+    adminPreviewDesc:
+      'Schaltet Hell/Dunkel nur für deine Vorschau in diesem Browser um, ohne die Besucher-Voreinstellung oben zu ändern.',
     accentTitle: 'Akzentfarbe',
     accentSub: 'Wähle eine Akzentfarbe für Links, Buttons und Hervorhebungen.',
     /** Tooltips on the accent colour swatches. */

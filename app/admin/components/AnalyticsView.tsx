@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import * as Icons from './Icons';
 import { useAdminFetch } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
@@ -72,7 +73,7 @@ export default function AnalyticsView() {
           <span>
             {rich(t.disabled, {
               title: <strong>{t.disabledTitle}</strong>,
-              where: <em>{t.disabledWhere}</em>,
+              where: <Link href="/admin/settings/general">{t.disabledWhere}</Link>,
             })}
           </span>
         </div>

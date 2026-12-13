@@ -243,37 +243,38 @@ export default function ThemeSection({ settings, update, fieldErrors }: SectionP
         num={v3.num.preset}
         title={t.preset}
         description={t.sub}
-        keywords={`${t.preset} ${t.visitorMode} ${t.colorMode} studio minimal editorial classic noir monograph`}
+        keywords={`${t.preset} ${t.visitorMode} ${t.colorMode} ${t.adminPreviewTitle} studio minimal editorial classic noir monograph`}
       >
-        <div className="v3-fields-2col">
-          <div className="admin-field">
-            <div className="v3-label-row">
-              <label htmlFor="theme-visitor-default-mode">{t.visitorMode}</label>
-              <InfoPopover id="theme-visitor-mode-hint" label={t.visitorMode}>
-                <strong>{t.visitorMode}</strong>
-                <span>{t.visitorModeHint}</span>
-              </InfoPopover>
-            </div>
-            <select
-              id="theme-visitor-default-mode"
-              aria-label={t.visitorModeAria}
-              aria-describedby="theme-visitor-mode-hint"
-              value={settings.mode || 'dark'}
-              onChange={(e) => update('mode', e.target.value)}
-            >
-              <option value="dark">{t.modeDark}</option>
-              <option value="light">{t.modeLight}</option>
-              <option value="auto">{t.modeAuto}</option>
-            </select>
+        <div className="admin-field">
+          <div className="v3-label-row">
+            <label htmlFor="theme-visitor-default-mode">{t.visitorMode}</label>
+            <InfoPopover id="theme-visitor-mode-hint" label={t.visitorMode}>
+              <strong>{t.visitorMode}</strong>
+              <span>{t.visitorModeHint}</span>
+            </InfoPopover>
           </div>
+          <select
+            id="theme-visitor-default-mode"
+            aria-label={t.visitorModeAria}
+            aria-describedby="theme-visitor-mode-hint"
+            value={settings.mode || 'dark'}
+            onChange={(e) => update('mode', e.target.value)}
+          >
+            <option value="dark">{t.modeDark}</option>
+            <option value="light">{t.modeLight}</option>
+            <option value="auto">{t.modeAuto}</option>
+          </select>
+        </div>
 
-          <div className="admin-field">
-            <div className="v3-label-row">
-              <span className="admin-field-label" style={{ marginBottom: 0 }}>
-                {t.colorMode}
-              </span>
-              <InfoPopover id="theme-color-mode-hint" label={t.colorMode}>
-                <strong>{t.colorMode}</strong>
+        <div className="v3-surface-box theme-admin-preview-box">
+          <div className="v3-label-row">
+            <span className="admin-field-label" style={{ marginBottom: 0 }}>
+              {t.adminPreviewTitle}
+            </span>
+            <div className="theme-admin-preview-meta">
+              <span className="v3-mono-badge">{t.adminPreviewBadge}</span>
+              <InfoPopover id="theme-color-mode-hint" label={t.adminPreviewTitle}>
+                <strong>{t.adminPreviewTitle}</strong>
                 <span>
                   {rich(t.colorModeHint, {
                     editorial: <strong>Editorial</strong>,
@@ -283,22 +284,27 @@ export default function ThemeSection({ settings, update, fieldErrors }: SectionP
                 </span>
               </InfoPopover>
             </div>
-            <div className="segmented-control v3-seg-full">
-              <button
-                type="button"
-                className={`segment-btn ${currentMode === 'light' ? 'active' : ''}`}
-                onClick={() => toggleMode('light')}
-              >
-                <Icons.IconSun size={13} /> {t.lightMode}
-              </button>
-              <button
-                type="button"
-                className={`segment-btn ${currentMode === 'dark' ? 'active' : ''}`}
-                onClick={() => toggleMode('dark')}
-              >
-                <Icons.IconMoon size={13} /> {t.darkMode}
-              </button>
-            </div>
+          </div>
+          <p className="admin-hint" style={{ margin: '0 0 0.5rem' }}>
+            {t.adminPreviewDesc}
+          </p>
+          <div className="segmented-control v3-seg-full">
+            <button
+              type="button"
+              className={`segment-btn ${currentMode === 'light' ? 'active' : ''}`}
+              aria-pressed={currentMode === 'light'}
+              onClick={() => toggleMode('light')}
+            >
+              <Icons.IconSun size={13} /> {t.lightMode}
+            </button>
+            <button
+              type="button"
+              className={`segment-btn ${currentMode === 'dark' ? 'active' : ''}`}
+              aria-pressed={currentMode === 'dark'}
+              onClick={() => toggleMode('dark')}
+            >
+              <Icons.IconMoon size={13} /> {t.darkMode}
+            </button>
           </div>
         </div>
 

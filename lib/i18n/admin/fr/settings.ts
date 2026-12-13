@@ -15,8 +15,8 @@ export const settings: AdminDictionary['settings'] = {
       general: 'Général',
       theme: 'Thème',
       grid: 'Grille',
-      footer: 'Pied de page',
-      legal: 'Mentions légales',
+      footer: 'Navigation et pied de page',
+      legal: 'Contact et mentions légales',
       seo: 'SEO',
       security: 'Sécurité & protection',
       about: 'À propos',
@@ -197,6 +197,10 @@ export const settings: AdminDictionary['settings'] = {
       'Les préréglages comme {editorial}, {minimal} et {classic} proposent des fonds clairs couleur crème en mode clair et anthracite en mode sombre.',
     lightMode: 'Mode clair (crème / beige)',
     darkMode: 'Mode sombre (anthracite)',
+    adminPreviewTitle: 'Mode aperçu admin',
+    adminPreviewBadge: 'Navigateur uniquement · non enregistré',
+    adminPreviewDesc:
+      'Bascule l’aperçu clair/sombre dans ce navigateur sans modifier le réglage par défaut des visiteurs ci-dessus.',
     accentTitle: 'Couleur d’accent',
     accentSub:
       'Choisissez une couleur d’accent principale pour les liens, les boutons et les mises en valeur.',
