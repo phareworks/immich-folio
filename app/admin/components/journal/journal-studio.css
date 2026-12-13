@@ -96,7 +96,7 @@
 }
 
 .journal-admin-card {
-  background: var(--admin-surface, rgba(255, 255, 255, 0.03));
+  background: var(--admin-bg-raised);
   border: 1px solid var(--admin-border, rgba(255, 255, 255, 0.08));
   border-radius: 10px;
   overflow: hidden;
@@ -190,7 +190,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1.5rem;
-  background: var(--admin-surface, #18181b);
+  background: var(--admin-bg-raised);
   border-bottom: 1px solid var(--admin-border, rgba(255, 255, 255, 0.08));
   gap: 1rem;
   z-index: 10;
@@ -217,7 +217,7 @@
 
 .journal-editor-title-input:focus {
   border-color: var(--admin-accent, #6366f1);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--admin-bg-input);
 }
 
 .journal-editor-topbar-right {
@@ -277,13 +277,13 @@
   height: 44px;
   border-radius: 4px;
   background: repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 5px);
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--admin-text-muted);
   background-clip: content-box;
   padding: 0 6px;
 }
 
 .journal-editor-resizer:hover .journal-editor-resizer-grip {
-  color: #fff;
+  color: var(--admin-on-accent, #fff);
 }
 
 .journal-editor-pane-left {
@@ -307,8 +307,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem 1rem;
-  background: rgba(0, 0, 0, 0.4);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--admin-bg-raised) 88%, transparent);
+  border-bottom: 1px solid var(--admin-border);
   font-size: 0.75rem;
   position: sticky;
   top: 0;
@@ -339,10 +339,10 @@
 
 .journal-preview-frame.mobile {
   max-width: 380px;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid var(--admin-border);
+  border-right: 1px solid var(--admin-border);
   min-height: 100%;
-  background: var(--background, #000);
+  background: var(--bg, var(--admin-bg));
 }
 
 .journal-raw-markdown-editor {
@@ -352,8 +352,8 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.9rem;
   line-height: 1.6;
-  background: rgba(0, 0, 0, 0.3);
-  color: #f4f4f5;
+  background: var(--admin-bg-input);
+  color: var(--admin-text);
   border: 1px solid var(--admin-border, rgba(255, 255, 255, 0.1));
   border-radius: 8px;
   padding: 1.25rem;
@@ -370,7 +370,7 @@
 .journal-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.75);
+  background: var(--admin-overlay, rgba(0, 0, 0, 0.7));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -379,8 +379,9 @@
 }
 
 .journal-modal-card {
-  background: var(--admin-surface, #18181b);
-  border: 1px solid var(--admin-border, rgba(255, 255, 255, 0.1));
+  background: var(--admin-bg-raised);
+  color: var(--admin-text);
+  border: 1px solid var(--admin-border);
   border-radius: 12px;
   width: 90%;
   max-width: 620px;
@@ -413,7 +414,7 @@
      the cards render in the UA default, black on the dark admin surface. */
   color: var(--admin-text, #f0f0f0);
   font: inherit;
-  border: 2px solid transparent;
+  border: 2px solid var(--admin-border);
   border-radius: 8px;
   cursor: pointer;
   transition: border-color 0.15s ease;
@@ -502,7 +503,7 @@
   padding: 1px 6px;
   border-radius: 4px;
   border: 1px solid var(--admin-border, rgba(255, 255, 255, 0.1));
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--admin-bg-elevated);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.62rem;
   letter-spacing: 0.05em;
@@ -542,6 +543,7 @@
   min-height: 90px;
   padding: 0.75rem;
   background: var(--admin-bg-input, #161616);
+  border: 1px solid var(--admin-border);
   border-radius: 8px;
 }
 
@@ -580,8 +582,8 @@
 
 .journal-grid-tile-pick {
   height: 80px;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px dashed rgba(255, 255, 255, 0.15);
+  background: var(--admin-bg-elevated);
+  border: 1px dashed var(--admin-border-hover);
   border-radius: 6px;
   overflow: hidden;
   display: flex;
@@ -668,8 +670,8 @@
   width: 96px;
   height: 64px;
   flex: none;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px dashed rgba(255, 255, 255, 0.15);
+  background: var(--admin-bg-elevated);
+  border: 1px dashed var(--admin-border-hover);
   border-radius: 6px;
   overflow: hidden;
   display: flex;
@@ -724,15 +726,15 @@
 }
 
 .journal-status-pill.is-draft {
-  background: rgba(234, 179, 8, 0.15);
-  color: #eab308;
-  border: 1px solid rgba(234, 179, 8, 0.3);
+  background: color-mix(in srgb, var(--admin-warning) 14%, transparent);
+  color: var(--admin-warning);
+  border: 1px solid color-mix(in srgb, var(--admin-warning) 35%, transparent);
 }
 
 .journal-status-pill.is-published {
-  background: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  background: color-mix(in srgb, var(--admin-success) 14%, transparent);
+  color: var(--admin-success);
+  border: 1px solid color-mix(in srgb, var(--admin-success) 35%, transparent);
 }
 
 .journal-preview-bar-label {
@@ -794,9 +796,9 @@
   border-radius: 8px;
   font-size: 0.78rem;
   line-height: 1.45;
-  color: #fca5a5;
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--admin-error);
+  background: var(--admin-error-bg);
+  border: 1px solid var(--admin-error-border);
 }
 
 /* Phones: the top bar was one non-wrapping row, so the title input shrank to
@@ -963,7 +965,7 @@
 .journal-insert-trigger:hover,
 .journal-insert-slot.is-open .journal-insert-trigger {
   border-color: var(--admin-accent, #6366f1);
-  color: #fff;
+  color: var(--admin-on-accent, #fff);
   background: var(--admin-accent, #6366f1);
 }
 
@@ -1175,7 +1177,7 @@
   position: relative;
   border-radius: 8px;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--admin-bg-elevated);
   margin: 0 auto;
   width: 100%;
 }
@@ -1283,14 +1285,14 @@
   width: 100%;
   padding: 0;
   color: inherit;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--admin-bg-elevated);
   border-radius: 8px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border: 1px dashed var(--admin-border-hover);
 }
 
 .journal-canvas-pair-tile img {
@@ -1361,7 +1363,7 @@
 .journal-slash-item:hover,
 .journal-slash-item.is-active {
   background: var(--admin-accent, #6366f1);
-  color: #fff;
+  color: var(--admin-on-accent, #fff);
 }
 
 .journal-slash-icon {
@@ -1633,7 +1635,7 @@
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
   background: var(--admin-accent, #6366f1);
-  color: #fff;
+  color: var(--admin-on-accent, #fff);
   font-size: 0.72rem;
   font-weight: 600;
   pointer-events: none;
@@ -1666,7 +1668,7 @@
   padding: 0.35rem 0.75rem;
   border-radius: 999px;
   background: var(--admin-accent, #6366f1);
-  color: #fff;
+  color: var(--admin-on-accent, #fff);
   font-size: 0.78rem;
   font-weight: 600;
 }
@@ -1686,7 +1688,7 @@
 .journal-snap-strip.is-snap-over {
   background: rgba(99, 102, 241, 0.22);
   border-style: solid;
-  color: #fff;
+  color: var(--admin-on-accent, #fff);
 }
 
 .journal-drag-overlay-thumb {
