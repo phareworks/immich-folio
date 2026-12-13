@@ -186,6 +186,7 @@ const OPEN: Record<string, string> = {
   favicon: 'the gate page shows the site icon',
   install: 'the first-run wizard; setup-token gated, refuses once installed',
   'install/albums': 'the first-run wizard; setup-token gated, refuses once installed',
+  'install/thumbnail': 'the first-run wizard; setup-token gated, refuses once installed',
   webhook: 'server-to-server from Immich, HMAC-verified',
   contact:
     'the Impressum links the form as its second contact channel, and /contact is served to a locked site',
