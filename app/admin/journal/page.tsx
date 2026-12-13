@@ -5,17 +5,19 @@ import { isUuid } from '@/lib/uuid';
 export default async function AdminJournalPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ fromAlbum?: string }>;
+  searchParams?: Promise<{ fromAlbum?: string; new?: string }>;
 }) {
   const config = getConfig();
   const resolved = await searchParams;
   const fromAlbum = resolved?.fromAlbum;
   const initialAlbumId = fromAlbum && isUuid(fromAlbum) ? fromAlbum : undefined;
+  const initialCreate = resolved?.new === '1' || resolved?.new === 'true';
   return (
     <JournalStudio
       mapEnabled={config.map}
       mapTiles={config.mapTiles}
       initialAlbumId={initialAlbumId}
+      initialCreate={initialCreate}
     />
   );
 }

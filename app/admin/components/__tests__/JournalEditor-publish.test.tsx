@@ -32,13 +32,18 @@ beforeEach(() => {
           JSON.stringify({
             success: true,
             page: { slug: 'faq', rawMarkdown: sent.rawMarkdown },
+            entry: { slug: 'faq', rawMarkdown: sent.rawMarkdown },
             version: 'v2',
           }),
           { status: 200 },
         );
       }
       return new Response(
-        JSON.stringify({ page: { slug: 'faq', rawMarkdown: MARKDOWN }, version: 'v1' }),
+        JSON.stringify({
+          page: { slug: 'faq', rawMarkdown: MARKDOWN },
+          entry: { slug: 'faq', rawMarkdown: MARKDOWN },
+          version: 'v1',
+        }),
         { status: 200 },
       );
     }),
@@ -90,5 +95,28 @@ describe('JournalEditor page mode: Publish', () => {
 
     await screen.findByRole('button', { name: 'Unpublish' });
     await waitFor(() => expect(screen.getByRole('button', { name: /Saved/ })).toBeTruthy());
+  });
+});
+
+describe('JournalEditor journal mode: Publish & Draft Live guard', () => {
+  it('offers 1-click Publish and disables the Live link until published', async () => {
+    putStatus = 200;
+    render(
+      <NotificationProvider>
+        <ConfirmProvider>
+          <JournalEditor slug="faq" onBack={() => {}} />
+        </ConfirmProvider>
+      </NotificationProvider>,
+    );
+
+    const publishBtn = await screen.findByRole('button', { name: 'Publish' });
+    const draftLiveBtn = screen.getByRole('button', { name: 'Live' }) as HTMLButtonElement;
+    expect(draftLiveBtn.disabled).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Live' })).toBeNull();
+
+    fireEvent.click(publishBtn);
+    await screen.findByRole('button', { name: 'Unpublish' });
+    const liveLink = screen.getByRole('link', { name: 'Live' }) as HTMLAnchorElement;
+    expect(liveLink.getAttribute('href')).toBe('/journal/faq');
   });
 });

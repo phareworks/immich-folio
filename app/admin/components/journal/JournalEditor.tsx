@@ -1439,26 +1439,43 @@ export function JournalEditor({
             <IconGear size={14} /> {isPage ? t.pageSettings : t.storySettings}
           </button>
 
-          {isPage && (
+          <button
+            type="button"
+            className="admin-btn admin-btn-sm admin-btn-secondary"
+            onClick={handleTogglePublish}
+            disabled={saving}
+            title={
+              parsed.frontmatter.draft
+                ? isPage
+                  ? t.publishTitle
+                  : t.publishEntryTitle
+                : isPage
+                  ? t.unpublishTitle
+                  : t.unpublishEntryTitle
+            }
+          >
+            {parsed.frontmatter.draft ? t.publish : t.unpublish}
+          </button>
+
+          {parsed.frontmatter.draft ? (
             <button
               type="button"
               className="admin-btn admin-btn-sm admin-btn-secondary"
-              onClick={handleTogglePublish}
-              disabled={saving}
-              title={parsed.frontmatter.draft ? t.publishTitle : t.unpublishTitle}
+              disabled
+              title={t.liveDraftDisabled}
             >
-              {parsed.frontmatter.draft ? t.publish : t.unpublish}
+              <IconLink size={14} /> {t.live}
             </button>
+          ) : (
+            <a
+              href={liveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="admin-btn admin-btn-sm admin-btn-secondary"
+            >
+              <IconLink size={14} /> {t.live}
+            </a>
           )}
-
-          <a
-            href={liveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="admin-btn admin-btn-sm admin-btn-secondary"
-          >
-            <IconLink size={14} /> {t.live}
-          </a>
 
           <button
             type="button"
