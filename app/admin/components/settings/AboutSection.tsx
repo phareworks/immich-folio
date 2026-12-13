@@ -78,6 +78,16 @@ export function useAboutEditor(active: boolean) {
   /** about.md as loaded, sent back on save so a change elsewhere is caught (#601). */
   const versionRef = useRef<string | null>(null);
   const versionedSave = useVersionedSave();
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearStatusTimer = useCallback(() => {
+    if (statusTimerRef.current !== null) {
+      clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearStatusTimer(), [clearStatusTimer]);
 
   const applyAbout = (value: AboutDraft) => {
     setAboutMeta(value.meta);
@@ -120,6 +130,7 @@ export function useAboutEditor(active: boolean) {
   async function saveAboutContent() {
     if (!aboutLoaded) return;
 
+    clearStatusTimer();
     setAboutSaving(true);
     setAboutStatus(null);
     const cleanedMeta = { ...aboutMeta };
@@ -161,7 +172,8 @@ export function useAboutEditor(active: boolean) {
           kind: 'success',
           message: editor.saved,
         });
-        setTimeout(() => setAboutStatus(null), 4000);
+        clearStatusTimer();
+        statusTimerRef.current = setTimeout(() => setAboutStatus(null), 10000);
       } else {
         setAboutStatus({
           kind: 'error',
@@ -197,6 +209,7 @@ export function useAboutEditor(active: boolean) {
   });
 
   function updateAboutMeta(key: string, value: unknown) {
+    clearStatusTimer();
     setAboutMeta((m) => ({ ...m, [key]: value }));
     setAboutDirty(true);
     setAboutStatus(null);
@@ -212,11 +225,13 @@ export function useAboutEditor(active: boolean) {
     status: aboutStatus as SaveStatus,
     updateMeta: updateAboutMeta,
     setBody: (value: string) => {
+      clearStatusTimer();
       setAboutBody(value);
       setAboutDirty(true);
       setAboutStatus(null);
     },
     setGearText: (value: string) => {
+      clearStatusTimer();
       setAboutGearText(value);
       setAboutDirty(true);
       setAboutStatus(null);
@@ -225,6 +240,7 @@ export function useAboutEditor(active: boolean) {
     draftStatus: draft.status,
     dismissDraft: draft.dismiss,
     discardDraft: () => {
+      clearStatusTimer();
       draft.discard();
       if (serverAbout) applyAbout(serverAbout);
       setAboutDirty(false);

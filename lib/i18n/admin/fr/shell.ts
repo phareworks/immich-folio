@@ -171,6 +171,7 @@ export const shell: AdminDictionary['shell'] = {
     previewTitleDirty:
       'Ouvre la dernière version enregistrée — enregistrez d’abord pour voir vos modifications',
     saving: 'Enregistrement…',
+    visitPage: '↗ Voir le site',
   },
 
   overview: {

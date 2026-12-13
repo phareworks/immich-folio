@@ -103,4 +103,51 @@ describe('SaveBar', () => {
       'Open site in new tab (bypassing cache)',
     );
   });
+
+  it('offers the Abort Changes button only while dirty and calls onDiscard', () => {
+    const onDiscard = vi.fn();
+    const { rerender } = render(
+      <SaveBar {...props} status={{ kind: 'success', message: 'Saved!' }} onDiscard={onDiscard} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Abort Changes' })).toBeNull();
+
+    rerender(<SaveBar {...props} dirty saving onDiscard={onDiscard} />);
+    expect(screen.getByRole('button', { name: 'Abort Changes' })).toHaveProperty('disabled', true);
+
+    rerender(<SaveBar {...props} dirty onDiscard={onDiscard} />);
+    const abortBtn = screen.getByRole('button', { name: 'Abort Changes' });
+    expect(abortBtn).toHaveProperty('disabled', false);
+    fireEvent.click(abortBtn);
+    expect(onDiscard).toHaveBeenCalledOnce();
+  });
+
+  it('offers the Visit Page link after a successful save when showVisitOnSave is set', () => {
+    const { rerender } = render(<SaveBar {...props} dirty showVisitOnSave />);
+    expect(screen.queryByRole('link')).toBeNull();
+
+    rerender(
+      <SaveBar {...props} showVisitOnSave status={{ kind: 'error', message: 'Could not save' }} />,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+
+    rerender(
+      <SaveBar {...props} showVisitOnSave status={{ kind: 'success', message: 'Saved!' }} />,
+    );
+    const link = screen.getByRole('link', { name: /Visit Page/ });
+    expect(link).toHaveProperty('href', expect.stringContaining('/?fresh=1'));
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+
+    // Does not render a duplicate link when showPreview is already enabled.
+    rerender(
+      <SaveBar
+        {...props}
+        showPreview
+        showVisitOnSave
+        status={{ kind: 'success', message: 'Saved!' }}
+      />,
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: /Visit Page/ })).toBeNull();
+  });
 });

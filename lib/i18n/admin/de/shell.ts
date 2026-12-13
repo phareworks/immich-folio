@@ -181,6 +181,7 @@ export const shell: AdminDictionary['shell'] = {
     previewTitleDirty:
       'Öffnet den zuletzt gespeicherten Stand — zuerst speichern, um Änderungen zu sehen',
     saving: 'Wird gespeichert...',
+    visitPage: '↗ Seite besuchen',
   },
 
   overview: {

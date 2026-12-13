@@ -172,6 +172,7 @@ export const shell: AdminDictionary['shell'] = {
     previewTitle: 'Apri il sito in una nuova scheda (senza cache)',
     previewTitleDirty: 'Apre l’ultima versione salvata — salva prima per includere le modifiche',
     saving: 'Salvataggio...',
+    visitPage: '↗ Visita la pagina',
   },
 
   overview: {

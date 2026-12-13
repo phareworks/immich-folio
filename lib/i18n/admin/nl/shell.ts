@@ -161,6 +161,7 @@ export const shell: AdminDictionary['shell'] = {
     previewTitle: 'Site in een nieuw tabblad openen (cache omzeilen)',
     previewTitleDirty: 'Opent de laatst opgeslagen versie — sla eerst op om je wijzigingen te zien',
     saving: 'Opslaan…',
+    visitPage: '↗ Pagina bezoeken',
   },
 
   overview: {
