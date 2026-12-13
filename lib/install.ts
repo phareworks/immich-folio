@@ -32,6 +32,24 @@ function installContentDir(): string {
   return env.INSTALL_CONTENT_DIR || path.join(process.cwd(), 'content');
 }
 
+/**
+ * Existing configuration detected upfront before running the wizard (#973).
+ * Used to warn the operator before they pick albums/settings that won't
+ * overwrite existing files, and to reflect env-configured ADMIN_PASSWORD.
+ */
+export function getExistingConfigStatus(): {
+  hasGalleryYaml: boolean;
+  hasSettingsYaml: boolean;
+  hasEnvAdminPassword: boolean;
+} {
+  const dir = installContentDir();
+  return {
+    hasGalleryYaml: fs.existsSync(path.join(dir, 'gallery.yaml')),
+    hasSettingsYaml: fs.existsSync(path.join(dir, 'settings.yaml')),
+    hasEnvAdminPassword: Boolean(env.ADMIN_PASSWORD),
+  };
+}
+
 const INSTALL_FILENAME = 'install.json';
 
 // ── One-time setup token —─────────────────────────────────────

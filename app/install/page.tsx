@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import {
   isInstalled,
+  getExistingConfigStatus,
   getInstallCredentials,
   getSetupToken,
   validateSetupToken,
@@ -55,11 +56,15 @@ export default async function InstallPage({
   }
 
   const creds = getInstallCredentials();
+  const existing = getExistingConfigStatus();
 
   return (
     <InstallWizard
       initialApiUrl={creds.apiUrl}
       hasConfiguredCredentials={Boolean(creds.apiUrl && creds.apiKey)}
+      hasExistingGallery={existing.hasGalleryYaml}
+      hasExistingSettings={existing.hasSettingsYaml}
+      hasEnvAdminPassword={existing.hasEnvAdminPassword}
       setupToken={token!}
     />
   );
