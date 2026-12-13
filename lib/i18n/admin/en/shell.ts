@@ -171,10 +171,11 @@ export const shell = {
 
   saveBar: {
     unsaved: 'Unsaved changes',
-    discard: 'Discard changes',
+    discard: 'Abort Changes',
     preview: '↗ Preview Site',
     previewTitle: 'Open site in new tab (bypassing cache)',
     saving: 'Saving...',
+    visitPage: '↗ Visit Page',
   },
 
   overview: {

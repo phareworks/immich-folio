@@ -123,6 +123,21 @@ export default function SettingsEditor() {
   /** settings.yaml as loaded, sent back on save so a change elsewhere is caught (#601). */
   const versionRef = useRef<string | null>(null);
   const versionedSave = useVersionedSave();
+  const saveStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialDomThemeRef = useRef<{
+    preset: string | null;
+    accent: string;
+    adminAccent: string;
+  } | null>(null);
+
+  const clearSaveStatusTimer = useCallback(() => {
+    if (saveStatusTimerRef.current !== null) {
+      clearTimeout(saveStatusTimerRef.current);
+      saveStatusTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearSaveStatusTimer(), [clearSaveStatusTimer]);
 
   useEffect(() => {
     loadSettings();
@@ -137,14 +152,34 @@ export default function SettingsEditor() {
 
   // Sync picked preset & accent color to document element immediately for live feedback
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      if (settings.theme?.preset) {
-        document.documentElement.setAttribute('data-preset', settings.theme.preset);
-      }
-      if (settings.theme?.accent) {
-        document.documentElement.style.setProperty('--accent', settings.theme.accent);
-        document.documentElement.style.setProperty('--admin-accent', settings.theme.accent);
-      }
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (!initialDomThemeRef.current) {
+      initialDomThemeRef.current = {
+        preset: root.getAttribute('data-preset'),
+        accent: root.style.getPropertyValue('--accent'),
+        adminAccent: root.style.getPropertyValue('--admin-accent'),
+      };
+    }
+
+    const initial = initialDomThemeRef.current;
+    if (settings.theme?.preset) {
+      root.setAttribute('data-preset', settings.theme.preset);
+    } else if (initial.preset !== null) {
+      root.setAttribute('data-preset', initial.preset);
+    } else {
+      root.removeAttribute('data-preset');
+    }
+
+    if (settings.theme?.accent) {
+      root.style.setProperty('--accent', settings.theme.accent);
+      root.style.setProperty('--admin-accent', settings.theme.accent);
+    } else {
+      if (initial.accent) root.style.setProperty('--accent', initial.accent);
+      else root.style.removeProperty('--accent');
+
+      if (initial.adminAccent) root.style.setProperty('--admin-accent', initial.adminAccent);
+      else root.style.removeProperty('--admin-accent');
     }
   }, [settings.theme?.preset, settings.theme?.accent]);
 
@@ -240,6 +275,7 @@ export default function SettingsEditor() {
       }
       return copy;
     });
+    clearSaveStatusTimer();
     setDirty(true);
     setSaveStatus(null);
   }
@@ -267,6 +303,7 @@ export default function SettingsEditor() {
       }
       return copy;
     });
+    clearSaveStatusTimer();
     setDirty(true);
     setSaveStatus(null);
   }
@@ -275,6 +312,7 @@ export default function SettingsEditor() {
     // The form is not rendered in this state, but Cmd+S still reaches here.
     if (loadError) return;
 
+    clearSaveStatusTimer();
     setSaving(true);
     setSaveStatus(null);
 
@@ -316,6 +354,13 @@ export default function SettingsEditor() {
             s.sitePassword === sent.sitePassword ? { ...s, sitePassword: hashed } : s,
           );
         }
+        if (initialDomThemeRef.current) {
+          if (stored.theme?.preset) {
+            initialDomThemeRef.current.preset = stored.theme.preset;
+          }
+          initialDomThemeRef.current.accent = stored.theme?.accent ?? '';
+          initialDomThemeRef.current.adminAccent = stored.theme?.accent ?? '';
+        }
         setServerSettings(stored);
         settingsDraft.saved(JSON.stringify(withoutSitePassword(stored)), editedMeanwhile);
         if (!editedMeanwhile) setDirty(false);
@@ -324,7 +369,8 @@ export default function SettingsEditor() {
           message: t.saved,
         });
         router.refresh();
-        setTimeout(() => setSaveStatus(null), 5000);
+        clearSaveStatusTimer();
+        saveStatusTimerRef.current = setTimeout(() => setSaveStatus(null), 10000);
       } else if (!reportIfSessionExpired(result.res)) {
         const err = result.data ?? {};
         // A rejected save names the fields that caused it. Listing them beats
@@ -357,6 +403,19 @@ export default function SettingsEditor() {
   function saveAll() {
     if (dirty && !saving) handleSave();
     if (about.dirty && !about.saving) about.save();
+  }
+
+  function discardSettings() {
+    clearSaveStatusTimer();
+    settingsDraft.discard();
+    setSettings(serverSettings);
+    setDirty(false);
+    setSaveStatus(null);
+  }
+
+  function discardAll() {
+    if (dirty) discardSettings();
+    if (about.dirty) about.discardDraft();
   }
 
   if (loading) {
@@ -425,18 +484,15 @@ export default function SettingsEditor() {
         saving={saving || about.saving}
         status={saveBarStatus}
         onSave={saveAll}
+        onDiscard={discardAll}
+        showVisitOnSave
         label={t.saveChanges}
       />
 
       <DraftNotice
         status={settingsDraft.status}
         subject="settings"
-        onDiscard={() => {
-          settingsDraft.discard();
-          setSettings(serverSettings);
-          setDirty(false);
-          setSaveStatus(null);
-        }}
+        onDiscard={discardSettings}
         onRestore={() => {
           const value = settingsDraft.takeConflicting();
           if (!value) return;

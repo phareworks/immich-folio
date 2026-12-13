@@ -176,6 +176,7 @@ export const shell: AdminDictionary['shell'] = {
     preview: '↗ Vorschau',
     previewTitle: 'Website in neuem Tab öffnen (ohne Cache)',
     saving: 'Wird gespeichert...',
+    visitPage: '↗ Seite besuchen',
   },
 
   overview: {

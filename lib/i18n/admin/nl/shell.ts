@@ -157,6 +157,7 @@ export const shell: AdminDictionary['shell'] = {
     preview: '↗ Site bekijken',
     previewTitle: 'Site in een nieuw tabblad openen (cache omzeilen)',
     saving: 'Opslaan…',
+    visitPage: '↗ Pagina bezoeken',
   },
 
   overview: {

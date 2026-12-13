@@ -17,6 +17,8 @@ interface SaveBarProps {
   label: string;
   /** Show the cache-bypassing preview link (page builder only). */
   showPreview?: boolean;
+  /** Show a "Visit Page" link after a successful save (settings editor). */
+  showVisitOnSave?: boolean;
   /**
    * Throw the unsaved edits away and return to the server state. Optional: an
    * editor without it simply does not offer the way out.
@@ -39,10 +41,14 @@ export default function SaveBar({
   onSave,
   label,
   showPreview = false,
+  showVisitOnSave = false,
   onDiscard,
 }: SaveBarProps) {
   const t = useAdminDictionary().shell.saveBar;
   if (!dirty && !saving && !status) return null;
+
+  const showVisitLink =
+    showVisitOnSave && !showPreview && status?.kind === 'success' && !dirty && !saving;
 
   return (
     <div className={`floating-save-bar ${dirty ? 'dirty' : ''}`} role="status">
@@ -76,6 +82,17 @@ export default function SaveBar({
             title={t.previewTitle}
           >
             {t.preview}
+          </a>
+        )}
+        {showVisitLink && (
+          <a
+            href="/?fresh=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="admin-btn admin-btn-secondary admin-btn-preview"
+            title={t.previewTitle}
+          >
+            {t.visitPage}
           </a>
         )}
         <button
