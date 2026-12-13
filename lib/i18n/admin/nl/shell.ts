@@ -159,6 +159,7 @@ export const shell: AdminDictionary['shell'] = {
     discard: 'Wijzigingen verwerpen',
     preview: '↗ Site bekijken',
     previewTitle: 'Site in een nieuw tabblad openen (cache omzeilen)',
+    previewTitleDirty: 'Opent de laatst opgeslagen versie — sla eerst op om je wijzigingen te zien',
     saving: 'Opslaan…',
   },
 

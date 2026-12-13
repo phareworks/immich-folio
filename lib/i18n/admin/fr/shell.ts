@@ -168,6 +168,8 @@ export const shell: AdminDictionary['shell'] = {
     discard: 'Annuler les modifications',
     preview: '↗ Aperçu du site',
     previewTitle: 'Ouvrir le site dans un nouvel onglet (sans cache)',
+    previewTitleDirty:
+      'Ouvre la dernière version enregistrée — enregistrez d’abord pour voir vos modifications',
     saving: 'Enregistrement…',
   },
 
