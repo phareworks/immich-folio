@@ -1585,6 +1585,20 @@
   place-items: center;
   color: var(--admin-text-secondary);
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.v3-about-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.v3-about-portrait-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .v3-about-editor-grid {

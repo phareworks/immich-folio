@@ -5,6 +5,7 @@ import { useScrollLock } from './useScrollLock';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { IconFolder } from './Icons';
 import { useAdminDictionary } from './AdminI18n';
+import { toggleSelection } from '@/lib/admin/assetSelection';
 
 interface ImmichAlbumInfo {
   id: string;
@@ -19,16 +20,25 @@ interface ImmichAlbumInfo {
 
 interface Props {
   albums: ImmichAlbumInfo[];
-  onSelect: (albumId: string) => void;
+  onSelect?: (albumId: string) => void;
+  onSelectMany?: (albumIds: string[]) => void;
   onClose: () => void;
   usedAlbumIds: Set<string>;
 }
 
-export default function AlbumPicker({ albums, onSelect, onClose, usedAlbumIds }: Props) {
+export default function AlbumPicker({
+  albums,
+  onSelect,
+  onSelectMany,
+  onClose,
+  usedAlbumIds,
+}: Props) {
   useScrollLock(true);
   const dict = useAdminDictionary();
   const t = dict.pickers.albumPicker;
   const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const multi = onSelectMany !== undefined;
 
   const filtered = useMemo(() => {
     if (!search.trim()) return albums;
@@ -43,6 +53,20 @@ export default function AlbumPicker({ albums, onSelect, onClose, usedAlbumIds }:
 
   const cardRef = useModalDialog(onClose);
 
+  function handleItemClick(albumId: string) {
+    if (multi) {
+      setSelected((prev) => toggleSelection(prev, albumId, { disabled: usedAlbumIds }));
+      return;
+    }
+    onSelect?.(albumId);
+  }
+
+  function confirmSelection() {
+    if (multi && selected.length > 0) {
+      onSelectMany(selected);
+    }
+  }
+
   return (
     <div className="picker-overlay" onClick={onClose}>
       <div
@@ -54,7 +78,7 @@ export default function AlbumPicker({ albums, onSelect, onClose, usedAlbumIds }:
         onClick={(e) => e.stopPropagation()}
       >
         <div className="picker-header">
-          <h3 id="album-picker-title">{t.title}</h3>
+          <h3 id="album-picker-title">{multi ? t.multiTitle : t.title}</h3>
           <button
             type="button"
             className="admin-btn-icon"
@@ -79,15 +103,18 @@ export default function AlbumPicker({ albums, onSelect, onClose, usedAlbumIds }:
           {filtered.length === 0 && <p className="empty-hint">{t.empty}</p>}
           {filtered.map((album) => {
             const isUsed = usedAlbumIds.has(album.id);
+            const selectedOrder = multi ? selected.indexOf(album.id) : -1;
+            const isSelected = selectedOrder !== -1;
             return (
               // A button, not a div: the list has to work from the keyboard.
               // An album already on the site is disabled rather than inert.
               <button
                 type="button"
                 key={album.id}
-                className={`picker-item ${isUsed ? 'used' : ''}`}
+                className={`picker-item ${isUsed ? 'used' : ''} ${isSelected ? 'selected' : ''}`}
                 disabled={isUsed}
-                onClick={() => onSelect(album.id)}
+                aria-pressed={multi && !isUsed ? isSelected : undefined}
+                onClick={() => handleItemClick(album.id)}
               >
                 <span className="picker-item-thumb">
                   {album.thumbnailAssetId ? (
@@ -120,6 +147,14 @@ export default function AlbumPicker({ albums, onSelect, onClose, usedAlbumIds }:
                 <span className="picker-item-action">
                   {isUsed ? (
                     <span className="picker-used-badge">{t.inUse}</span>
+                  ) : multi ? (
+                    isSelected ? (
+                      <span className="picker-order-badge" aria-label={t.selectedBadge}>
+                        {selectedOrder + 1}
+                      </span>
+                    ) : (
+                      <span className="picker-select-badge">{t.select}</span>
+                    )
                   ) : (
                     <span className="picker-select-badge">{t.select}</span>
                   )}
@@ -128,6 +163,31 @@ export default function AlbumPicker({ albums, onSelect, onClose, usedAlbumIds }:
             );
           })}
         </div>
+
+        {multi && (
+          <div className="picker-selection">
+            <span aria-live="polite">
+              {selected.length === 0 ? t.pickAlbums : t.selectedCount(selected.length)}
+            </span>
+            {selected.length > 0 && (
+              <button
+                type="button"
+                className="admin-btn admin-btn-sm"
+                onClick={() => setSelected([])}
+              >
+                {t.clear}
+              </button>
+            )}
+            <button
+              type="button"
+              className="admin-btn admin-btn-sm admin-btn-primary"
+              disabled={selected.length === 0}
+              onClick={confirmSelection}
+            >
+              {t.addAlbums(selected.length)}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

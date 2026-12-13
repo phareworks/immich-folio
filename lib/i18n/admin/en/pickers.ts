@@ -18,6 +18,12 @@ export const pickers = {
     /** Badge on an album that is already on the site. */
     inUse: 'In use',
     select: 'Select',
+    multiTitle: 'Select Albums',
+    pickAlbums: 'Pick albums',
+    selectedCount: (count: number) => `${count} selected`,
+    clear: 'Clear',
+    addAlbums: (count: number) => (count > 1 ? `Add ${count} albums` : 'Add album'),
+    selectedBadge: 'Selected',
   },
 
   assetPicker: {

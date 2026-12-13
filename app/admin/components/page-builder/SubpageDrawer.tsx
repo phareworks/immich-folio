@@ -459,6 +459,13 @@ export default function SubpageDrawer({
                   <EssayBlockEditor
                     markdown={sp.essayText || ''}
                     onChange={(newMarkdown) => updateSubpage(spIndex, { essayText: newMarkdown })}
+                    getAlbumName={getAlbumName}
+                    onSelectAlbum={(callback) => {
+                      onPickAlbum({
+                        type: 'callback',
+                        onSelect: callback,
+                      });
+                    }}
                     onSelectPhoto={(callback) => {
                       onPickHero({
                         albumId: undefined,

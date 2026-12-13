@@ -269,6 +269,7 @@ describe('PageBuilder: edits made while a save is in flight', () => {
     fireEvent.click(newRow as HTMLElement);
     fireEvent.click(await screen.findByRole('button', { name: /Add Album/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Album One/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add album' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(releasePut).not.toBeNull());
 

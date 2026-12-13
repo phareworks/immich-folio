@@ -125,12 +125,16 @@ export interface ImmichAlbumInfo {
   isConfigured: boolean;
 }
 
-/** Where the album picker inserts the album it returns. */
-export interface PickerTarget {
+/** Where a list of albums lives in gallery.yaml. */
+export interface AlbumListAddress {
   type: 'standalone' | 'subpage' | 'section';
   subpageIndex?: number;
   sectionIndex?: number;
 }
+
+/** Where the album picker inserts the album(s) it returns, or a single-pick callback. */
+export type PickerTarget =
+  AlbumListAddress | { type: 'callback'; onSelect: (albumId: string) => void };
 
 export interface HeroPickerTarget {
   albumId?: string;
