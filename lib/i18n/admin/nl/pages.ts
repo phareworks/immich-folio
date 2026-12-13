@@ -152,6 +152,16 @@ export const pages: AdminDictionary['pages'] = {
     /** "50% 25%" and "top" are CSS values; keep them as written. */
     coverFocalPointPlaceholder:
       'bijv. “50% 25%” of “top” — waar de uitsnede van de omslag aan vastzit',
+    coverFocalPointHint:
+      'Klik hierboven op het omslagvoorbeeld of kies een voorinstelling voor de uitsnede.',
+    coverFocalPointReset: 'Herstellen',
+    coverFocalPointPresets: {
+      center: 'Midden',
+      top: 'Boven',
+      bottom: 'Onder',
+      left: 'Links',
+      right: 'Rechts',
+    },
     customHero: 'Eigen omslagfoto',
     heroAlt: 'Omslag',
     removeHero: 'Eigen omslagfoto verwijderen',
@@ -220,7 +230,7 @@ export const pages: AdminDictionary['pages'] = {
       'Overschrijft de 3D-presentatiestijl van de albumomslagen alleen op deze pagina.',
     photoGrid: 'Fotoraster (albums op deze pagina)',
     photoGridHint:
-      'Hoe de foto’s in elk album op deze pagina worden ingedeeld. Laat beide leeg om Instellingen › Raster te volgen; een afzonderlijk album kan dit in gallery.yaml nog steeds overschrijven.',
+      'Hoe de foto’s in elk album op deze pagina worden ingedeeld. Laat beide leeg om Instellingen › Raster te volgen; een afzonderlijk album kan de opmaak nog overschrijven in Albumdetails (of kolommen en tussenruimte in gallery.yaml).',
     essayHeading: 'Verhaalbouwer',
     essayIntro: 'Stel tekst, citaten en paginabrede of brede foto’s visueel samen.',
     essayPickerTitle: 'Foto voor het verhaal kiezen',
@@ -387,6 +397,9 @@ export const pages: AdminDictionary['pages'] = {
     removeFact: 'Feit verwijderen',
     addFact: 'Feit toevoegen',
     albumUuidPlaceholder: 'UUID van het Immich-album (de albumkiezer onder Pagina’s toont de ID’s)',
+    selectAlbum: 'Album kiezen',
+    changeAlbum: 'Album wijzigen',
+    albumLabel: 'Immich-album',
     countPlaceholder: 'Aantal (alle)',
     count: 'Aantal',
     skipPlaceholder: 'Overslaan (0)',

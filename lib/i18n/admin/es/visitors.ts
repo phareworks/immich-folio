@@ -30,6 +30,15 @@ export const visitors: AdminDictionary['visitors'] = {
     deleteTitle: (name: string) => `¿Eliminar el mensaje de ${name}?`,
     deleteMessage: 'Se borra de este servidor y no se puede restaurar.',
     deleteFailed: (status: number) => `No se ha podido eliminar (HTTP ${status}).`,
+    filterLabel: 'Filtrar mensajes',
+    filterAll: (n: number) => `Todos (${n})`,
+    filterUnread: (n: number) => `Sin leer (${n})`,
+    markAllRead: 'Marcar todo como leído',
+    markAllReadFailed: (status: number) => `No se pudo marcar todo como leído (HTTP ${status}).`,
+    noUnread: 'No hay mensajes sin leer.',
+    copyEmail: 'Copiar correo',
+    emailCopied: 'Correo copiado',
+    copyEmailPrompt: 'Copiar dirección de correo:',
     /** The reply mail's subject line, prefilled in the owner's mail client. */
     replySubject: 'Re: tu mensaje',
     /** Introduces the quoted original in the reply mail. */
@@ -98,6 +107,10 @@ export const visitors: AdminDictionary['visitors'] = {
       deleteConfirm: (client: string) =>
         `¿Eliminar el enlace de ${client}? Dejará de funcionar de inmediato.`,
       noPicks: 'Todavía no hay fotos seleccionadas.',
+      editSettings: 'Editar ajustes',
+      saveSettings: 'Guardar ajustes',
+      savingSettings: 'Guardando…',
+      cancelEdit: 'Cancelar',
     },
   },
 

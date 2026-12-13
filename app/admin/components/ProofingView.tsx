@@ -16,22 +16,19 @@ import { useAdminFetch } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
 import type { AdminProofPick, AdminProofSession } from '@/lib/admin/proofing-view';
 import { rich, useAdminDictionary } from './AdminI18n';
+import AlbumPicker from './AlbumPicker';
 
-interface AlbumOption {
-  id: string;
-  albumName: string;
-  assetCount: number;
-}
+type AlbumOption = Parameters<typeof AlbumPicker>[0]['albums'][number];
 
 type Download = AdminProofSession['download'];
 
 /** In the order the download select offers them. */
 const DOWNLOADS: Download[] = ['none', 'selection', 'album'];
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: string | null, dateLocale: string): string {
   if (!iso) return '—';
   const date = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(dateLocale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 /** Changes; the loads go through useAdminFetch. */
@@ -44,7 +41,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 function CreateForm({ onCreated }: { onCreated: () => void }) {
-  const p = useAdminDictionary().visitors.proofing;
+  const dict = useAdminDictionary();
+  const p = dict.visitors.proofing;
   const t = p.create;
   const albumsLoad = useAdminFetch<{ albums: AlbumOption[] }>('/api/admin/albums');
   const albums = useMemo(
@@ -55,11 +53,13 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
   );
   const [clientName, setClientName] = useState('');
   const [albumId, setAlbumId] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [expiresOn, setExpiresOn] = useState('');
   const [download, setDownload] = useState<Download>('none');
   const [limit, setLimit] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const selectedAlbum = useMemo(() => albums?.find((a) => a.id === albumId), [albums, albumId]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,21 +110,34 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
           />
         </div>
         <div className="admin-field">
-          <label htmlFor="proof-album">{t.album}</label>
-          <select
+          <span id="proof-album-label" className="admin-field-label">
+            {t.album}
+          </span>
+          <button
             id="proof-album"
-            value={albumId}
-            onChange={(e) => setAlbumId(e.target.value)}
-            required
+            type="button"
+            className="proofing-album-trigger"
+            aria-labelledby="proof-album-label proof-album"
             disabled={!albums}
+            onClick={() => setPickerOpen(true)}
           >
-            <option value="">{albums ? t.chooseAlbum : t.loadingAlbums}</option>
-            {albums?.map((album) => (
-              <option key={album.id} value={album.id}>
-                {album.albumName} ({album.assetCount})
-              </option>
-            ))}
-          </select>
+            {selectedAlbum
+              ? `${selectedAlbum.albumName} (${selectedAlbum.assetCount})`
+              : albums
+                ? t.chooseAlbum
+                : t.loadingAlbums}
+          </button>
+          {pickerOpen && albums && (
+            <AlbumPicker
+              albums={albums}
+              usedAlbumIds={new Set()}
+              onSelect={(id) => {
+                setAlbumId(id);
+                setPickerOpen(false);
+              }}
+              onClose={() => setPickerOpen(false)}
+            />
+          )}
         </div>
         <div className="admin-field">
           <label htmlFor="proof-expires">{t.validUntil}</label>
@@ -190,7 +203,8 @@ function SessionCard({
   onToggle: () => void;
   onChanged: () => void;
 }) {
-  const p = useAdminDictionary().visitors.proofing;
+  const dict = useAdminDictionary();
+  const p = dict.visitors.proofing;
   const t = p.card;
   // Fetched again when the client changes the selection or submits it.
   const picksLoad = useAdminFetch<{ picks: AdminProofPick[] }>(
@@ -200,6 +214,13 @@ function SessionCard({
   const picks = picksLoad.data?.picks ?? null;
   const [copied, setCopied] = useState<'link' | 'lightroom' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editExpires, setEditExpires] = useState(session.expiresOn ?? '');
+  const [editDownload, setEditDownload] = useState<Download>(session.download);
+  const [editLimit, setEditLimit] = useState(
+    session.downloadLimit != null ? String(session.downloadLimit) : '',
+  );
+  const [savingEdit, setSavingEdit] = useState(false);
   const linkUrl = typeof window !== 'undefined' ? `${window.location.origin}${session.link}` : '';
 
   const copy = (kind: 'link' | 'lightroom', text: string) => {
@@ -216,7 +237,7 @@ function SessionCard({
     );
   };
 
-  const patch = async (body: Record<string, unknown>) => {
+  const patch = async (body: Record<string, unknown>): Promise<boolean> => {
     setError(null);
     try {
       await api(`/api/admin/proofing/${session.id}`, {
@@ -225,9 +246,30 @@ function SessionCard({
         body: JSON.stringify(body),
       });
       onChanged();
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     }
+  };
+
+  const openEdit = () => {
+    setEditExpires(session.expiresOn ?? '');
+    setEditDownload(session.download);
+    setEditLimit(session.downloadLimit != null ? String(session.downloadLimit) : '');
+    setEditing(true);
+  };
+
+  const saveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingEdit(true);
+    const ok = await patch({
+      expiresOn: editExpires || null,
+      download: editDownload,
+      downloadLimit: editDownload !== 'none' && editLimit ? Number(editLimit) : null,
+    });
+    setSavingEdit(false);
+    if (ok) setEditing(false);
   };
 
   const remove = async () => {
@@ -260,8 +302,8 @@ function SessionCard({
   const summary = [
     session.albumName ?? t.albumMissing,
     t.selected(session.selected, session.albumAssetCount),
-    t.created(formatDate(session.createdAt)),
-    ...(session.expiresOn ? [t.validUntil(formatDate(session.expiresOn))] : []),
+    t.created(formatDate(session.createdAt, dict.dateLocale)),
+    ...(session.expiresOn ? [t.validUntil(formatDate(session.expiresOn, dict.dateLocale))] : []),
   ].join(' · ');
 
   return (
@@ -277,7 +319,9 @@ function SessionCard({
           <p className="analytics-subtitle">{summary}</p>
           <p className="analytics-subtitle">
             {downloadsText}
-            {session.submittedAt ? ` · ${t.submitted(formatDate(session.submittedAt))}` : ''}
+            {session.submittedAt
+              ? ` · ${t.submitted(formatDate(session.submittedAt, dict.dateLocale))}`
+              : ''}
           </p>
         </div>
         <div className="proofing-card-actions">
@@ -360,12 +404,81 @@ function SessionCard({
             )}
             <button
               type="button"
+              className="admin-btn admin-btn-ghost admin-btn-sm"
+              aria-expanded={editing}
+              onClick={() => (editing ? setEditing(false) : openEdit())}
+            >
+              <Icons.IconGear size={14} /> {t.editSettings}
+            </button>
+            <button
+              type="button"
               className="admin-btn admin-btn-ghost admin-btn-sm admin-btn-icon-danger"
               onClick={remove}
             >
               <Icons.IconTrash size={14} /> {t.deleteLink}
             </button>
           </div>
+
+          {editing && (
+            <form className="proofing-edit-form" onSubmit={saveEdit}>
+              <div className="proofing-create-grid">
+                <div className="admin-field">
+                  <label htmlFor={`proof-edit-expires-${session.id}`}>{p.create.validUntil}</label>
+                  <input
+                    id={`proof-edit-expires-${session.id}`}
+                    type="date"
+                    value={editExpires}
+                    onChange={(e) => setEditExpires(e.target.value)}
+                  />
+                </div>
+                <div className="admin-field">
+                  <label htmlFor={`proof-edit-download-${session.id}`}>{p.create.downloads}</label>
+                  <select
+                    id={`proof-edit-download-${session.id}`}
+                    value={editDownload}
+                    onChange={(e) => setEditDownload(e.target.value as Download)}
+                  >
+                    {DOWNLOADS.map((key) => (
+                      <option key={key} value={key}>
+                        {p.downloads[key]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {editDownload !== 'none' && (
+                  <div className="admin-field">
+                    <label htmlFor={`proof-edit-limit-${session.id}`}>{p.create.limit}</label>
+                    <input
+                      id={`proof-edit-limit-${session.id}`}
+                      type="number"
+                      min={1}
+                      max={1000}
+                      value={editLimit}
+                      onChange={(e) => setEditLimit(e.target.value)}
+                      placeholder={p.create.unlimited}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="proofing-card-actions">
+                <button
+                  type="submit"
+                  className="admin-btn admin-btn-primary admin-btn-sm"
+                  disabled={savingEdit}
+                >
+                  {savingEdit ? t.savingSettings : t.saveSettings}
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-ghost admin-btn-sm"
+                  disabled={savingEdit}
+                  onClick={() => setEditing(false)}
+                >
+                  {t.cancelEdit}
+                </button>
+              </div>
+            </form>
+          )}
 
           {picksLoad.error ? (
             <AdminLoadState loading={false} error={picksLoad.error} onRetry={picksLoad.reload} />

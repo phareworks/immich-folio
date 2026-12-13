@@ -120,5 +120,33 @@ export const diagnostics = {
       'Album lists and photo metadata from Immich. Reloading clears it and re-reads the config; the next page views are slower, nothing else.',
     clearing: 'Reloading…',
     clearCache: 'Reload',
+    clearCacheSuccess: 'Cache cleared and config reloaded.',
+    clearCacheFailed: (status: number) => `Could not clear cache (HTTP ${status}).`,
+    clearCacheNetworkError: 'Could not reach the server to clear cache.',
+  },
+
+  banner: {
+    heading: 'Admin Diagnostic: Page loaded with 0 photos',
+    leadPath: (path: string) => `The page ${path} is active in your gallery configuration`,
+    leadAlbums: (count: number) => ` with ${count} configured album(s)`,
+    leadEnd: ', but Immich returned no accessible albums or assets.',
+    checklistTitle: 'Possible Causes & Checklist:',
+    causeVisibilityTitle: 'Album access in Immich:',
+    causeVisibilityDetail:
+      'Check that the configured albums still exist in Immich and are readable with the current API key.',
+    causeCacheTitle: 'Cache lag:',
+    causeCacheDetail:
+      'If you just added the album or changed permissions, use Force Reload Fresh below.',
+    causeUuidTitle: 'Album UUID:',
+    causeUuidDetail: 'Check in Page Builder that the album UUID matches the Immich Album ID.',
+    reloadFresh: 'Force Reload Fresh (?fresh=1)',
+    openPages: 'Open Page Builder',
+    backToGallery: 'Back to Gallery',
+    reasonAlbumNotFound: (albumSlug: string) =>
+      `Album “${albumSlug}” could not be found or returned no assets from Immich.`,
+    reasonSingleAlbumEmpty: (albumName: string) =>
+      `Single album “${albumName}” was not found or returned 0 assets.`,
+    reasonStandaloneNotFound: (slug: string) =>
+      `Standalone album slug “${slug}” could not be found in published Immich albums.`,
   },
 };

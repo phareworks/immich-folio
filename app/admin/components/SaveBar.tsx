@@ -79,7 +79,7 @@ export default function SaveBar({
             target="_blank"
             rel="noopener noreferrer"
             className="admin-btn admin-btn-ghost admin-btn-preview"
-            title={t.previewTitle}
+            title={dirty ? t.previewTitleDirty : t.previewTitle}
           >
             {t.preview}
           </a>

@@ -15,6 +15,7 @@ interface AlbumSummary {
   albumName: string;
   description: string;
   assetCount: number;
+  albumThumbnailAssetId?: string | null;
 }
 
 /**
@@ -90,6 +91,7 @@ export async function POST(request: NextRequest) {
         albumName: album.albumName,
         assetCount: album.assetCount,
         description: album.description || '',
+        thumbnailAssetId: album.albumThumbnailAssetId ?? null,
       })),
     });
   } catch {

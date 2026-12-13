@@ -10,6 +10,8 @@ import type { AltTextReport } from '@/lib/admin/alt-text';
 import PageHeader from './PageHeader';
 import { rich, useAdminDictionary } from './AdminI18n';
 import { adminGet } from './useAdminFetch';
+import { useNotify } from './Notifications';
+import { reportIfSessionExpired } from './sessionExpiry';
 import type { AdminDictionary } from '@/lib/i18n/admin';
 
 type DiagnosticsText = AdminDictionary['diagnostics'];
@@ -141,6 +143,7 @@ function altTextFinding(report: AltTextData, text: DiagnosticsText): DoctorFindi
 export default function DiagnosticsView() {
   const dict = useAdminDictionary();
   const t = dict.diagnostics;
+  const notify = useNotify();
   const [status, setStatus] = useState<StatusData | null>(null);
   const [findings, setFindings] = useState<DoctorFinding[] | null>(null);
   const [altText, setAltText] = useState<AltTextData | null>(null);
@@ -198,8 +201,17 @@ export default function DiagnosticsView() {
   async function clearCache() {
     setClearing(true);
     try {
-      await fetch('/api/admin/reload', { method: 'POST' });
+      const res = await fetch('/api/admin/reload', { method: 'POST' });
+      if (!res.ok) {
+        if (!reportIfSessionExpired(res)) {
+          notify('error', t.storage.clearCacheFailed(res.status));
+        }
+        return;
+      }
       await fetchStatus();
+      notify('success', t.storage.clearCacheSuccess);
+    } catch {
+      notify('error', t.storage.clearCacheNetworkError);
     } finally {
       setClearing(false);
     }
@@ -409,7 +421,9 @@ export default function DiagnosticsView() {
       <PageHeader
         kicker={t.header.kicker}
         title={headline}
-        description={ranAt ? t.header.lastRun(ranAt.toLocaleString()) : t.header.running}
+        description={
+          ranAt ? t.header.lastRun(ranAt.toLocaleString(dict.dateLocale)) : t.header.running
+        }
         actions={
           <>
             <button className="admin-btn admin-btn-sm" onClick={run} disabled={loading}>
@@ -461,7 +475,9 @@ export default function DiagnosticsView() {
           <span className="diag-vital-val">{status?.backups?.count ?? '—'}</span>
           <span className="diag-vital-meta">
             {status?.backups?.lastBackup
-              ? t.vitals.latest(new Date(status.backups.lastBackup).toLocaleDateString())
+              ? t.vitals.latest(
+                  new Date(status.backups.lastBackup).toLocaleDateString(dict.dateLocale),
+                )
               : t.vitals.noneYet}
           </span>
         </div>

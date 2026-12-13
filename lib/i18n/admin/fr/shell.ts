@@ -62,6 +62,8 @@ export const shell: AdminDictionary['shell'] = {
     reload: 'Recharger',
     reloadTitle: 'Recharger la configuration et vider le cache',
     reloadFailed: (status: number) => `Échec du rechargement (HTTP ${status}).`,
+    reloadSuccess: 'Configuration rechargée et cache vidé.',
+    reloadNetworkError: 'Impossible de joindre le serveur pour recharger.',
     signOut: 'Se déconnecter',
   },
 
@@ -90,6 +92,7 @@ export const shell: AdminDictionary['shell'] = {
     cacheItems: (n: number) => `${n} ${isOne(n) ? 'élément' : 'éléments'}`,
     version: 'Version',
     updateAvailable: (version: string) => `La version ${version} est disponible`,
+    openDiagnostics: 'Ouvrir les diagnostics →',
   },
 
   health: {
@@ -165,6 +168,8 @@ export const shell: AdminDictionary['shell'] = {
     discard: 'Annuler les modifications',
     preview: '↗ Aperçu du site',
     previewTitle: 'Ouvrir le site dans un nouvel onglet (sans cache)',
+    previewTitleDirty:
+      'Ouvre la dernière version enregistrée — enregistrez d’abord pour voir vos modifications',
     saving: 'Enregistrement…',
     visitPage: '↗ Voir le site',
   },

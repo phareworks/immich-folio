@@ -158,6 +158,16 @@ export const pages: AdminDictionary['pages'] = {
     /** "50% 25%" and "top" are CSS values; keep them as written. */
     coverFocalPointPlaceholder:
       'par ex. « 50% 25% » ou « top » — le point d’ancrage du recadrage de la couverture',
+    coverFocalPointHint:
+      'Cliquez sur l’aperçu ci-dessus ou choisissez un préréglage pour ajuster le recadrage.',
+    coverFocalPointReset: 'Réinitialiser',
+    coverFocalPointPresets: {
+      center: 'Centre',
+      top: 'Haut',
+      bottom: 'Bas',
+      left: 'Gauche',
+      right: 'Droite',
+    },
     customHero: 'Photo de couverture personnalisée',
     heroAlt: 'Couverture',
     removeHero: 'Retirer la photo de couverture personnalisée',
@@ -228,7 +238,7 @@ export const pages: AdminDictionary['pages'] = {
       'Remplace le style de présentation 3D des couvertures d’albums uniquement sur cette page.',
     photoGrid: 'Grille des photos (albums de cette page)',
     photoGridHint:
-      'La disposition des photos à l’intérieur de chaque album de cette page. Laissez les deux champs vides pour suivre Paramètres › Grille ; un album peut toujours la remplacer dans gallery.yaml.',
+      'La disposition des photos à l’intérieur de chaque album de cette page. Laissez les deux champs vides pour suivre Paramètres › Grille ; un album peut toujours remplacer la mise en page dans ses détails (ou colonnes et espacement dans gallery.yaml).',
     essayHeading: 'Éditeur de récit',
     essayIntro:
       'Composez visuellement du texte, des citations et des photos larges ou pleine largeur.',
@@ -397,6 +407,9 @@ export const pages: AdminDictionary['pages'] = {
     removeFact: 'Retirer le repère',
     addFact: 'Ajouter un repère',
     albumUuidPlaceholder: 'UUID de l’album Immich (le sélecteur d’albums de Pages affiche les ID)',
+    selectAlbum: 'Choisir un album',
+    changeAlbum: 'Changer d’album',
+    albumLabel: 'Album Immich',
     countPlaceholder: 'Nombre (tout)',
     count: 'Nombre',
     skipPlaceholder: 'Ignorer (0)',

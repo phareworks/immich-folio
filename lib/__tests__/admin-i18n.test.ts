@@ -436,3 +436,12 @@ describe('slug collision reasons', () => {
     }
   });
 });
+
+describe('admin dateLocale', () => {
+  it('provides a BCP 47 dateLocale matching each admin dictionary language', () => {
+    expect(adminEn.dateLocale.split('-')[0]).toBe('en');
+    for (const [code, dict] of TRANSLATIONS) {
+      expect(dict.dateLocale.split('-')[0]).toBe(code);
+    }
+  });
+});

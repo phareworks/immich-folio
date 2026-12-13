@@ -52,6 +52,7 @@ import { mapBlockAssetIds } from '@/lib/journal';
 import { strictestPrecision, type LocationPrecision } from '@/lib/mapPrecision';
 import { resolveEssayFile, generatedEssayCaption } from '@/lib/essaySource';
 import { getServerDictionary } from '@/lib/i18n/server';
+import { getAdminDictionary, resolveAdminLocale } from '@/lib/i18n/admin';
 import { contentPageMetadata, renderContentPage } from './contentPage';
 import { loadAlbumBlocks } from './essayPayload';
 import { isLocked, routeExists } from './routeExists';
@@ -385,10 +386,13 @@ async function PathContent({ params, searchParams }: PathPageProps) {
 
     if (!album) {
       if (await isAdminAuthenticated()) {
+        const bannerDict = getAdminDictionary(resolveAdminLocale(config.adminLang, config.lang))
+          .diagnostics.banner;
         return (
           <AdminDiagnosticBanner
             slug={`${subpageSlug}/${albumSlug}`}
-            reason={`Album "${albumSlug}" could not be found or returned no assets from Immich.`}
+            reason={bannerDict.reasonAlbumNotFound(albumSlug)}
+            dict={bannerDict}
           />
         );
       }
@@ -459,11 +463,14 @@ async function PathContent({ params, searchParams }: PathPageProps) {
     if (!result || result.albums.length === 0) {
       if (await isAdminAuthenticated()) {
         const spConfig = config.subpages.find((sp) => sp.slug === slug);
+        const bannerDict = getAdminDictionary(resolveAdminLocale(config.adminLang, config.lang))
+          .diagnostics.banner;
         return (
           <AdminDiagnosticBanner
             slug={slug}
             subpageName={spConfig?.name}
             configuredAlbumCount={spConfig?.albumIds.length}
+            dict={bannerDict}
           />
         );
       }
@@ -621,12 +628,15 @@ async function PathContent({ params, searchParams }: PathPageProps) {
       const album = await immich.getAlbumBySlug(albums[0].slug, slug, forceFresh);
       if (!album) {
         if (await isAdminAuthenticated()) {
+          const bannerDict = getAdminDictionary(resolveAdminLocale(config.adminLang, config.lang))
+            .diagnostics.banner;
           return (
             <AdminDiagnosticBanner
               slug={slug}
               subpageName={result.subpage.name}
               configuredAlbumCount={result.subpage.albumIds.length}
-              reason={`Single album "${albums[0].albumName}" was not found or returned 0 assets.`}
+              reason={bannerDict.reasonSingleAlbumEmpty(albums[0].albumName)}
+              dict={bannerDict}
             />
           );
         }
@@ -777,10 +787,13 @@ async function PathContent({ params, searchParams }: PathPageProps) {
   const album = await immich.getAlbumBySlug(slug, undefined, forceFresh);
   if (!album) {
     if (await isAdminAuthenticated()) {
+      const bannerDict = getAdminDictionary(resolveAdminLocale(config.adminLang, config.lang))
+        .diagnostics.banner;
       return (
         <AdminDiagnosticBanner
           slug={slug}
-          reason={`Standalone album slug "${slug}" could not be found in published Immich albums.`}
+          reason={bannerDict.reasonStandaloneNotFound(slug)}
+          dict={bannerDict}
         />
       );
     }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import * as Icons from '../Icons';
 import type { SaveStatus } from '../SaveBar';
 import { SplitSection } from './fields';
@@ -10,6 +11,8 @@ import { useVersionedSave } from '../useVersionedSave';
 import { useLatest } from '../useLatest';
 import { useAdminDictionary } from '../AdminI18n';
 import { adminGet } from '../useAdminFetch';
+
+const AssetPicker = dynamic(() => import('../AssetPicker'), { ssr: false });
 
 interface AboutMeta {
   portrait?: string;
@@ -258,6 +261,10 @@ export default function AboutSection({ about }: { about: AboutEditor }) {
   const dict = useAdminDictionary();
   const t = dict.settings.about;
   const v3 = dict.settings.editor.v3;
+  const [showPortraitPicker, setShowPortraitPicker] = useState(false);
+  const [failedPortraitId, setFailedPortraitId] = useState<string | null>(null);
+  const portraitId = about.meta.portrait?.trim() || '';
+  const showThumbnail = Boolean(portraitId) && failedPortraitId !== portraitId;
   const gearCount = about.gearText
     .split('\n')
     .map((line) => line.trim())
@@ -278,10 +285,39 @@ export default function AboutSection({ about }: { about: AboutEditor }) {
           >
             <div className="v3-surface-box v3-about-portrait">
               <div className="v3-about-avatar" aria-hidden="true">
-                <Icons.IconCamera size={18} />
+                {showThumbnail ? (
+                  <img
+                    src={`/api/admin/thumbnail/${encodeURIComponent(portraitId)}`}
+                    alt=""
+                    onError={() => setFailedPortraitId(portraitId)}
+                  />
+                ) : (
+                  <Icons.IconCamera size={18} />
+                )}
               </div>
               <div className="admin-field" style={{ flex: 1, marginBottom: 0 }}>
-                <label htmlFor="about-portrait-asset-id">{t.portrait}</label>
+                <div className="v3-label-row">
+                  <label htmlFor="about-portrait-asset-id">{t.portrait}</label>
+                  <div className="v3-about-portrait-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-xs admin-btn-secondary"
+                      onClick={() => setShowPortraitPicker(true)}
+                    >
+                      <Icons.IconCamera size={12} />{' '}
+                      {portraitId ? t.changePortrait : t.pickPortrait}
+                    </button>
+                    {portraitId && (
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn-xs admin-btn-ghost"
+                        onClick={() => about.updateMeta('portrait', '')}
+                      >
+                        {t.clearPortrait}
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <input
                   id="about-portrait-asset-id"
                   value={about.meta.portrait || ''}
@@ -290,6 +326,19 @@ export default function AboutSection({ about }: { about: AboutEditor }) {
                 />
               </div>
             </div>
+            {showPortraitPicker && (
+              <AssetPicker
+                enableAlbumSelection
+                onSelect={(assetId) => {
+                  about.updateMeta('portrait', assetId);
+                  setFailedPortraitId(null);
+                  setShowPortraitPicker(false);
+                }}
+                onClose={() => setShowPortraitPicker(false)}
+                currentAssetIds={portraitId ? [portraitId] : []}
+                title={t.pickPortraitTitle}
+              />
+            )}
 
             <div className="v3-fields-2col">
               <div className="admin-field">

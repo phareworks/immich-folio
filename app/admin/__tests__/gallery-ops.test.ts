@@ -29,6 +29,17 @@ describe('album lists by address', () => {
     expect(g.subpages[1].sections![0].albums.map((a) => a.id)).toEqual(['n1', 'z']);
   });
 
+  it('adds multiple albums while skipping duplicates and already-used albums', () => {
+    const g = ops.addAlbums(state(), { type: 'subpage', subpageIndex: 0 }, [
+      { id: 'a1' }, // already standalone
+      { id: 'x1' },
+      { id: 'x1' }, // duplicate in batch
+      { id: 'j2' }, // already in this subpage
+      { id: 'x2' },
+    ]);
+    expect(g.subpages[0].albums.map((a) => a.id)).toEqual(['j1', 'j2', 'x1', 'x2']);
+  });
+
   it('updates, removes and moves one entry and leaves its neighbours alone', () => {
     const at = { type: 'subpage' as const, subpageIndex: 0 };
     let g = ops.updateAlbum(state(), at, 1, { title: 'Tokyo', sort: 'manual' });

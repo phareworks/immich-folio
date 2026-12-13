@@ -111,6 +111,9 @@ export default function SettingsEditor() {
   // builder's and the journal's do (#592) — useUnsavedGuard only covers
   // leaving the browser.
   const [serverSettings, setServerSettings] = useState<Settings>({});
+  const initialPresetRef = useRef<string | null>(null);
+  const initialAccentRef = useRef<{ accent: string; adminAccent: string } | null>(null);
+  const latestServerTheme = useLatest(serverSettings.theme);
   // Typing a value back to what was saved is not an unsaved change (QA A-19).
   const dirty = edited && !sameDraft(settings, serverSettings);
   // The draft never sees `sitePassword`: sessionStorage is readable by any
@@ -124,11 +127,6 @@ export default function SettingsEditor() {
   const versionRef = useRef<string | null>(null);
   const versionedSave = useVersionedSave();
   const saveStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const initialDomThemeRef = useRef<{
-    preset: string | null;
-    accent: string;
-    adminAccent: string;
-  } | null>(null);
 
   const clearSaveStatusTimer = useCallback(() => {
     if (saveStatusTimerRef.current !== null) {
@@ -154,19 +152,18 @@ export default function SettingsEditor() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    if (!initialDomThemeRef.current) {
-      initialDomThemeRef.current = {
-        preset: root.getAttribute('data-preset'),
+    if (initialPresetRef.current === null && initialAccentRef.current === null) {
+      initialPresetRef.current = root.getAttribute('data-preset');
+      initialAccentRef.current = {
         accent: root.style.getPropertyValue('--accent'),
         adminAccent: root.style.getPropertyValue('--admin-accent'),
       };
     }
 
-    const initial = initialDomThemeRef.current;
     if (settings.theme?.preset) {
       root.setAttribute('data-preset', settings.theme.preset);
-    } else if (initial.preset !== null) {
-      root.setAttribute('data-preset', initial.preset);
+    } else if (initialPresetRef.current) {
+      root.setAttribute('data-preset', initialPresetRef.current);
     } else {
       root.removeAttribute('data-preset');
     }
@@ -175,13 +172,49 @@ export default function SettingsEditor() {
       root.style.setProperty('--accent', settings.theme.accent);
       root.style.setProperty('--admin-accent', settings.theme.accent);
     } else {
-      if (initial.accent) root.style.setProperty('--accent', initial.accent);
-      else root.style.removeProperty('--accent');
-
-      if (initial.adminAccent) root.style.setProperty('--admin-accent', initial.adminAccent);
-      else root.style.removeProperty('--admin-accent');
+      if (initialAccentRef.current?.accent) {
+        root.style.setProperty('--accent', initialAccentRef.current.accent);
+      } else {
+        root.style.removeProperty('--accent');
+      }
+      if (initialAccentRef.current?.adminAccent) {
+        root.style.setProperty('--admin-accent', initialAccentRef.current.adminAccent);
+      } else {
+        root.style.removeProperty('--admin-accent');
+      }
     }
   }, [settings.theme?.preset, settings.theme?.accent]);
+
+  // Restore saved theme attributes/styles when leaving the editor with unsaved edits.
+  useEffect(() => {
+    return () => {
+      if (typeof document === 'undefined') return;
+      const root = document.documentElement;
+      const saved = latestServerTheme.current;
+      if (saved?.preset) {
+        root.setAttribute('data-preset', saved.preset);
+      } else if (initialPresetRef.current) {
+        root.setAttribute('data-preset', initialPresetRef.current);
+      } else {
+        root.removeAttribute('data-preset');
+      }
+      if (saved?.accent) {
+        root.style.setProperty('--accent', saved.accent);
+        root.style.setProperty('--admin-accent', saved.accent);
+      } else {
+        if (initialAccentRef.current?.accent) {
+          root.style.setProperty('--accent', initialAccentRef.current.accent);
+        } else {
+          root.style.removeProperty('--accent');
+        }
+        if (initialAccentRef.current?.adminAccent) {
+          root.style.setProperty('--admin-accent', initialAccentRef.current.adminAccent);
+        } else {
+          root.style.removeProperty('--admin-accent');
+        }
+      }
+    };
+  }, [latestServerTheme]);
 
   // ── Keyboard shortcut: ⌘+S / Ctrl+S ─────────────────────────
   const handleSaveRef = useCallback(() => {
@@ -353,13 +386,6 @@ export default function SettingsEditor() {
           setSettings((s) =>
             s.sitePassword === sent.sitePassword ? { ...s, sitePassword: hashed } : s,
           );
-        }
-        if (initialDomThemeRef.current) {
-          if (stored.theme?.preset) {
-            initialDomThemeRef.current.preset = stored.theme.preset;
-          }
-          initialDomThemeRef.current.accent = stored.theme?.accent ?? '';
-          initialDomThemeRef.current.adminAccent = stored.theme?.accent ?? '';
         }
         setServerSettings(stored);
         settingsDraft.saved(JSON.stringify(withoutSitePassword(stored)), editedMeanwhile);

@@ -26,6 +26,15 @@ export const visitors = {
     deleteTitle: (name: string) => `Delete the message from ${name}?`,
     deleteMessage: 'It is removed from this server and cannot be restored.',
     deleteFailed: (status: number) => `Delete failed (HTTP ${status}).`,
+    filterLabel: 'Filter messages',
+    filterAll: (n: number) => `All (${n})`,
+    filterUnread: (n: number) => `Unread (${n})`,
+    markAllRead: 'Mark all read',
+    markAllReadFailed: (status: number) => `Could not mark all read (HTTP ${status}).`,
+    noUnread: 'No unread messages.',
+    copyEmail: 'Copy email',
+    emailCopied: 'Email copied',
+    copyEmailPrompt: 'Copy email address:',
     /** The reply mail's subject line, prefilled in the owner's mail client. */
     replySubject: 'Re: your message',
     /** Introduces the quoted original in the reply mail. */
@@ -89,6 +98,10 @@ export const visitors = {
       deleteLink: 'Delete link',
       deleteConfirm: (client: string) => `Delete the link for ${client}? It stops working at once.`,
       noPicks: 'No photos selected yet.',
+      editSettings: 'Edit settings',
+      saveSettings: 'Save settings',
+      savingSettings: 'Saving…',
+      cancelEdit: 'Cancel',
     },
   },
 

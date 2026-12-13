@@ -13,6 +13,7 @@ import { journal } from './journal';
 import { pickers } from './pickers';
 
 export const adminEs: AdminDictionary = {
+  dateLocale: 'es-ES',
   common,
   shell,
   settings,

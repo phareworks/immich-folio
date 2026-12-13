@@ -6,7 +6,7 @@ export const system: AdminDictionary['system'] = {
     kicker: 'System',
     title: 'Hilfe',
     description: 'Was dein Portfolio kann, ohne dass es dafür einen eigenen Button gibt.',
-    viewer: 'Bildansicht',
+    viewer: 'Lightbox',
     /** `{question}` and `{h}` are the two keys, drawn as keycaps. */
     viewerIntro:
       'Tasten, die Besucher in der Lightbox drücken können. Eine Werkzeugleiste dafür gibt es bewusst nicht — ein dauerhaftes Bedienelement über einem Foto kostet jeden Besucher etwas —, aber Besucher können dieselbe Liste mit {question} oder {h} aufrufen.',
@@ -22,12 +22,13 @@ export const system: AdminDictionary['system'] = {
       shortcutSlideshow:
         'Wechselt zwischen aus, 3 s, 5 s, 10 s und wieder aus. Jeder Pfeil und jedes Wischen beendet sie.',
       shortcutCopyLink:
-        'Kopiert einen Link zum angezeigten Foto. Der Link hängt an der Position: Wird das Album umsortiert, zeigt er auf ein anderes Foto.',
-      shortcutDownload: 'Nur für Alben mit download: true in gallery.yaml.',
+        'Kopiert einen stabilen Link zum angezeigten Foto — er bleibt auch nach dem Umsortieren des Albums gültig.',
+      shortcutDownload:
+        'Nur für Alben, bei denen unter Seiten › Album-Details Original-Downloads aktiviert sind.',
       shortcutZoom:
         'Nur wo der Zoom eingeschaltet ist (Einstellungen, Seite oder Album) und das Foto in voller Auflösung vorliegt.',
       shortcutZoomReset:
-        'Zurück zum ganzen Foto. Esc tut zunächst dasselbe, bevor es die Ansicht schließt.',
+        'Zurück zum ganzen Foto. Esc tut zunächst dasselbe, bevor es die Lightbox schließt.',
     },
     diagnostics: 'Diagnose',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */

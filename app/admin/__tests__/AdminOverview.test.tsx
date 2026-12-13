@@ -55,4 +55,11 @@ describe('AdminOverview — Pages tile', () => {
     render(<AdminOverview />);
     expect(await pagesTile()).toEqual({ value: '1', note: '1 switched off' });
   });
+
+  it('links the New Journal Entry quick action to /admin/journal?new=1', async () => {
+    stubGallery({ subpages: [] });
+    render(<AdminOverview />);
+    const link = await screen.findByRole('link', { name: /New Journal Entry/i });
+    expect(link.getAttribute('href')).toBe('/admin/journal?new=1');
+  });
 });

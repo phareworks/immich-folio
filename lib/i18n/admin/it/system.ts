@@ -23,8 +23,9 @@ export const system: AdminDictionary['system'] = {
       shortcutSlideshow:
         'Passa da spenta a 3 s, 5 s, 10 s e di nuovo a spenta. Qualsiasi freccia o swipe la interrompe.',
       shortcutCopyLink:
-        'Copia un link alla foto sullo schermo. Il link indica una posizione: se riordini l’album, cambia la foto a cui porta.',
-      shortcutDownload: 'Solo per gli album con download: true in gallery.yaml.',
+        'Copia un link stabile alla foto sullo schermo — resta valido anche se riordini l’album.',
+      shortcutDownload:
+        'Solo per gli album con download degli originali attivati in Pagine › Dettagli album.',
       shortcutZoom:
         'Solo dove lo zoom è attivo (impostazioni, pagina o album) e la foto ha una sorgente a risoluzione piena.',
       shortcutZoomReset:

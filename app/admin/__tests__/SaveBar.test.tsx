@@ -87,7 +87,21 @@ describe('SaveBar', () => {
 
     rerender(<SaveBar {...props} dirty showPreview />);
     // `?fresh=1` is what bypasses the cache, so the preview shows the save.
-    expect(screen.getByRole('link')).toHaveProperty('href', expect.stringContaining('/?fresh=1'));
+    const link = screen.getByRole('link');
+    expect(link).toHaveProperty('href', expect.stringContaining('/?fresh=1'));
+    expect(link.getAttribute('title')).toContain('save first');
+
+    rerender(
+      <SaveBar
+        {...props}
+        dirty={false}
+        status={{ kind: 'success', message: 'Saved!' }}
+        showPreview
+      />,
+    );
+    expect(screen.getByRole('link').getAttribute('title')).toBe(
+      'Open site in new tab (bypassing cache)',
+    );
   });
 
   it('offers the Abort Changes button only while dirty and calls onDiscard', () => {

@@ -193,6 +193,9 @@ export default function AdminDashboard({ onLogout, children }: Props) {
       }
       // Refresh status after reload
       await fetchStatus();
+      notify('success', t.sidebar.reloadSuccess);
+    } catch {
+      notify('error', t.sidebar.reloadNetworkError);
     } finally {
       setSaving(false);
     }
@@ -251,6 +254,15 @@ export default function AdminDashboard({ onLogout, children }: Props) {
     window.addEventListener(DOCTOR_LEVEL_EVENT, onLevel);
     return () => window.removeEventListener(DOCTOR_LEVEL_EVENT, onLevel);
   }, []);
+
+  useEffect(() => {
+    if (!showStatus) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setShowStatus(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showStatus]);
 
   const immichIndicator = indicator(
     status?.immich?.status === 'connected',
@@ -388,6 +400,7 @@ export default function AdminDashboard({ onLogout, children }: Props) {
                   setShowStatus(!showStatus);
                   if (!showStatus) fetchStatus();
                 }}
+                aria-expanded={showStatus}
                 title={t.status.showTitle}
                 data-tip={health.label}
               >
@@ -453,7 +466,9 @@ export default function AdminDashboard({ onLogout, children }: Props) {
                           title={status?.backups?.lastBackup || dict.common.none}
                         >
                           {status?.backups?.lastBackup
-                            ? new Date(status.backups.lastBackup).toLocaleDateString()
+                            ? new Date(status.backups.lastBackup).toLocaleDateString(
+                                dict.dateLocale,
+                              )
                             : dict.common.none}
                         </span>
                       </div>
@@ -485,6 +500,15 @@ export default function AdminDashboard({ onLogout, children }: Props) {
                           <span className="status-val">{status?.update?.current ?? '—'}</span>
                         )}
                       </div>
+                    </div>
+                    <div className="status-dropdown-footer">
+                      <Link
+                        href="/admin/diagnostics"
+                        className="status-dropdown-link"
+                        onClick={() => setShowStatus(false)}
+                      >
+                        {t.status.openDiagnostics}
+                      </Link>
                     </div>
                   </div>
                 </>

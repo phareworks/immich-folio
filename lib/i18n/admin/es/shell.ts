@@ -62,6 +62,8 @@ export const shell: AdminDictionary['shell'] = {
     reload: 'Recargar',
     reloadTitle: 'Recargar la configuración y vaciar la caché',
     reloadFailed: (status: number) => `No se ha podido recargar (HTTP ${status}).`,
+    reloadSuccess: 'Configuración recargada y caché vaciada.',
+    reloadNetworkError: 'No se pudo conectar con el servidor para recargar.',
     signOut: 'Cerrar sesión',
   },
 
@@ -94,6 +96,7 @@ export const shell: AdminDictionary['shell'] = {
     cacheItems: (n: number) => `${n} ${n === 1 ? 'elemento' : 'elementos'}`,
     version: 'Versión',
     updateAvailable: (version: string) => `La versión ${version} está disponible`,
+    openDiagnostics: 'Abrir diagnóstico →',
   },
 
   /** The status badge's words; the colour is decided alongside (systemHealth.ts). */
@@ -175,6 +178,7 @@ export const shell: AdminDictionary['shell'] = {
     discard: 'Descartar cambios',
     preview: '↗ Previsualizar el sitio',
     previewTitle: 'Abrir el sitio en una pestaña nueva (sin caché)',
+    previewTitleDirty: 'Abre la última versión guardada — guarda primero para ver tus cambios',
     saving: 'Guardando…',
     visitPage: '↗ Visitar página',
   },
