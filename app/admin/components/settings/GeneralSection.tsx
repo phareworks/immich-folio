@@ -26,6 +26,8 @@ const LOCALE_NAMES: Record<Locale, string> = {
   es: 'Español (ES)',
   it: 'Italiano (IT)',
   nl: 'Nederlands (NL)',
+  ja: '日本語 (Japanese)',
+  'zh-CN': '简体中文 (Chinese Simplified)',
 };
 
 export default function GeneralSection({
@@ -254,7 +256,7 @@ export default function GeneralSection({
         num={v3.num.locale}
         title={t.language}
         description={t.adminLanguage}
-        keywords={`${t.language} ${t.adminLanguage} locale deutsch english`}
+        keywords={`${t.language} ${t.adminLanguage} locale deutsch english japanese chinese 日本語 中文`}
       >
         <div className="v3-fields-2col">
           <div className="admin-field">
@@ -282,7 +284,6 @@ export default function GeneralSection({
                   {LOCALE_NAMES[locale]}
                 </option>
               ))}
-              <option value="ja">日本語 (JA)</option>
             </select>
           </div>
 

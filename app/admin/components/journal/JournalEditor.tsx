@@ -199,8 +199,9 @@ export function JournalEditor({
   kind = 'journal',
 }: JournalEditorProps) {
   const isPage = kind === 'page';
-  const apiUrl = isPage ? `/api/admin/pages/${slug}` : `/api/admin/journal/${slug}`;
-  const liveUrl = isPage ? `/${slug}` : `/journal/${slug}`;
+  const encodedSlug = encodeURIComponent(slug);
+  const apiUrl = isPage ? `/api/admin/pages/${encodedSlug}` : `/api/admin/journal/${encodedSlug}`;
+  const liveUrl = isPage ? `/${encodedSlug}` : `/journal/${encodedSlug}`;
   const dict = useAdminDictionary();
   const t = dict.journal.editor;
   const pickerTitles = dict.journal.pickerTitles;

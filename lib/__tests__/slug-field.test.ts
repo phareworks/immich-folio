@@ -47,7 +47,15 @@ describe('sanitizeSlug — accented letters', () => {
     expect(typeInto('Über mich')).toBe('uber-mich');
   });
 
-  it('still falls back for a title without any Latin letter', () => {
-    expect(sanitizeSlug('家族')).toBe('untitled');
+  it('keeps CJK characters and Japanese dakuten intact in NFC form', () => {
+    expect(sanitizeSlug('家族')).toBe('家族');
+    expect(sanitizeSlug('京都が大好き')).toBe('京都が大好き');
+    expect(sanitizeSlug('東京旅行 2026')).toBe('東京旅行-2026');
+    expect(sanitizeSlug('简体中文 标题!')).toBe('简体中文-标题');
+  });
+
+  it('falls back to untitled when a title has only symbols or emoji', () => {
+    expect(sanitizeSlug('!!!')).toBe('untitled');
+    expect(sanitizeSlug('🏔️')).toBe('untitled');
   });
 });

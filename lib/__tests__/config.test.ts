@@ -162,6 +162,7 @@ describe('slugify', () => {
     expect(slugify('家族相册')).toBe('家族相册');
     expect(slugify('写真')).toBe('写真');
     expect(slugify('旅行 2024')).toBe('旅行-2024');
+    expect(slugify('京都が大好き')).toBe('京都が大好き');
   });
 
   it('preserves Hangul in composed (NFC) form', () => {

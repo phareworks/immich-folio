@@ -21,6 +21,7 @@ import { detectImageOrientation, verifiedOgPhoto, verifiedOgText } from '@/lib/o
 import { decodeAssetId } from '@/lib/tokens';
 import { isPublishedAsset } from '@/lib/publishedAssets';
 import { immich } from '@/lib/immich';
+import { hasCjk, loadOgCjkFonts } from '@/lib/fonts';
 
 const MAX_PHOTO_OG_BYTES = 8 * 1024 * 1024;
 
@@ -87,7 +88,7 @@ const OG_RPM = 30;
 
 export async function GET(request: NextRequest) {
   const ip = getClientIp(request);
-  const { theme, siteTitle, authSecret, sitePassword, colorMode } = getConfig();
+  const { theme, siteTitle, authSecret, sitePassword, colorMode, lang } = getConfig();
   const isPrivate = Boolean(sitePassword);
   const isLight = colorMode === 'light';
 
@@ -126,6 +127,11 @@ export async function GET(request: NextRequest) {
         if (buf && mime) {
           const portrait = detectImageOrientation(buf, mime) === 'portrait';
           const dataUri = `data:${mime};base64,${buf.toString('base64')}`;
+          const photoText = `${photoCard.title}${photoCard.subtitle}`;
+          const photoCjkFonts = await loadOgCjkFonts(photoText, lang);
+          const photoFontFamily = photoCjkFonts.length
+            ? `'${photoCjkFonts[0].name}', system-ui, -apple-system, sans-serif`
+            : 'system-ui, -apple-system, sans-serif';
           return new ImageResponse(
             <div
               style={{
@@ -136,7 +142,7 @@ export async function GET(request: NextRequest) {
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: '#0a0a0a',
-                fontFamily: 'system-ui, -apple-system, sans-serif',
+                fontFamily: photoFontFamily,
                 overflow: 'hidden',
               }}
             >
@@ -205,7 +211,7 @@ export async function GET(request: NextRequest) {
                       fontWeight: 400,
                       color: '#cccccc',
                       marginTop: '6px',
-                      letterSpacing: '0.04em',
+                      letterSpacing: hasCjk(photoCard.subtitle) ? '0.02em' : '0.04em',
                     }}
                   >
                     {photoCard.subtitle}
@@ -216,6 +222,7 @@ export async function GET(request: NextRequest) {
             {
               width: 1200,
               height: 630,
+              ...(photoCjkFonts.length ? { fonts: photoCjkFonts } : {}),
               headers: isPrivate
                 ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
                 : { 'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400' },
@@ -238,6 +245,11 @@ export async function GET(request: NextRequest) {
 
   const typoBackdropUri = getOgBackdropDataUri(isLight ? 'light' : 'dark');
   const typoAccent = (isLight ? theme.accentLight : theme.accentDark) ?? theme.accent;
+  const cardText = `${title}${subtitle}`;
+  const cjkFonts = await loadOgCjkFonts(cardText, lang);
+  const typoFontFamily = cjkFonts.length
+    ? `'${cjkFonts[0].name}', system-ui, -apple-system, sans-serif`
+    : 'system-ui, -apple-system, sans-serif';
 
   return new ImageResponse(
     <div
@@ -250,7 +262,7 @@ export async function GET(request: NextRequest) {
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: isLight ? '#f5f4f0' : '#0a0a0a',
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: typoFontFamily,
         padding: '60px',
         overflow: 'hidden',
       }}
@@ -296,7 +308,7 @@ export async function GET(request: NextRequest) {
             fontSize: '64px',
             fontWeight: 600,
             color: isLight ? '#141414' : '#f0f0f0',
-            letterSpacing: '0.02em',
+            letterSpacing: hasCjk(title) ? '0.01em' : '0.02em',
             textAlign: 'center',
             lineHeight: 1.2,
             maxWidth: '900px',
@@ -314,7 +326,7 @@ export async function GET(request: NextRequest) {
               color: isLight ? '#555555' : '#999999',
               fontWeight: 300,
               marginTop: '16px',
-              letterSpacing: '0.08em',
+              letterSpacing: hasCjk(subtitle) ? '0.02em' : '0.08em',
             }}
           >
             {subtitle}
@@ -335,6 +347,7 @@ export async function GET(request: NextRequest) {
     {
       width: 1200,
       height: 630,
+      ...(cjkFonts.length ? { fonts: cjkFonts } : {}),
       headers: isPrivate
         ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
         : { 'Cache-Control': 'public, max-age=86400, s-maxage=86400' },

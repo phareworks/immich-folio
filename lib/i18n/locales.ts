@@ -9,7 +9,7 @@
 import type { en } from './locales/en';
 
 /** Locales with a dictionary. Anything else falls back to English. */
-export const SUPPORTED_LOCALES = ['en', 'de', 'fr', 'es', 'it', 'nl'] as const;
+export const SUPPORTED_LOCALES = ['en', 'de', 'fr', 'es', 'it', 'nl', 'ja', 'zh-CN'] as const;
 
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
@@ -26,19 +26,39 @@ export const GALLERY_FALLBACK_TITLES: Record<Locale, string> = {
   es: 'Galería',
   it: 'Galleria',
   nl: 'Galerie',
+  ja: 'ギャラリー',
+  'zh-CN': '画廊',
 };
 
 /**
  * Map a `settings.yaml: lang` value onto a locale we have strings for.
  *
- * Region subtags are accepted (`de-AT` → `de`), unknown languages fall back to
- * English. The raw value still reaches `<html lang>` — a Japanese deployment gets
- * `lang="ja"` for screen readers and an English UI, which beats claiming to be
+ * Region subtags are accepted (`de-AT` → `de`, `ja-JP` → `ja`), and Chinese
+ * tags distinguish Simplified (`zh`, `zh-CN`, `zh-Hans`, `zh-SG` → `zh-CN`)
+ * from Traditional (`zh-TW`, `zh-Hant`, `zh-HK`, `zh-MO` → English fallback
+ * until a `zh-TW` dictionary is added). Unknown languages fall back to English,
+ * while the raw value still reaches `<html lang>` — a Korean deployment gets
+ * `lang="ko"` for screen readers and an English UI, which beats claiming to be
  * English.
  */
 export function resolveLocale(lang?: string | null): Locale {
   if (!lang) return DEFAULT_LOCALE;
-  const base = lang.trim().toLowerCase().split(/[-_]/)[0];
+  const parts = lang.trim().toLowerCase().replace(/_/g, '-').split('-').filter(Boolean);
+  if (parts.length === 0) return DEFAULT_LOCALE;
+
+  const [base, ...subtags] = parts;
+  if (base === 'zh') {
+    if (subtags.includes('hant')) return DEFAULT_LOCALE;
+    if (subtags.includes('hans')) return 'zh-CN';
+    if (subtags.includes('tw') || subtags.includes('hk') || subtags.includes('mo')) {
+      return DEFAULT_LOCALE;
+    }
+    if (subtags.length === 0 || subtags.includes('cn') || subtags.includes('sg')) {
+      return 'zh-CN';
+    }
+    return DEFAULT_LOCALE;
+  }
+
   return (SUPPORTED_LOCALES as readonly string[]).includes(base)
     ? (base as Locale)
     : DEFAULT_LOCALE;
@@ -57,6 +77,10 @@ export async function loadDictionary(locale: Locale): Promise<Dictionary> {
       return (await import('./locales/it')).it;
     case 'nl':
       return (await import('./locales/nl')).nl;
+    case 'ja':
+      return (await import('./locales/ja')).ja;
+    case 'zh-CN':
+      return (await import('./locales/zh-CN')).zhCN;
     default:
       return (await import('./locales/en')).en;
   }

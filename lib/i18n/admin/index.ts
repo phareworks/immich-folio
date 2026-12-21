@@ -23,6 +23,8 @@ import { adminFr } from './fr';
 import { adminEs } from './es';
 import { adminIt } from './it';
 import { adminNl } from './nl';
+import { adminJa } from './ja';
+import { adminZhCN } from './zh-CN';
 
 /** The shape every admin dictionary must implement — English is the reference. */
 export type AdminDictionary = typeof adminEn;
@@ -34,6 +36,8 @@ const ADMIN_DICTIONARIES: Record<Locale, AdminDictionary> = {
   es: adminEs,
   it: adminIt,
   nl: adminNl,
+  ja: adminJa,
+  'zh-CN': adminZhCN,
 };
 
 /**

@@ -1,0 +1,51 @@
+/* ── CJK typography adjustments (Japanese & Simplified Chinese) ── */
+/* Specificity `0,2,1` (`html:is(:lang(ja), :lang(zh)) .class`) overrides
+   `[data-preset='…'] .class` (`0,2,0`) cleanly without `!important`. */
+
+html:is(:lang(ja), :lang(zh)) body {
+  line-break: strict;
+  overflow-wrap: break-word;
+}
+
+/* Display titles & subtitles: tighten wide Latin tracking and disable uppercase. */
+html:is(:lang(ja), :lang(zh))
+  :is(
+    .hero__title,
+    .hero__subtitle,
+    .album-header__title,
+    .subpage-header__title,
+    .subpage-section__title,
+    .journal-index-header__title,
+    .map-header__title
+  ) {
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+
+/* Kickers, labels, navigation, badges & metadata lines. */
+html:is(:lang(ja), :lang(zh))
+  :is(
+    .section-label,
+    .hero__nav-link,
+    .hero__kicker,
+    .header__brand,
+    .header__nav-link,
+    .mobile-nav__link,
+    .footer__link,
+    .footer__copy,
+    .album-header__meta,
+    .subpage-header__kicker,
+    .journal-index-header__kicker,
+    .journal-card__meta,
+    .journal-card__draft-badge,
+    .essay-header__meta,
+    .essay-facts__label,
+    .about-kicker,
+    .about-section-title,
+    .contact-kicker,
+    .impressum-kicker,
+    .map-header__kicker
+  ) {
+  text-transform: none;
+  letter-spacing: 0.03em;
+}

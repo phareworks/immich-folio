@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { withAdmin } from '@/lib/admin/withAdmin';
+import { normalizeSlug } from '@/lib/config/schema';
 import { isValidSlug, parseJournalMarkdown, sanitizeSlug } from '@/lib/journal';
 import { describeCollision, pageSlugCollision } from '@/lib/pages';
 import { hashFrontmatterPassword } from '@/lib/admin/passwordHashing';
@@ -44,7 +45,8 @@ async function followInMenu(
 }
 
 export const GET = withAdmin(async (_request: Request, context: RouteContext) => {
-  const { slug } = await context.params;
+  const { slug: rawSlug } = await context.params;
+  const slug = normalizeSlug(rawSlug);
   if (!isValidSlug(slug)) {
     return NextResponse.json({ error: 'Invalid slug' }, { status: 400 });
   }
@@ -66,7 +68,8 @@ export const GET = withAdmin(async (_request: Request, context: RouteContext) =>
  * says so before sending it. There are no automatic redirects (#722).
  */
 export const PUT = withAdmin(async (request: Request, context: RouteContext) => {
-  const { slug } = await context.params;
+  const { slug: rawSlug } = await context.params;
+  const slug = normalizeSlug(rawSlug);
   if (!isValidSlug(slug)) {
     return NextResponse.json({ error: 'Invalid slug' }, { status: 400 });
   }
@@ -138,7 +141,8 @@ export const PUT = withAdmin(async (request: Request, context: RouteContext) => 
  * pointing at nothing.
  */
 export const DELETE = withAdmin(async (_request: Request, context: RouteContext) => {
-  const { slug } = await context.params;
+  const { slug: rawSlug } = await context.params;
+  const slug = normalizeSlug(rawSlug);
   if (!isValidSlug(slug)) {
     return NextResponse.json({ error: 'Invalid slug' }, { status: 400 });
   }

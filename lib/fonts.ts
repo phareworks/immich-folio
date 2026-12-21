@@ -21,6 +21,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { resolveLocale } from './i18n/locales';
 
 export const FONT_WEIGHTS = '300;400;500;600';
 
@@ -240,4 +241,160 @@ export function __resetFontsForTests(): void {
   knownFiles.clear();
   failedUntil.clear();
   pending.clear();
+  ogFontCache.clear();
+}
+
+/* ── CJK subset font loading for dynamic OG images (Satori / next/og) ── */
+
+const CJK_OG_RE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+const KANA_RE = /[\u3040-\u30ff]/;
+const OG_FONT_MAX_CODEPOINTS = 300;
+const OG_FONT_CACHE_MAX = 64;
+const OG_FONT_WEIGHTS = [400, 600] as const;
+/**
+ * Satori (`next/og`) does not support WOFF2 — requesting Google Fonts with a
+ * non-WOFF2 User-Agent returns TTF font files that Satori can embed directly.
+ */
+const TTF_UA = 'Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)';
+
+export interface OgFontData {
+  name: string;
+  data: ArrayBuffer;
+  weight: 400 | 600;
+  style: 'normal';
+}
+
+const ogFontCache = new Map<string, OgFontData[]>();
+
+/** True when `text` contains CJK ideographs, kana, or fullwidth CJK punctuation. */
+export function hasCjk(text: string): boolean {
+  return CJK_OG_RE.test(text);
+}
+
+/** Pick Japanese or Simplified Chinese Noto Sans subset for OG rendering. */
+export function selectOgCjkFamily(
+  text: string,
+  lang?: string | null,
+): 'Noto Sans JP' | 'Noto Sans SC' {
+  if (KANA_RE.test(text) || resolveLocale(lang) === 'ja') {
+    return 'Noto Sans JP';
+  }
+  return 'Noto Sans SC';
+}
+
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
+function rememberOgFonts(key: string, fonts: OgFontData[]): void {
+  if (ogFontCache.has(key)) ogFontCache.delete(key);
+  ogFontCache.set(key, fonts);
+  if (ogFontCache.size > OG_FONT_CACHE_MAX) {
+    const oldest = ogFontCache.keys().next().value;
+    if (oldest !== undefined) ogFontCache.delete(oldest);
+  }
+}
+
+/** Parse `@font-face` blocks from a Google Fonts CSS2 response, keyed by numeric weight. */
+function parseOgFontUrls(css: string): Map<400 | 600, string> {
+  const map = new Map<400 | 600, string>();
+  for (const block of css.matchAll(/@font-face\s*\{([^}]+)\}/gi)) {
+    const body = block[1];
+    const weightMatch = /font-weight\s*:\s*(400|600)\b/.exec(body);
+    const urlMatch = /url\((https:\/\/fonts\.gstatic\.com\/[^)\s'"]+)\)/.exec(body);
+    if (!weightMatch || !urlMatch) continue;
+    const url = urlMatch[1];
+    if (!url.startsWith(GSTATIC)) continue;
+    const weight = Number(weightMatch[1]) as 400 | 600;
+    if (!map.has(weight)) map.set(weight, url);
+  }
+  return map;
+}
+
+/**
+ * Load subsetted CJK fonts (weights 400 & 600, TTF) for `ImageResponse`.
+ * Returns `[]` for non-CJK text or if Google Fonts is unreachable, so OG
+ * generation always degrades gracefully instead of failing the request.
+ */
+export async function loadOgCjkFonts(text: string, lang?: string | null): Promise<OgFontData[]> {
+  if (!hasCjk(text)) return [];
+
+  const uniqueChars = [...new Set(Array.from(text))].sort().slice(0, OG_FONT_MAX_CODEPOINTS);
+  const uniqueText = uniqueChars.join('');
+  if (!uniqueText) return [];
+
+  const family = selectOgCjkFamily(text, lang);
+  const cacheKey = `og-${sha(`${family}:${uniqueText}`)}`;
+
+  const cached = ogFontCache.get(cacheKey);
+  if (cached) {
+    rememberOgFonts(cacheKey, cached);
+    return cached;
+  }
+
+  return coalesce(`og:${cacheKey}`, async () => {
+    const fromDisk: OgFontData[] = [];
+    for (const weight of OG_FONT_WEIGHTS) {
+      try {
+        const buf = await fs.readFile(path.join(fontsDir(), `${cacheKey}-${weight}.ttf`));
+        fromDisk.push({ name: family, data: toArrayBuffer(buf), weight, style: 'normal' });
+      } catch {
+        // Not cached on disk yet.
+      }
+    }
+    if (fromDisk.length > 0) {
+      rememberOgFonts(cacheKey, fromDisk);
+      return fromDisk;
+    }
+
+    if ((failedUntil.get(cacheKey) ?? 0) > Date.now()) return [];
+
+    try {
+      const encodedFamily = family.replace(/ /g, '+');
+      const cssUrl = `${GOOGLE_CSS}?family=${encodedFamily}:wght@400;600&text=${encodeURIComponent(uniqueText)}`;
+      const cssRes = await fetch(cssUrl, {
+        headers: { 'User-Agent': TTF_UA },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!cssRes.ok) {
+        console.warn(`[Folio] fonts: Google answered ${cssRes.status} for OG subset ${family}`);
+        failedUntil.set(cacheKey, Date.now() + RETRY_AFTER_MS);
+        return [];
+      }
+
+      const urls = parseOgFontUrls(await cssRes.text());
+      if (urls.size === 0) {
+        failedUntil.set(cacheKey, Date.now() + RETRY_AFTER_MS);
+        return [];
+      }
+
+      const fetched: OgFontData[] = [];
+      for (const weight of OG_FONT_WEIGHTS) {
+        const fontUrl = urls.get(weight);
+        if (!fontUrl) continue;
+        const fontRes = await fetch(fontUrl, {
+          headers: { 'User-Agent': TTF_UA },
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
+        if (!fontRes.ok) continue;
+        const bytes = new Uint8Array(await fontRes.arrayBuffer());
+        await store(`${cacheKey}-${weight}.ttf`, bytes);
+        fetched.push({ name: family, data: toArrayBuffer(bytes), weight, style: 'normal' });
+      }
+
+      if (fetched.length === 0) {
+        failedUntil.set(cacheKey, Date.now() + RETRY_AFTER_MS);
+        return [];
+      }
+
+      rememberOgFonts(cacheKey, fetched);
+      return fetched;
+    } catch (err) {
+      console.warn(`[Folio] fonts: could not fetch OG CJK subset: ${(err as Error).message}`);
+      failedUntil.set(cacheKey, Date.now() + RETRY_AFTER_MS);
+      return [];
+    }
+  });
 }

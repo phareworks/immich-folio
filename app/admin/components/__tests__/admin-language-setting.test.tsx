@@ -35,6 +35,19 @@ describe('Settings › General › Admin panel language', () => {
     expect(values).toEqual(['', ...SUPPORTED_LOCALES]);
   });
 
+  it('labels Japanese and Simplified Chinese explicitly with no duplicate ja option', () => {
+    const { select } = renderWith({});
+    const siteSelect = screen.getByLabelText('Language') as HTMLSelectElement;
+    for (const el of [siteSelect, select]) {
+      const options = [...el.options];
+      const jaOptions = options.filter((o) => o.value === 'ja');
+      expect(jaOptions).toHaveLength(1);
+      expect(jaOptions[0].textContent).toBe('日本語 (Japanese)');
+      const zhOption = options.find((o) => o.value === 'zh-CN');
+      expect(zhOption?.textContent).toBe('简体中文 (Chinese Simplified)');
+    }
+  });
+
   it('writes adminLang, and clears it with the empty option', () => {
     const { update, select } = renderWith({ adminLang: 'de' });
     expect(select.value).toBe('de');
