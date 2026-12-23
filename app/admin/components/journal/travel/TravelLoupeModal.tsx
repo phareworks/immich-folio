@@ -41,8 +41,7 @@ export function TravelLoupeModal({
   const dialogRef = useModalDialog(onClose);
   const [showBurst, setShowBurst] = useState(true);
 
-  const index = Math.max(0, assetIds.indexOf(currentAssetId));
-  const currentId = assetIds[index] ?? currentAssetId;
+  const currentId = currentAssetId;
   const asset = metaById[currentId];
   const isPicked = selectedIds.has(currentId);
   const isHero = heroAssetId === currentId;
@@ -53,17 +52,33 @@ export function TravelLoupeModal({
     [bursts, currentId],
   );
 
-  // Preload adjacent preview images for instant stepping.
+  // In Moments mode `assetIds` only contains one representative per burst; fall
+  // back to the burst's slot so stepping into a sibling never snaps to index 0.
+  const rawIndex = useMemo(() => {
+    const direct = assetIds.indexOf(currentId);
+    if (direct !== -1) return direct;
+    if (activeBurst) {
+      return assetIds.findIndex((id) => activeBurst.assetIds.includes(id));
+    }
+    return -1;
+  }, [assetIds, currentId, activeBurst]);
+  const index = Math.max(0, rawIndex);
+
+  // Preload adjacent moments and sibling burst frames for instant stepping.
   useEffect(() => {
-    const preload = (idx: number) => {
-      const id = assetIds[idx];
+    const preload = (id: string | undefined) => {
       if (!id || metaById[id]?.type === 'VIDEO') return;
       const img = new window.Image();
       img.src = `/api/admin/thumbnail/${encodeURIComponent(id)}?size=preview`;
     };
-    preload(index + 1);
-    preload(index - 1);
-  }, [index, assetIds, metaById]);
+    preload(assetIds[index + 1]);
+    preload(assetIds[index - 1]);
+    if (activeBurst) {
+      for (const id of activeBurst.assetIds.slice(0, 8)) {
+        if (id !== currentId) preload(id);
+      }
+    }
+  }, [index, assetIds, activeBurst, currentId, metaById]);
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -219,7 +234,13 @@ export function TravelLoupeModal({
                 onClick={() => onNavigate(id)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/admin/thumbnail/${encodeURIComponent(id)}`} alt="" loading="lazy" />
+                <img
+                  src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                  alt=""
+                  width={84}
+                  height={60}
+                  decoding="async"
+                />
               </button>
             ))}
           </div>

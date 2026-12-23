@@ -129,6 +129,23 @@ describe('TravelAssistant 3-step workflow', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Open quick preview' }));
     expect(await screen.findByRole('dialog', { name: 'Photo quick preview' })).toBeTruthy();
+
+    // Clicking a sibling inside the burst strip keeps the Loupe on that sibling (not index 0)
+    const siblingBtn = screen.getByRole('button', { name: 'asakusa-2.jpg' });
+    fireEvent.click(siblingBtn);
+    await waitFor(() => {
+      const stageImg = document.querySelector('.travel-loupe-stage img');
+      expect(stageImg?.getAttribute('src')).toBe('/api/admin/thumbnail/a2?size=preview');
+      expect(siblingBtn.className).toContain('is-current');
+    });
+    // Pressing P picks the active sibling without jumping away
+    fireEvent.keyDown(window, { key: 'p' });
+    await waitFor(() => {
+      const stageImg = document.querySelector('.travel-loupe-stage img');
+      expect(stageImg?.getAttribute('src')).toBe('/api/admin/thumbnail/a2?size=preview');
+      expect(siblingBtn.className).toContain('is-picked');
+    });
+
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
 
