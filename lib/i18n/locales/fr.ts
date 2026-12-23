@@ -148,6 +148,7 @@ export const fr: Dictionary = {
     readStory: 'Lire le récit',
     minRead: (n: number) => `${n} min de lecture`,
     draft: 'Brouillon',
+    unlisted: 'Non répertorié',
     by: (author: string) => `par ${author}`,
     notFound: 'Introuvable',
   },

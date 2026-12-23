@@ -25,6 +25,7 @@ export const journal: AdminDictionary['journal'] = {
     readingTime: (minutes: number) => `${minutes} min`,
     draft: 'Brouillon',
     published: 'Publié',
+    unlisted: 'Non répertorié',
     /** Shown on a card when the entry has a password. */
     password: 'Mot de passe',
     editInStudio: 'Modifier dans le studio',
@@ -339,6 +340,8 @@ export const journal: AdminDictionary['journal'] = {
     coverAutomatic: 'Première photo (automatique)',
     password: 'Protection par mot de passe (facultatif)',
     draft: 'Garder en brouillon (masqué de la liste publique /journal)',
+    hidden:
+      'Non répertorié — accessible uniquement par lien direct (masqué de /journal et du sitemap)',
     done: 'Terminé',
   },
 
@@ -525,6 +528,7 @@ export const journal: AdminDictionary['journal'] = {
       includeFacts: 'Ajouter le bloc infos',
       useCaptions: 'Utiliser les légendes Immich',
       keepDraft: 'Enregistrer en brouillon',
+      keepUnlisted: 'Non répertorié (masqué de /journal, lien direct uniquement)',
       creating: 'Création du brouillon…',
       createCta: 'Créer le brouillon et ouvrir l’éditeur',
     },

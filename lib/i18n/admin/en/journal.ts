@@ -18,6 +18,7 @@ export const journal = {
     readingTime: (minutes: number) => `${minutes} min`,
     draft: 'Draft',
     published: 'Published',
+    unlisted: 'Unlisted',
     /** Shown on a card when the entry has a password. */
     password: 'Password',
     editInStudio: 'Edit in Studio',
@@ -326,6 +327,7 @@ export const journal = {
     coverAutomatic: 'First photo (automatic)',
     password: 'Password Protection (Optional)',
     draft: 'Keep as Draft (Hidden from public /journal list)',
+    hidden: 'Unlisted — reachable by direct link only (hidden from /journal and sitemap)',
     done: 'Done',
   },
 
@@ -511,6 +513,7 @@ export const journal = {
       includeFacts: 'Include trip facts box',
       useCaptions: 'Use Immich captions',
       keepDraft: 'Save as draft',
+      keepUnlisted: 'Unlisted (hidden from /journal, direct link only)',
       creating: 'Creating draft…',
       createCta: 'Create draft and open in editor',
     },

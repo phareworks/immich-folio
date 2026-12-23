@@ -112,4 +112,35 @@ describe('journal entry draft badge', () => {
     expect(images[0].url).toMatch(/^\/api\/image\//);
     expect(images[0].url).toContain('size=preview');
   });
+
+  it('sets noindex robots metadata on an unlisted (hidden) published entry', async () => {
+    admin = false;
+    readJournalEntry.mockResolvedValue({
+      slug: 'unlisted-trip',
+      parsed: {
+        frontmatter: { title: 'Unlisted Trip', hidden: true },
+        blocks: [],
+      },
+    });
+
+    const m = await detailMetadata({ params: Promise.resolve({ slug: 'unlisted-trip' }) });
+    expect(m.robots).toEqual({ index: false, follow: true });
+    expect(m.title).toBe('Unlisted Trip');
+  });
+
+  it('shows the unlisted badge only to admins on a published unlisted entry', async () => {
+    readJournalEntry.mockResolvedValue({
+      slug: 'unlisted-trip',
+      parsed: {
+        frontmatter: { title: 'Unlisted Trip', hidden: true },
+        blocks: [],
+      },
+    });
+
+    admin = true;
+    expect(await render()).toContain(getServerDictionary().journal.unlisted);
+
+    admin = false;
+    expect(await render()).not.toContain(getServerDictionary().journal.unlisted);
+  });
 });

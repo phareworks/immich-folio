@@ -76,6 +76,7 @@ export interface ComposeTravelJournalParams {
   includeFacts: boolean;
   useDescriptionsAsCaptions: boolean;
   draft: boolean;
+  hidden?: boolean;
   labels?: Partial<AutoComposeLabels>;
 }
 
@@ -963,6 +964,7 @@ export function composeTravelJournal(params: ComposeTravelJournalParams): Parsed
     date: earliestDate,
     ...(resolvedCover ? { coverAssetId: resolvedCover } : {}),
     draft: params.draft,
+    ...(params.hidden ? { hidden: true } : {}),
   };
 
   const blocks: JournalBlock[] = [];

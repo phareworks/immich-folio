@@ -22,6 +22,7 @@ export const journal: AdminDictionary['journal'] = {
     readingTime: (minutes: number) => `${minutes} Min.`,
     draft: 'Entwurf',
     published: 'Veröffentlicht',
+    unlisted: 'Nicht gelistet',
     /** Shown on a card when the entry has a password. */
     password: 'Passwort',
     editInStudio: 'Im Studio bearbeiten',
@@ -336,6 +337,8 @@ export const journal: AdminDictionary['journal'] = {
     coverAutomatic: 'Erstes Foto (automatisch)',
     password: 'Passwortschutz (optional)',
     draft: 'Als Entwurf behalten (nicht in der öffentlichen /journal-Liste)',
+    hidden:
+      'Nicht gelistet — nur per Direktlink erreichbar (nicht unter /journal oder in der Sitemap)',
     done: 'Fertig',
   },
 
@@ -521,6 +524,7 @@ export const journal: AdminDictionary['journal'] = {
       includeFacts: 'Reise-Facts-Box einfügen',
       useCaptions: 'Immich-Bildtexte übernehmen',
       keepDraft: 'Als Entwurf speichern',
+      keepUnlisted: 'Nicht gelistet (nicht unter /journal, nur per Direktlink)',
       creating: 'Entwurf wird erstellt…',
       createCta: 'Entwurf erstellen & im Editor öffnen',
     },

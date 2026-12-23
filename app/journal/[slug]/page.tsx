@@ -83,6 +83,9 @@ export async function generateMetadata({ params }: JournalDetailPageProps): Prom
   return {
     title,
     description,
+    ...(frontmatter.hidden && !blocked
+      ? { robots: { index: false, follow: !getConfig().seo?.noFollow } }
+      : {}),
     openGraph: {
       title,
       description,
@@ -136,13 +139,13 @@ export default async function JournalDetailPage({ params }: JournalDetailPagePro
   // already enforce (GHSA-fvgv-97g3-wjr7).
   const journalCookies = await cookies();
   const allEntries = await listJournalEntriesForRequest();
-  const visibleEntries = isAuthedAdmin
-    ? allEntries
-    : allEntries.filter((e) => {
-        if (e.frontmatter.draft) return false;
-        if (!e.frontmatter.password) return true;
-        return isAuthenticated(e.slug, (name) => journalCookies.get(name)?.value, 'journal');
-      });
+  const visibleEntries = allEntries.filter((e) => {
+    if (e.frontmatter.hidden) return false;
+    if (isAuthedAdmin) return true;
+    if (e.frontmatter.draft) return false;
+    if (!e.frontmatter.password) return true;
+    return isAuthenticated(e.slug, (name) => journalCookies.get(name)?.value, 'journal');
+  });
   const baseNav = journalNeighbours(
     visibleEntries.map((e) => ({ slug: e.slug, title: e.frontmatter.title || e.slug })),
     slug,
@@ -209,13 +212,22 @@ export default async function JournalDetailPage({ params }: JournalDetailPagePro
     <div style={{ paddingTop: '2rem' }}>
       <JournalReadingProgress />
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '0 1.5rem 1rem' }}>
-        <BackLink href="/journal" label={getServerDictionary().common.backToJournal} />
+        {frontmatter.hidden ? (
+          <BackLink href="/" label={getServerDictionary().common.backToGallery} />
+        ) : (
+          <BackLink href="/journal" label={getServerDictionary().common.backToJournal} />
+        )}
         {/* Only an admin gets this far with a draft. The index marks it; the
             entry itself looked published, which is exactly what a draft
             preview must not look like. */}
         {frontmatter.draft && (
           <span className="journal-card__draft-badge" style={{ marginLeft: '1rem' }}>
             {getServerDictionary().journal.draft}
+          </span>
+        )}
+        {isAuthedAdmin && frontmatter.hidden && !frontmatter.draft && (
+          <span className="journal-card__draft-badge" style={{ marginLeft: '1rem' }}>
+            {getServerDictionary().journal.unlisted}
           </span>
         )}
       </div>

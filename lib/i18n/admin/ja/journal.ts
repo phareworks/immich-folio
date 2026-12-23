@@ -16,6 +16,7 @@ export const journal = {
     readingTime: (minutes: number) => `約${minutes}分`,
     draft: '下書き',
     published: '公開済み',
+    unlisted: '限定公開',
     password: 'パスワード',
     editInStudio: 'スタジオで編集',
     viewLive: '公開ページを表示',
@@ -301,6 +302,7 @@ export const journal = {
     coverAutomatic: '1枚目の写真（自動）',
     password: 'パスワード保護（任意）',
     draft: '下書きとして保存（公開 /journal 一覧から非表示）',
+    hidden: '限定公開 — 直接リンクからのみ閲覧可能（/journal とサイトマップから除外）',
     done: '完了',
   },
 
@@ -486,6 +488,7 @@ export const journal = {
       includeFacts: '旅の基本情報を含める',
       useCaptions: 'Immich の説明文を使用',
       keepDraft: '下書きとして保存',
+      keepUnlisted: '限定公開（/journal には非表示、直接リンクのみ）',
       creating: '下書きを作成中…',
       createCta: '下書きを作成してエディタで開く',
     },

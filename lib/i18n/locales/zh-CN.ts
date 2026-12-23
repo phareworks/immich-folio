@@ -140,6 +140,7 @@ export const zhCN: Dictionary = {
     readStory: '阅读全文',
     minRead: (n: number) => `约 ${n} 分钟阅读`,
     draft: '草稿',
+    unlisted: '不公开列出',
     by: (author: string) => `作者：${author}`,
     notFound: '未找到',
   },

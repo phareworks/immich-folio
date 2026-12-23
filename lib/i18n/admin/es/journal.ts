@@ -21,6 +21,7 @@ export const journal: AdminDictionary['journal'] = {
     readingTime: (minutes: number) => `${minutes} min`,
     draft: 'Borrador',
     published: 'Publicada',
+    unlisted: 'Oculta',
     /** Shown on a card when the entry has a password. */
     password: 'Contraseña',
     editInStudio: 'Editar en el estudio',
@@ -337,6 +338,8 @@ export const journal: AdminDictionary['journal'] = {
     coverAutomatic: 'Primera foto (automático)',
     password: 'Protección con contraseña (opcional)',
     draft: 'Mantener como borrador (oculta en la lista pública de /journal)',
+    hidden:
+      'No listada — accesible solo mediante enlace directo (oculta en /journal y en el sitemap)',
     done: 'Listo',
   },
 
@@ -522,6 +525,7 @@ export const journal: AdminDictionary['journal'] = {
       includeFacts: 'Incluir cuadro de datos',
       useCaptions: 'Usar pies de Immich',
       keepDraft: 'Guardar como borrador',
+      keepUnlisted: 'No listada (oculta en /journal, solo por enlace directo)',
       creating: 'Creando borrador…',
       createCta: 'Crear borrador y abrir editor',
     },

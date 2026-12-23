@@ -788,6 +788,12 @@
   border: 1px solid color-mix(in srgb, var(--admin-success) 35%, transparent);
 }
 
+.journal-status-pill.is-unlisted {
+  background: color-mix(in srgb, var(--admin-accent) 14%, transparent);
+  color: var(--admin-accent);
+  border: 1px solid color-mix(in srgb, var(--admin-accent) 35%, transparent);
+}
+
 .journal-preview-bar-label {
   display: inline-flex;
   align-items: center;

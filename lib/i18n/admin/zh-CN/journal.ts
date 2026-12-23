@@ -16,6 +16,7 @@ export const journal = {
     readingTime: (minutes: number) => `${minutes} 分钟`,
     draft: '草稿',
     published: '已发布',
+    unlisted: '不公开列出',
     password: '密码',
     editInStudio: '在工作室编辑',
     viewLive: '查看线上页面',
@@ -296,6 +297,7 @@ export const journal = {
     coverAutomatic: '第一张照片（自动）',
     password: '密码保护（可选）',
     draft: '存为草稿（不在公开 /journal 列表显示）',
+    hidden: '不公开列出 — 仅可通过直链访问（不在 /journal 和站点地图中显示）',
     done: '完成',
   },
 
@@ -480,6 +482,7 @@ export const journal = {
       includeFacts: '包含行程信息框',
       useCaptions: '使用 Immich 说明',
       keepDraft: '保存为草稿',
+      keepUnlisted: '不公开列出（不在 /journal 显示，仅限直链）',
       creating: '正在创建草稿…',
       createCta: '创建草稿并在编辑器中打开',
     },

@@ -50,6 +50,7 @@ interface SavedWizardState {
   includeFacts: boolean;
   useDescriptionsAsCaptions: boolean;
   draft: boolean;
+  hidden?: boolean;
 }
 
 interface TravelAssistantProps {
@@ -107,6 +108,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
   const [includeFacts, setIncludeFacts] = useState(true);
   const [useDescriptionsAsCaptions, setUseDescriptionsAsCaptions] = useState(false);
   const [draft, setDraft] = useState(true);
+  const [hidden, setHidden] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -166,6 +168,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
         setIncludeFacts(saved.includeFacts);
         setUseDescriptionsAsCaptions(saved.useDescriptionsAsCaptions);
         setDraft(saved.draft);
+        setHidden(saved.hidden ?? false);
       } else {
         const nextStops = detectTripStops(loaded, groupingMode, labels);
         const suggested = suggestHighlights(nextStops, metaMap, 'balanced');
@@ -174,6 +177,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
         setSelectedIds(new Set(suggested));
         setPinnedIds(new Set());
         setExcludedIds(new Set());
+        setHidden(false);
         const albumMatch = albums.find((a) => a.id === targetId);
         if (albumMatch && !title) {
           setTitle(albumMatch.albumName);
@@ -226,6 +230,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
       includeFacts,
       useDescriptionsAsCaptions,
       draft,
+      hidden,
     };
     try {
       window.sessionStorage.setItem(storageKey(albumId), JSON.stringify(state));
@@ -252,6 +257,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
     includeFacts,
     useDescriptionsAsCaptions,
     draft,
+    hidden,
   ]);
 
   const handleChangeGrouping = (mode: StopGroupingMode) => {
@@ -317,6 +323,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
     setPinnedIds(new Set());
     setExcludedIds(new Set());
     setCoverAssetId(undefined);
+    setHidden(false);
   };
 
   const selectedOrderedIds = useMemo(() => {
@@ -348,6 +355,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
         includeFacts,
         useDescriptionsAsCaptions,
         draft,
+        hidden,
         labels,
       }),
     [
@@ -366,6 +374,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
       includeFacts,
       useDescriptionsAsCaptions,
       draft,
+      hidden,
       labels,
     ],
   );
@@ -591,6 +600,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
           includeFacts={includeFacts}
           useDescriptionsAsCaptions={useDescriptionsAsCaptions}
           draft={draft}
+          hidden={hidden}
           creating={creating}
           createError={createError}
           composed={composed}
@@ -612,6 +622,7 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
           onToggleFacts={setIncludeFacts}
           onToggleCaptions={setUseDescriptionsAsCaptions}
           onToggleDraft={setDraft}
+          onToggleHidden={setHidden}
           onSubmit={() => void handleCreate()}
         />
       )}

@@ -213,6 +213,18 @@ export function StorySettingsModal({
               {t.draft}
             </label>
           </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <input
+              type="checkbox"
+              id="hidden-checkbox"
+              checked={!!frontmatter.hidden}
+              onChange={(e) => onChange({ hidden: e.target.checked ? true : undefined })}
+            />
+            <label htmlFor="hidden-checkbox" style={{ fontSize: '0.9rem', cursor: 'pointer' }}>
+              {t.hidden}
+            </label>
+          </div>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.5rem' }}>

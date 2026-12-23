@@ -148,6 +148,7 @@ export const en = {
     readStory: 'Read story',
     minRead: (n: number) => `${n} min read`,
     draft: 'Draft',
+    unlisted: 'Unlisted',
     by: (author: string) => `by ${author}`,
     notFound: 'Not found',
   },

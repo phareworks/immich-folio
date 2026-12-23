@@ -29,7 +29,7 @@ export const loadSiteNav = cache(async function loadSiteNav(): Promise<SiteNavLi
       menu: resolveMenu(config.nav, subpages, pages),
       subpageAlbumCounts: new Map(subpages.map((sp) => [sp.slug, sp.albumCount])),
       albums,
-      hasJournal: journalEntries.some((e) => !e.frontmatter.draft),
+      hasJournal: journalEntries.some((e) => !e.frontmatter.draft && !e.frontmatter.hidden),
       aboutEnabled: config.aboutEnabled,
       map: config.map,
     },

@@ -21,6 +21,7 @@ export const journal: AdminDictionary['journal'] = {
     readingTime: (minutes: number) => `${minutes} min lezen`,
     draft: 'Concept',
     published: 'Gepubliceerd',
+    unlisted: 'Verborgen',
     /** Shown on a card when the entry has a password. */
     password: 'Wachtwoord',
     editInStudio: 'Bewerken in de studio',
@@ -337,6 +338,8 @@ export const journal: AdminDictionary['journal'] = {
     coverAutomatic: 'Eerste foto (automatisch)',
     password: 'Wachtwoordbeveiliging (optioneel)',
     draft: 'Als concept bewaren (verborgen in de openbare /journal-lijst)',
+    hidden:
+      'Verborgen — alleen bereikbaar via directe link (niet zichtbaar in /journal en sitemap)',
     done: 'Klaar',
   },
 
@@ -521,6 +524,7 @@ export const journal: AdminDictionary['journal'] = {
       includeFacts: 'Reisfeiten toevoegen',
       useCaptions: 'Immich-bijschriften gebruiken',
       keepDraft: 'Opslaan als concept',
+      keepUnlisted: 'Verborgen (niet in /journal, alleen via directe link)',
       creating: 'Concept aanmaken…',
       createCta: 'Concept maken en openen in editor',
     },

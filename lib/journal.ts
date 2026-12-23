@@ -14,6 +14,8 @@ export interface JournalFrontmatter {
   layout?: string;
   password?: string;
   draft?: boolean;
+  /** Unlisted: reachable by direct link only; omitted from /journal, nav, prev/next, and sitemap. */
+  hidden?: boolean;
 }
 
 export type JournalBlock =
@@ -452,6 +454,7 @@ export function parseFrontmatter(content: string): {
     else if (key === 'layout') frontmatter.layout = val;
     else if (key === 'password') frontmatter.password = val;
     else if (key === 'draft') frontmatter.draft = val === 'true' || val === '1';
+    else if (key === 'hidden') frontmatter.hidden = val === 'true' || val === '1';
   }
 
   return { frontmatter, body };

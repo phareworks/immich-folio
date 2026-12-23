@@ -21,6 +21,7 @@ interface TravelPreviewStepProps {
   includeFacts: boolean;
   useDescriptionsAsCaptions: boolean;
   draft: boolean;
+  hidden: boolean;
   creating: boolean;
   createError: string | null;
   composed: ParsedJournal;
@@ -36,6 +37,7 @@ interface TravelPreviewStepProps {
   onToggleFacts: (next: boolean) => void;
   onToggleCaptions: (next: boolean) => void;
   onToggleDraft: (next: boolean) => void;
+  onToggleHidden: (next: boolean) => void;
   onSubmit: () => void;
 }
 
@@ -52,6 +54,7 @@ export function TravelPreviewStep({
   includeFacts,
   useDescriptionsAsCaptions,
   draft,
+  hidden,
   creating,
   createError,
   composed,
@@ -67,6 +70,7 @@ export function TravelPreviewStep({
   onToggleFacts,
   onToggleCaptions,
   onToggleDraft,
+  onToggleHidden,
   onSubmit,
 }: TravelPreviewStepProps) {
   const t = useAdminDictionary().journal.travelAssistant.preview;
@@ -207,6 +211,15 @@ export function TravelPreviewStep({
             onChange={(e) => onToggleDraft(e.target.checked)}
           />
           {t.keepDraft}
+        </label>
+
+        <label className="journal-lighttable-toggle">
+          <input
+            type="checkbox"
+            checked={hidden}
+            onChange={(e) => onToggleHidden(e.target.checked)}
+          />
+          {t.keepUnlisted}
         </label>
 
         {createError && (

@@ -22,6 +22,7 @@ export const journal: AdminDictionary['journal'] = {
     readingTime: (minutes: number) => `${minutes} min`,
     draft: 'Bozza',
     published: 'Pubblicato',
+    unlisted: 'Non in elenco',
     /** Shown on a card when the entry has a password. */
     password: 'Password',
     editInStudio: 'Modifica nello studio',
@@ -335,6 +336,8 @@ export const journal: AdminDictionary['journal'] = {
     coverAutomatic: 'Prima foto (automatico)',
     password: 'Protezione con password (facoltativa)',
     draft: 'Mantieni come bozza (nascosto dall’elenco pubblico /journal)',
+    hidden:
+      'Non in elenco — raggiungibile solo tramite link diretto (nascosto da /journal e dalla sitemap)',
     done: 'Fatto',
   },
 
@@ -520,6 +523,7 @@ export const journal: AdminDictionary['journal'] = {
       includeFacts: 'Includi scheda dati',
       useCaptions: 'Usa didascalie Immich',
       keepDraft: 'Salva come bozza',
+      keepUnlisted: 'Non in elenco (nascosto da /journal, solo link diretto)',
       creating: 'Creazione bozza…',
       createCta: 'Crea bozza e apri nell’editor',
     },

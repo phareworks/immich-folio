@@ -148,6 +148,16 @@ Es war ein stürmischer Tag am Fjord.
       expect(parsed.referencedAssetIds).toContain('pair-2');
     });
 
+    it('parses and serializes hidden (unlisted) frontmatter flag', () => {
+      const markdown = `---\ntitle: "Unlisted Trip"\nhidden: true\n---\n\nDirect link only.`;
+      const parsed = parseJournalMarkdown(markdown);
+      expect(parsed.frontmatter.hidden).toBe(true);
+
+      const serialized = serializeJournalMarkdown(parsed);
+      expect(serialized).toContain('hidden: true');
+      expect(parseJournalMarkdown(serialized).frontmatter.hidden).toBe(true);
+    });
+
     it('serializes parsed journal back to markdown', () => {
       const markdown = `---
 title: "Nordkap"

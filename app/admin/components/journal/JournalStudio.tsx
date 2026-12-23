@@ -461,6 +461,9 @@ export function JournalStudio({
                       ) : (
                         <span className="journal-status-pill is-published">{t.published}</span>
                       )}
+                      {entry.frontmatter.hidden && (
+                        <span className="journal-status-pill is-unlisted">{t.unlisted}</span>
+                      )}
                       {entry.frontmatter.password && (
                         <span>
                           <IconLock size={12} /> {t.password}
