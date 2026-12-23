@@ -300,6 +300,8 @@ export const journal = {
     coverAlt: 'カバー',
     chooseCover: 'カバーを選択',
     coverAutomatic: '1枚目の写真（自動）',
+    coverFromStory: (n: number) => `この記事の写真（${n}枚）`,
+    chooseFromLibrary: 'ライブラリから選ぶ…',
     password: 'パスワード保護（任意）',
     draft: '下書きとして保存（公開 /journal 一覧から非表示）',
     hidden: '限定公開 — 直接リンクからのみ閲覧可能（/journal とサイトマップから除外）',

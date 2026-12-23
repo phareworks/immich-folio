@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { ParsedJournal } from '@/lib/journal';
 import type { AssetPickTarget } from './BlockFields';
 import PasswordField from '../fields/PasswordField';
@@ -11,6 +12,8 @@ type Frontmatter = ParsedJournal['frontmatter'];
 interface StorySettingsModalProps {
   frontmatter: Frontmatter;
   fallbackCoverAssetId?: string;
+  /** Photo asset IDs already included in this journal entry for cover picking. */
+  storyAssetIds?: readonly string[];
   onChange: (updates: Partial<Frontmatter>) => void;
   onPickAsset: (target: AssetPickTarget) => void;
   onClose: () => void;
@@ -20,6 +23,7 @@ interface StorySettingsModalProps {
 export function StorySettingsModal({
   frontmatter,
   fallbackCoverAssetId,
+  storyAssetIds = [],
   onChange,
   onPickAsset,
   onClose,
@@ -28,6 +32,15 @@ export function StorySettingsModal({
   const dict = useAdminDictionary();
   const t = dict.journal.storySettings;
   const effectiveCoverAssetId = frontmatter.coverAssetId || fallbackCoverAssetId;
+  const [showStoryCovers, setShowStoryCovers] = useState(false);
+
+  const openLibraryPicker = () => {
+    setShowStoryCovers(false);
+    onPickAsset({
+      title: dict.journal.pickerTitles.cover,
+      onSelect: (id) => onChange({ coverAssetId: id }),
+    });
+  };
 
   return (
     <div className="journal-modal-overlay">
@@ -158,12 +171,14 @@ export function StorySettingsModal({
               <button
                 type="button"
                 className="admin-btn admin-btn-xs"
-                onClick={() =>
-                  onPickAsset({
-                    title: dict.journal.pickerTitles.cover,
-                    onSelect: (id) => onChange({ coverAssetId: id }),
-                  })
-                }
+                aria-expanded={storyAssetIds.length > 0 ? showStoryCovers : undefined}
+                onClick={() => {
+                  if (storyAssetIds.length > 0) {
+                    setShowStoryCovers((open) => !open);
+                  } else {
+                    openLibraryPicker();
+                  }
+                }}
               >
                 {t.chooseCover}
               </button>
@@ -177,6 +192,48 @@ export function StorySettingsModal({
                 </button>
               )}
             </div>
+            {showStoryCovers && storyAssetIds.length > 0 && (
+              <div className="story-cover-picker">
+                <div className="story-cover-picker__head">
+                  <span>{t.coverFromStory(storyAssetIds.length)}</span>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-xs admin-btn-ghost"
+                    onClick={openLibraryPicker}
+                  >
+                    {t.chooseFromLibrary}
+                  </button>
+                </div>
+                <div className="story-cover-picker__grid">
+                  {storyAssetIds.map((id, idx) => {
+                    const isActive = effectiveCoverAssetId === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`story-cover-picker__item${isActive ? ' is-active' : ''}`}
+                        aria-pressed={isActive}
+                        aria-label={id}
+                        onClick={() => {
+                          onChange({ coverAssetId: id });
+                          setShowStoryCovers(false);
+                        }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                          alt=""
+                          width={160}
+                          height={120}
+                          decoding="async"
+                          loading={idx < 20 ? 'eager' : 'lazy'}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div>

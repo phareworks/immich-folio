@@ -338,6 +338,8 @@ export const journal: AdminDictionary['journal'] = {
     coverAlt: 'Couverture',
     chooseCover: 'Choisir la couverture',
     coverAutomatic: 'Première photo (automatique)',
+    coverFromStory: (n: number) => `Photos de cet article (${n})`,
+    chooseFromLibrary: 'Parcourir la bibliothèque…',
     password: 'Protection par mot de passe (facultatif)',
     draft: 'Garder en brouillon (masqué de la liste publique /journal)',
     hidden:

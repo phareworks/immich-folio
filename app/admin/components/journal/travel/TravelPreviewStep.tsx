@@ -74,7 +74,7 @@ export function TravelPreviewStep({
   onSubmit,
 }: TravelPreviewStepProps) {
   const t = useAdminDictionary().journal.travelAssistant.preview;
-  const coverCandidates = selectedAssetIds.slice(0, 10);
+  const coverCandidates = selectedAssetIds;
 
   return (
     <div className="travel-preview-layout">
@@ -127,7 +127,7 @@ export function TravelPreviewStep({
           <div className="admin-field">
             <span className="admin-field-label">{t.coverLabel}</span>
             <div className="travel-cover-strip">
-              {coverCandidates.map((id) => (
+              {coverCandidates.map((id, idx) => (
                 <button
                   key={id}
                   type="button"
@@ -143,6 +143,7 @@ export function TravelPreviewStep({
                     width={200}
                     height={150}
                     decoding="async"
+                    loading={idx < 15 ? 'eager' : 'lazy'}
                   />
                 </button>
               ))}

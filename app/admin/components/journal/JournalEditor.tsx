@@ -57,7 +57,7 @@ import {
 import AssetPicker from '../AssetPicker';
 import AlbumPicker from '../AlbumPicker';
 import { SortableBlockCard } from '../SortableBlocks';
-import type { AlbumAssetRef } from '@/lib/journalAlbum';
+import { expandAlbumBlocks, type AlbumAssetRef } from '@/lib/journalAlbum';
 import { BlockBadge } from '../BlockBadge';
 import { useUnsavedGuard } from '../useUnsavedGuard';
 import { useDraft } from '../useDraft';
@@ -1601,6 +1601,11 @@ export function JournalEditor({
         <StorySettingsModal
           frontmatter={parsed.frontmatter}
           fallbackCoverAssetId={findFirstPhotoAssetId(parsed.blocks, (id) => albumAssets[id])}
+          storyAssetIds={Array.from(
+            new Set(
+              collectAssetIds(expandAlbumBlocks(parsed.blocks, (id) => albumAssets[id]).blocks),
+            ),
+          )}
           onChange={handleFrontmatterChange}
           onPickAsset={setAssetPickerTarget}
           onClose={() => setShowMetaModal(false)}

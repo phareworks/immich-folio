@@ -325,6 +325,8 @@ export const journal = {
     coverAlt: 'Cover',
     chooseCover: 'Choose Cover',
     coverAutomatic: 'First photo (automatic)',
+    coverFromStory: (n: number) => `Photos in this entry (${n})`,
+    chooseFromLibrary: 'Browse library…',
     password: 'Password Protection (Optional)',
     draft: 'Keep as Draft (Hidden from public /journal list)',
     hidden: 'Unlisted — reachable by direct link only (hidden from /journal and sitemap)',

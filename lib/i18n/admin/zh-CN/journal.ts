@@ -295,6 +295,8 @@ export const journal = {
     coverAlt: '封面',
     chooseCover: '选择封面',
     coverAutomatic: '第一张照片（自动）',
+    coverFromStory: (n: number) => `本文中的照片（${n} 张）`,
+    chooseFromLibrary: '浏览图库…',
     password: '密码保护（可选）',
     draft: '存为草稿（不在公开 /journal 列表显示）',
     hidden: '不公开列出 — 仅可通过直链访问（不在 /journal 和站点地图中显示）',
