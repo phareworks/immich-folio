@@ -86,6 +86,11 @@ const PRESET_TARGETS: Record<Exclude<HighlightPreset, 'favorites'>, number> = {
   rich: 65,
 };
 
+const METRO_MERGE_KM = 25;
+const SINGLE_SHOT_JUMP_KM = 35;
+const TRANSIT_BLIP_MAX_ASSETS = 3;
+const TRANSIT_ABSORB_MAX_KM = 50;
+
 function parseTimestamp(asset: AdminAssetMeta | undefined): number | null {
   if (!asset) return null;
   const raw = asset.captureTime || asset.fileCreatedAt;
@@ -188,6 +193,128 @@ function collectPlaces(assets: readonly AdminAssetMeta[]): string[] {
     if (place && !places.includes(place)) places.push(place);
   }
   return places;
+}
+
+/** Most frequent non-empty place name in `assets` (tie-breaking by first appearance). */
+function dominantPlace(assets: readonly AdminAssetMeta[]): string {
+  const counts = new Map<string, number>();
+  let best = '';
+  let bestCount = 0;
+  for (const asset of assets) {
+    const place = placeName(asset);
+    if (!place) continue;
+    const next = (counts.get(place) ?? 0) + 1;
+    counts.set(place, next);
+    if (next > bestCount) {
+      best = place;
+      bestCount = next;
+    }
+  }
+  return best;
+}
+
+function clusterDistanceKm(
+  a: readonly AdminAssetMeta[],
+  b: readonly AdminAssetMeta[],
+): number | null {
+  const ca = computeCentroid(a);
+  const cb = computeCentroid(b);
+  if (!ca || !cb) return null;
+  return haversineKm(ca.lat, ca.lng, cb.lat, cb.lng);
+}
+
+interface StopCluster {
+  dayStart: string;
+  dayEnd: string;
+  place: string;
+  assets: AdminAssetMeta[];
+}
+
+function mergeTwoClusters(a: StopCluster, b: StopCluster): StopCluster {
+  const combined = sortAssetsChronologically([...a.assets, ...b.assets]);
+  const days = combined.map(localDayKey).filter((d): d is string => Boolean(d));
+  return {
+    dayStart: days[0] ?? (a.dayStart <= b.dayStart ? a.dayStart : b.dayStart),
+    dayEnd: days[days.length - 1] ?? (a.dayEnd >= b.dayEnd ? a.dayEnd : b.dayEnd),
+    place: dominantPlace(combined) || a.place || b.place,
+    assets: combined,
+  };
+}
+
+/**
+ * Post-walk consolidation for `by-place` mode: absorbs brief transit blips
+ * (<= 3 assets) and merges adjacent clusters within the same city/metro area
+ * (< 25 km), while preserving distinct cities and distant airport stops.
+ */
+function consolidateByPlaceClusters(raw: StopCluster[]): StopCluster[] {
+  const clusters = raw.map((c) => ({ ...c, assets: [...c.assets] }));
+
+  // Pass 1: absorb short transit blips when sandwiched or close to a neighbour.
+  let absorbed = true;
+  while (absorbed && clusters.length >= 3) {
+    absorbed = false;
+    for (let i = 0; i < clusters.length; i++) {
+      const curr = clusters[i];
+      if (curr.assets.length > TRANSIT_BLIP_MAX_ASSETS) continue;
+
+      const prev = i > 0 ? clusters[i - 1] : null;
+      const next = i < clusters.length - 1 ? clusters[i + 1] : null;
+      const prevPlace = prev ? dominantPlace(prev.assets) : '';
+      const nextPlace = next ? dominantPlace(next.assets) : '';
+      const sandwichedSamePlace = Boolean(prevPlace && prevPlace === nextPlace);
+
+      const dPrev = prev ? clusterDistanceKm(curr.assets, prev.assets) : null;
+      const dNext = next ? clusterDistanceKm(curr.assets, next.assets) : null;
+      const nearPrev = dPrev !== null && dPrev < TRANSIT_ABSORB_MAX_KM;
+      const nearNext = dNext !== null && dNext < TRANSIT_ABSORB_MAX_KM;
+
+      if (!sandwichedSamePlace && !nearPrev && !nearNext) continue;
+
+      let target: 'prev' | 'next';
+      if (sandwichedSamePlace) {
+        target = 'prev';
+      } else if (nearPrev && nearNext) {
+        target = (dPrev ?? Infinity) <= (dNext ?? Infinity) ? 'prev' : 'next';
+      } else if (nearPrev) {
+        target = 'prev';
+      } else {
+        target = 'next';
+      }
+
+      if (target === 'prev' && prev) {
+        clusters[i - 1] = mergeTwoClusters(prev, curr);
+        clusters.splice(i, 1);
+      } else if (next) {
+        clusters[i + 1] = mergeTwoClusters(curr, next);
+        clusters.splice(i, 1);
+      }
+      absorbed = true;
+      break;
+    }
+  }
+
+  // Pass 2: merge adjacent clusters sharing a dominant place or within metro radius.
+  const merged: StopCluster[] = [];
+  for (const cluster of clusters) {
+    const last = merged[merged.length - 1];
+    if (!last) {
+      merged.push(cluster);
+      continue;
+    }
+    const lastPlace = dominantPlace(last.assets);
+    const currPlace = dominantPlace(cluster.assets);
+    const dist = clusterDistanceKm(last.assets, cluster.assets);
+    const samePlace = Boolean(lastPlace && lastPlace === currPlace);
+    const sameMetro = dist !== null && dist < METRO_MERGE_KM;
+
+    if (samePlace || sameMetro) {
+      merged[merged.length - 1] = mergeTwoClusters(last, cluster);
+    } else {
+      merged.push(cluster);
+    }
+  }
+
+  return merged;
 }
 
 function buildStop(
@@ -398,21 +525,16 @@ export function detectTripStops(
   }
 
   // `smart` and `by-place` walk chronologically and detect sustained place/GPS changes.
-  const clusters: Array<{
-    dayStart: string;
-    dayEnd: string;
-    place: string;
-    assets: AdminAssetMeta[];
-  }> = [];
+  const rawClusters: StopCluster[] = [];
 
   for (let idx = 0; idx < sorted.length; idx++) {
     const item = sorted[idx];
     const day = localDayKey(item) ?? distinctDays[0];
     const place = placeName(item);
-    const last = clusters[clusters.length - 1];
+    const last = rawClusters[rawClusters.length - 1];
 
     if (!last) {
-      clusters.push({ dayStart: day, dayEnd: day, place, assets: [item] });
+      rawClusters.push({ dayStart: day, dayEnd: day, place, assets: [item] });
       continue;
     }
 
@@ -421,19 +543,29 @@ export function detectTripStops(
     if (place && last.place && place !== last.place) {
       const nextItem = sorted[idx + 1];
       const nextMatches = nextItem ? placeName(nextItem) === place : false;
-      const prevAsset = last.assets[last.assets.length - 1];
-      const jumpedFar =
-        hasUsableCoords(prevAsset) &&
-        hasUsableCoords(item) &&
-        haversineKm(prevAsset.lat, prevAsset.lng, item.lat, item.lng) > 15;
-      placeChanged = nextMatches || jumpedFar;
+      if (mode === 'by-place') {
+        const anchor = computeCentroid(last.assets);
+        if (anchor && hasUsableCoords(item)) {
+          const distKm = haversineKm(anchor.lat, anchor.lng, item.lat, item.lng);
+          placeChanged = (distKm >= METRO_MERGE_KM && nextMatches) || distKm >= SINGLE_SHOT_JUMP_KM;
+        } else {
+          placeChanged = nextMatches;
+        }
+      } else {
+        const prevAsset = last.assets[last.assets.length - 1];
+        const jumpedFar =
+          hasUsableCoords(prevAsset) &&
+          hasUsableCoords(item) &&
+          haversineKm(prevAsset.lat, prevAsset.lng, item.lat, item.lng) > 15;
+        placeChanged = nextMatches || jumpedFar;
+      }
     }
 
     const gapBreak = mode === 'by-place' && !place && !last.place && dayDiff(last.dayEnd, day) > 1;
     const shouldSplit = mode === 'smart' ? dayChanged || placeChanged : placeChanged || gapBreak;
 
     if (shouldSplit) {
-      clusters.push({ dayStart: day, dayEnd: day, place: place || '', assets: [item] });
+      rawClusters.push({ dayStart: day, dayEnd: day, place: place || '', assets: [item] });
     } else {
       last.dayEnd = day;
       if (!last.place && place) last.place = place;
@@ -441,9 +573,15 @@ export function detectTripStops(
     }
   }
 
+  const clusters = mode === 'by-place' ? consolidateByPlaceClusters(rawClusters) : rawClusters;
+
   return clusters.map((cluster, idx) => {
     const dayLabel = formatDaySpanLabel(cluster.dayStart, cluster.dayEnd, dayIndexMap, l.dayPrefix);
-    const place = cluster.place || collectPlaces(cluster.assets)[0] || '';
+    const place =
+      (mode === 'by-place' ? dominantPlace(cluster.assets) : cluster.place) ||
+      cluster.place ||
+      collectPlaces(cluster.assets)[0] ||
+      '';
     const title = place
       ? dayLabel
         ? `${dayLabel} · ${place}`
@@ -760,6 +898,30 @@ export function suggestHighlights(
     if (bestIdx === -1) break;
     rawBudgets[bestIdx] -= 1;
     currentSum -= 1;
+  }
+
+  // Pass 2: if stop count exceeds targetTotal, keep the top-ranked stops only
+  // so presets strictly respect their target budget even on fragmented trips.
+  if (currentSum > targetTotal) {
+    const ranked = activeStops
+      .map((stop, idx) => {
+        let bestScore = -Infinity;
+        for (const id of stop.assetIds) {
+          if (excluded.has(id)) continue;
+          const meta = metaById[id];
+          if (!meta) continue;
+          const s = scoreAssetForHighlight(meta);
+          if (s > bestScore) bestScore = s;
+        }
+        const score =
+          bestScore === -Infinity ? -Infinity : bestScore + Math.log2(stop.bursts.length + 1) * 4;
+        return { idx, score };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    for (let r = targetTotal; r < ranked.length; r++) {
+      rawBudgets[ranked[r].idx] = 0;
+    }
   }
 
   for (let sIdx = 0; sIdx < activeStops.length; sIdx++) {

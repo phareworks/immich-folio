@@ -184,6 +184,111 @@ describe('suggestHighlights on a synthetic 1,200-photo trip', () => {
     expect(stats.dayCount).toBe(12);
     expect(stats.distanceKm).toBeGreaterThan(300);
   });
+
+  it('consolidates nearby metro boroughs in by-place mode while keeping distant stops separate', () => {
+    const metroAssets: AdminAssetMeta[] = [
+      // Distant airport departure (Berlin Schönefeld ~930 km from London)
+      makeAsset('dep1', '2026-06-01T07:00:00Z', { city: 'Schönefeld', lat: 52.37, lng: 13.5 }),
+      makeAsset('dep2', '2026-06-01T07:20:00Z', { city: 'Schönefeld', lat: 52.37, lng: 13.5 }),
+      // London boroughs bouncing back and forth (all within ~3–8 km)
+      makeAsset('l1', '2026-06-01T12:00:00Z', { city: 'Camberwell', lat: 51.47, lng: -0.09 }),
+      makeAsset('l2', '2026-06-01T12:15:00Z', { city: 'Camberwell', lat: 51.47, lng: -0.09 }),
+      makeAsset('l3', '2026-06-01T15:00:00Z', { city: 'Kensington', lat: 51.5, lng: -0.19 }),
+      makeAsset('l4', '2026-06-01T15:10:00Z', { city: 'Kensington', lat: 51.5, lng: -0.19 }),
+      makeAsset('l5', '2026-06-01T15:20:00Z', { city: 'Kensington', lat: 51.5, lng: -0.19 }),
+      makeAsset('l6', '2026-06-01T15:30:00Z', { city: 'Kensington', lat: 51.5, lng: -0.19 }),
+      makeAsset('l7', '2026-06-02T10:00:00Z', { city: 'Westminster', lat: 51.5, lng: -0.13 }),
+      makeAsset('l8', '2026-06-02T10:15:00Z', { city: 'Westminster', lat: 51.5, lng: -0.13 }),
+      makeAsset('l9', '2026-06-02T14:00:00Z', { city: 'City of London', lat: 51.51, lng: -0.09 }),
+      makeAsset('l10', '2026-06-02T14:15:00Z', { city: 'City of London', lat: 51.51, lng: -0.09 }),
+      makeAsset('l11', '2026-06-02T18:00:00Z', { city: 'Kensington', lat: 51.5, lng: -0.19 }),
+      // Distant day trip (Oxford ~83 km away)
+      makeAsset('ox1', '2026-06-03T11:00:00Z', { city: 'Oxford', lat: 51.75, lng: -1.25 }),
+      makeAsset('ox2', '2026-06-03T11:15:00Z', { city: 'Oxford', lat: 51.75, lng: -1.25 }),
+      makeAsset('ox3', '2026-06-03T12:00:00Z', { city: 'Oxford', lat: 51.75, lng: -1.25 }),
+      makeAsset('ox4', '2026-06-03T12:15:00Z', { city: 'Oxford', lat: 51.75, lng: -1.25 }),
+    ];
+    const meta = indexById(metroAssets);
+    const stops = detectTripStops(metroAssets, 'by-place');
+
+    expect(stops).toHaveLength(3);
+    expect(stops[0].title).toContain('Schönefeld');
+    expect(stops[1].title).toContain('Kensington'); // dominant borough (5 shots)
+    expect(stops[1].assetIds).toHaveLength(11);
+    expect(stops[2].title).toContain('Oxford');
+
+    // User can still split the consolidated metro stop into boroughs on demand.
+    expect(canSplitStopByAreas(stops[1], meta)).toBe(true);
+    const split = splitStopByAreas(stops, stops[1].id, meta);
+    expect(split.length).toBeGreaterThan(stops.length);
+  });
+
+  it('absorbs a short 2-photo transit blip sandwiched between the same city', () => {
+    const assets: AdminAssetMeta[] = [
+      makeAsset('d1', '2026-07-01T09:00:00Z', { city: 'Doha', lat: 25.29, lng: 51.53 }),
+      makeAsset('d2', '2026-07-01T09:10:00Z', { city: 'Doha', lat: 25.29, lng: 51.53 }),
+      makeAsset('d3', '2026-07-01T09:20:00Z', { city: 'Doha', lat: 25.29, lng: 51.53 }),
+      makeAsset('d4', '2026-07-01T09:30:00Z', { city: 'Doha', lat: 25.29, lng: 51.53 }),
+      // 2-photo transit blip ~38 km away between two Doha blocks
+      makeAsset('m1', '2026-07-01T12:00:00Z', { city: 'Al Khor', lat: 25.68, lng: 51.5 }),
+      makeAsset('m2', '2026-07-01T12:05:00Z', { city: 'Al Khor', lat: 25.68, lng: 51.5 }),
+      // Back in Doha
+      makeAsset('d5', '2026-07-01T15:00:00Z', { city: 'Doha', lat: 25.29, lng: 51.53 }),
+      makeAsset('d6', '2026-07-01T15:10:00Z', { city: 'Doha', lat: 25.29, lng: 51.53 }),
+      makeAsset('d7', '2026-07-01T15:20:00Z', { city: 'Doha', lat: 25.29, lng: 51.53 }),
+      makeAsset('d8', '2026-07-02T10:00:00Z', { city: 'Doha', lat: 25.29, lng: 51.53 }),
+    ];
+
+    const stops = detectTripStops(assets, 'by-place');
+    expect(stops).toHaveLength(1);
+    expect(stops[0].title).toContain('Doha');
+    expect(stops[0].assetIds).toHaveLength(10);
+  });
+
+  it('strictly caps highlight presets when stop count exceeds preset target', () => {
+    const assets: AdminAssetMeta[] = [];
+    for (let i = 0; i < 60; i++) {
+      const day = String(Math.floor(i / 2) + 1).padStart(2, '0');
+      const hour = String((i % 2) * 10 + 8).padStart(2, '0');
+      // Space each stop far apart (~2 degrees ≈ 220 km) so they stay 60 separate stops.
+      assets.push(
+        makeAsset(`s-${i}-a`, `2026-08-${day}T${hour}:00:00Z`, {
+          city: `City-${i}`,
+          lat: 35 + i * 0.5,
+          lng: 135,
+          isFavorite: i < 5,
+        }),
+        makeAsset(`s-${i}-b`, `2026-08-${day}T${hour}:10:00Z`, {
+          city: `City-${i}`,
+          lat: 35 + i * 0.5,
+          lng: 135,
+        }),
+      );
+    }
+    const meta = indexById(assets);
+    const stops = detectTripStops(assets, 'by-place');
+    expect(stops.length).toBeGreaterThanOrEqual(55);
+
+    const compact = suggestHighlights(stops, meta, 'compact');
+    const balanced = suggestHighlights(stops, meta, 'balanced');
+    const rich = suggestHighlights(stops, meta, 'rich');
+
+    expect(compact.length).toBeLessThanOrEqual(20);
+    expect(balanced.length).toBeLessThanOrEqual(40);
+    expect(rich.length).toBeLessThanOrEqual(65);
+    // Favorite stops must win top slots under tight budget.
+    for (let i = 0; i < 5; i++) {
+      expect(compact).toContain(`s-${i}-a`);
+    }
+
+    // Manual pins are still preserved even when stop budget is 0.
+    const withPin = suggestHighlights(stops, meta, 'compact', {
+      pinned: new Set(['s-59-b']),
+      excluded: new Set(['s-0-a']),
+    });
+    expect(withPin).toContain('s-59-b');
+    expect(withPin).not.toContain('s-0-a');
+  });
 });
 
 describe('composeTravelJournal', () => {

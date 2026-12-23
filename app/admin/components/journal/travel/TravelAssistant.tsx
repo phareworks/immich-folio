@@ -60,7 +60,7 @@ interface TravelAssistantProps {
 }
 
 function storageKey(albumId: string): string {
-  return `travel-wizard-${albumId}`;
+  return `travel-wizard-v2-${albumId}`;
 }
 
 function readSavedState(albumId: string): SavedWizardState | null {
