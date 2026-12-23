@@ -147,6 +147,7 @@ export const nl: Dictionary = {
     minRead: (n: number) => `${n} min lezen`,
     draft: 'Concept',
     unlisted: 'Verborgen',
+    chaptersAria: 'Ga naar hoofdstuk',
     by: (author: string) => `door ${author}`,
     notFound: 'Niet gevonden',
   },

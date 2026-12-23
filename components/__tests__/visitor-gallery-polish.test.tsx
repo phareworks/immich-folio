@@ -160,6 +160,62 @@ describe('EssayView (#933)', () => {
     expect(await screen.findByTestId('essay-lightbox')).toBeTruthy();
     expect(window.location.pathname + window.location.search).toBe('/admin/journal/travel');
   });
+
+  it('renders chapter jump chips only when >= 3 headings exist and updates hash when clicked', () => {
+    const twoChapters = {
+      frontmatter: { title: 'Short Trip' },
+      blocks: [
+        { type: 'heading' as const, level: 2, text: 'Day 1 · Berlin' },
+        { type: 'heading' as const, level: 2, text: 'Day 2 · Hamburg' },
+      ],
+      referencedAssetIds: [],
+    };
+    const { unmount } = render(<EssayView essay={twoChapters} assets={[]} />);
+    expect(screen.queryByRole('navigation', { name: 'Jump to chapter' })).toBeNull();
+    unmount();
+
+    const threeChapters = {
+      frontmatter: { title: 'Qatar 2025' },
+      blocks: [
+        { type: 'heading' as const, level: 2, text: 'Day 1 · Schönefeld' },
+        { type: 'heading' as const, level: 2, text: 'Day 1–3 · Lusail' },
+        { type: 'heading' as const, level: 2, text: 'Day 3–9 · Doha' },
+      ],
+      referencedAssetIds: [],
+    };
+    window.history.replaceState(null, '', '/journal/qatar-2025');
+    render(<EssayView essay={threeChapters} assets={[]} />);
+
+    const nav = screen.getByRole('navigation', { name: 'Jump to chapter' });
+    const chips = within(nav).getAllByRole('link');
+    expect(chips).toHaveLength(3);
+    expect(document.getElementById('day-1-3-lusail')).toBeTruthy();
+
+    fireEvent.click(chips[1]);
+    expect(window.location.hash).toBe('#day-1-3-lusail');
+    expect(chips[1].className).toContain('is-active');
+  });
+
+  it('does not update URL hash on chapter chip click when syncPhotoUrl is false', () => {
+    const threeChapters = {
+      frontmatter: { title: 'Preview Trip' },
+      blocks: [
+        { type: 'heading' as const, level: 2, text: 'Stop One' },
+        { type: 'heading' as const, level: 2, text: 'Stop Two' },
+        { type: 'heading' as const, level: 2, text: 'Stop Three' },
+      ],
+      referencedAssetIds: [],
+    };
+    window.history.replaceState(null, '', '/admin/journal/travel');
+    render(<EssayView essay={threeChapters} assets={[]} syncPhotoUrl={false} />);
+
+    const chips = within(screen.getByRole('navigation', { name: 'Jump to chapter' })).getAllByRole(
+      'link',
+    );
+    fireEvent.click(chips[2]);
+    expect(window.location.hash).toBe('');
+    expect(chips[2].className).toContain('is-active');
+  });
 });
 
 describe('Lightbox (#933)', () => {

@@ -19,6 +19,7 @@ import { escapeHtml } from '@/lib/escapeHtml';
 import type { ParsedEssay, EssayBlock } from '@/lib/essay';
 import { renderInlineMarkdown } from '@/lib/essay';
 import { essayPhotoSequence } from '@/lib/essaySequence';
+import { extractEssayChapters } from '@/lib/essayChapters';
 import type { PhotoItem } from './PhotoGrid';
 import './essay.css';
 import { useDictionary } from '@/components/I18nProvider';
@@ -97,6 +98,17 @@ function EssayViewContent({
   const proofing = useProofing();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const pushedHistoryRef = useRef(false);
+  const chapters = useMemo(() => extractEssayChapters(essay.blocks), [essay.blocks]);
+  const chapterIdByBlock = useMemo(
+    () => new Map(chapters.map((c) => [c.blockIndex, c.id])),
+    [chapters],
+  );
+  const showChapterNav = chapters.length >= 3;
+  const [activeChapterId, setActiveChapterId] = useState<string | null>(
+    () => chapters[0]?.id ?? null,
+  );
+  const chaptersListRef = useRef<HTMLDivElement | null>(null);
+  const chipRefs = useRef<Map<string, HTMLAnchorElement>>(new Map());
 
   // Map assetId / index to PhotoItem and its index in `assets`
   const assetMap = useMemo(() => {
@@ -206,6 +218,65 @@ function EssayViewContent({
     return () => window.removeEventListener('popstate', handlePopState);
   }, [sequence, syncPhotoUrl]);
 
+  // Track the visible chapter heading as the visitor scrolls.
+  useEffect(() => {
+    if (!showChapterNav) return;
+
+    let rafId: number | null = null;
+    if (syncPhotoUrl && window.location.hash) {
+      const hashId = decodeURIComponent(window.location.hash.slice(1));
+      if (chapters.some((c) => c.id === hashId)) {
+        rafId = window.requestAnimationFrame(() => setActiveChapterId(hashId));
+      }
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
+      return () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    const targets = chapters
+      .map((c) => document.getElementById(c.id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (targets.length === 0) {
+      return () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveChapterId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-120px 0px -65% 0px', threshold: 0 },
+    );
+    for (const el of targets) observer.observe(el);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [chapters, showChapterNav, syncPhotoUrl]);
+
+  // Gently center the active chip horizontally inside the strip (never scroll page vertically).
+  useEffect(() => {
+    if (!showChapterNav || !activeChapterId) return;
+    const list = chaptersListRef.current;
+    const chip = chipRefs.current.get(activeChapterId);
+    if (!list || !chip || typeof list.scrollTo !== 'function') return;
+    const targetLeft = chip.offsetLeft - list.clientWidth / 2 + chip.offsetWidth / 2;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    list.scrollTo({ left: Math.max(0, targetLeft), behavior: reduced ? 'auto' : 'smooth' });
+  }, [activeChapterId, showChapterNav]);
+
   const photoTriggerProps = (item: PhotoItem) => {
     const seqIdx = sequence.findIndex((p) => p.id === item.id);
     return {
@@ -296,8 +367,9 @@ function EssayViewContent({
     switch (block.type) {
       case 'heading': {
         const Tag = `h${Math.min(block.level + 1, 4)}` as keyof React.JSX.IntrinsicElements;
+        const chapterId = chapterIdByBlock.get(idx);
         return (
-          <Tag key={idx} className={`essay-heading essay-heading--${block.level}`}>
+          <Tag key={idx} id={chapterId} className={`essay-heading essay-heading--${block.level}`}>
             {block.text}
           </Tag>
         );
@@ -580,6 +652,51 @@ function EssayViewContent({
             {coverAsset.item.type === 'video' && <VideoPlayBadge />}
           </div>
         </figure>
+      )}
+
+      {showChapterNav && (
+        <nav className="essay-chapters" aria-label={t.journal.chaptersAria}>
+          <div className="essay-chapters__list" ref={chaptersListRef}>
+            {chapters.map((ch) => {
+              const active = (activeChapterId ?? chapters[0]?.id) === ch.id;
+              return (
+                <a
+                  key={ch.id}
+                  href={`#${ch.id}`}
+                  ref={(el) => {
+                    if (el) chipRefs.current.set(ch.id, el);
+                    else chipRefs.current.delete(ch.id);
+                  }}
+                  className={`essay-chapters__chip${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'location' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setActiveChapterId(ch.id);
+                    const target = document.getElementById(ch.id);
+                    if (target && typeof target.scrollIntoView === 'function') {
+                      const reduced =
+                        typeof window.matchMedia === 'function' &&
+                        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                      target.scrollIntoView({
+                        behavior: reduced ? 'auto' : 'smooth',
+                        block: 'start',
+                      });
+                    }
+                    if (syncPhotoUrl) {
+                      window.history.replaceState(
+                        null,
+                        '',
+                        `${window.location.pathname}${window.location.search}#${ch.id}`,
+                      );
+                    }
+                  }}
+                >
+                  {ch.title}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
       )}
 
       <div>{essay.blocks.map(renderBlock)}</div>

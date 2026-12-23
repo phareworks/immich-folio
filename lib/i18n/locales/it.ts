@@ -147,6 +147,7 @@ export const it: Dictionary = {
     minRead: (n: number) => `${n} min di lettura`,
     draft: 'Bozza',
     unlisted: 'Non in elenco',
+    chaptersAria: 'Vai al capitolo',
     by: (author: string) => `di ${author}`,
     notFound: 'Non trovato',
   },

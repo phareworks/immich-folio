@@ -149,6 +149,7 @@ export const en = {
     minRead: (n: number) => `${n} min read`,
     draft: 'Draft',
     unlisted: 'Unlisted',
+    chaptersAria: 'Jump to chapter',
     by: (author: string) => `by ${author}`,
     notFound: 'Not found',
   },
