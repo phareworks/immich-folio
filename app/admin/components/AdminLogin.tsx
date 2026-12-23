@@ -83,10 +83,16 @@ export default function AdminLogin({ onSuccess, notice, photoUrl }: Props) {
               placeholder={t.passwordPlaceholder}
               autoFocus
               disabled={loading}
+              aria-invalid={!!error}
+              aria-describedby={error ? 'admin-login-error' : undefined}
             />
           </div>
 
-          {error && <div className="admin-error">{error}</div>}
+          {error && (
+            <div id="admin-login-error" className="admin-error" role="alert">
+              {error}
+            </div>
+          )}
 
           <button type="submit" className="admin-btn admin-btn-primary" disabled={loading}>
             {loading ? t.signingIn : t.signIn}

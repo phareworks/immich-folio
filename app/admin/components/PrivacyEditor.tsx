@@ -18,8 +18,9 @@ import { useUnsavedGuard } from './useUnsavedGuard';
 import { useContentRestored } from './contentRestored';
 import { useVersionedSave } from './useVersionedSave';
 import { useLatest } from './useLatest';
-import { useDraft } from './useDraft';
+import { useDraft, readDraft } from './useDraft';
 import DraftNotice from './DraftNotice';
+import type { SaveStatus } from './SaveBar';
 import type { ProcessingFact } from '@/lib/privacy';
 import { rich, useAdminDictionary } from './AdminI18n';
 import { adminGet } from './useAdminFetch';
@@ -33,9 +34,13 @@ interface PrivacyData {
   version?: string;
 }
 
-type Status = { kind: 'success' | 'error'; message: string } | null;
-
-export default function PrivacyEditor() {
+/**
+ * State controller for content/privacy.md (#699, #931).
+ *
+ * Lives in a hook so SettingsEditor can own the draft notice, unsaved guard,
+ * global SaveBar, and Cmd+S shortcut even while another settings section is open.
+ */
+export function usePrivacyEditor(active: boolean) {
   const dict = useAdminDictionary();
   const t = dict.settings.privacy;
   const [data, setData] = useState<PrivacyData | null>(null);
@@ -43,11 +48,8 @@ export default function PrivacyEditor() {
   const [body, setBody] = useState('');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<SaveStatus>(null);
 
-  useUnsavedGuard(dirty);
-  // The editor lives in the Legal section and unmounts when another section
-  // opens; without a draft an unsaved policy was simply gone (#554, #592).
   const draft = useDraft<string>('privacy', body, dirty);
   const loadDraft = draft.load;
 
@@ -75,8 +77,15 @@ export default function PrivacyEditor() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a load started on mount; a restored backup calls it again, so it stays a function (#821)
-    void load();
-  }, [load]);
+    if (active && !data && !loadError) void load();
+  }, [active, data, loadError, load]);
+
+  // Load eagerly if a privacy draft already exists so SaveBar surfaces it from any section.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a load started on mount; a restored backup calls it again, so it stays a function (#821)
+    if (!active && readDraft('privacy')) void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A restored privacy.md replaces what this editor shows — unless there are
   // unsaved edits, which stay; their save then meets the conflict prompt.
@@ -85,6 +94,7 @@ export default function PrivacyEditor() {
   });
 
   async function save() {
+    if (!data) return;
     setSaving(true);
     setStatus(null);
     const sent = body;
@@ -129,6 +139,50 @@ export default function PrivacyEditor() {
     setDirty(true);
   }
 
+  return {
+    data,
+    loadError,
+    body,
+    dirty,
+    saving,
+    status,
+    load,
+    save,
+    insertHeadings,
+    setBody: (value: string) => {
+      setBody(value);
+      setDirty(true);
+    },
+    draftStatus: draft.status,
+    dismissDraft: draft.dismiss,
+    discardDraft: () => {
+      draft.discard();
+      if (data) setBody(data.body);
+      setDirty(false);
+      setStatus(null);
+    },
+    restoreDraft: () => {
+      const value = draft.takeConflicting();
+      if (value === null) return;
+      setBody(value);
+      setDirty(true);
+    },
+  };
+}
+
+export type PrivacyEditorController = ReturnType<typeof usePrivacyEditor>;
+
+function PrivacyEditorView({
+  controller,
+  standalone,
+}: {
+  controller: PrivacyEditorController;
+  standalone: boolean;
+}) {
+  const dict = useAdminDictionary();
+  const t = dict.settings.privacy;
+  const { data, loadError, body, dirty, saving, status, load, save, insertHeadings } = controller;
+
   if (loadError) {
     // No editor over an unknown file: saving an empty one would erase the policy.
     return (
@@ -139,23 +193,15 @@ export default function PrivacyEditor() {
 
   return (
     <div className="privacy-editor">
-      <DraftNotice
-        status={draft.status}
-        subject="privacy"
-        onDiscard={() => {
-          draft.discard();
-          setBody(data.body);
-          setDirty(false);
-          setStatus(null);
-        }}
-        onRestore={() => {
-          const value = draft.takeConflicting();
-          if (value === null) return;
-          setBody(value);
-          setDirty(true);
-        }}
-        onDismiss={draft.dismiss}
-      />
+      {standalone && (
+        <DraftNotice
+          status={controller.draftStatus}
+          subject="privacy"
+          onDiscard={controller.discardDraft}
+          onRestore={controller.restoreDraft}
+          onDismiss={controller.dismissDraft}
+        />
+      )}
 
       <div className="privacy-editor__grid">
         <div className="privacy-editor__facts">
@@ -194,23 +240,22 @@ export default function PrivacyEditor() {
                     {t.view}
                   </a>
                 )}
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-primary admin-btn-sm"
-                  onClick={save}
-                  disabled={!dirty || saving}
-                >
-                  {saving ? dict.common.saving : t.save}
-                </button>
+                {standalone && (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-primary admin-btn-sm"
+                    onClick={save}
+                    disabled={!dirty || saving}
+                  >
+                    {saving ? dict.common.saving : t.save}
+                  </button>
+                )}
               </div>
             </div>
             <textarea
               id="privacy-body"
               value={body}
-              onChange={(e) => {
-                setBody(e.target.value);
-                setDirty(true);
-              }}
+              onChange={(e) => controller.setBody(e.target.value)}
               rows={14}
               placeholder={t.bodyPlaceholder}
             />
@@ -223,7 +268,10 @@ export default function PrivacyEditor() {
               })}
             </p>
             {status && (
-              <span className={`save-message ${status.kind}`} role="status">
+              <span
+                className={`save-message ${status.kind}`}
+                role={status.kind === 'error' ? 'alert' : 'status'}
+              >
                 {status.message}
               </span>
             )}
@@ -232,4 +280,15 @@ export default function PrivacyEditor() {
       </div>
     </div>
   );
+}
+
+function StandalonePrivacyEditor() {
+  const controller = usePrivacyEditor(true);
+  useUnsavedGuard(controller.dirty);
+  return <PrivacyEditorView controller={controller} standalone />;
+}
+
+export default function PrivacyEditor({ controller }: { controller?: PrivacyEditorController }) {
+  if (controller) return <PrivacyEditorView controller={controller} standalone={false} />;
+  return <StandalonePrivacyEditor />;
 }

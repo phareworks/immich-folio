@@ -53,7 +53,7 @@ describe('AssetPicker', () => {
   it('shows the tab it is on when an older request answers last', async () => {
     render(<AssetPicker onSelect={() => {}} onClose={() => {}} />);
     // Opens on Favorites; the operator switches to All Photos before it loads.
-    fireEvent.click(screen.getByRole('button', { name: /All Photos/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /All Photos/ }));
 
     await net.answer('favorites=false', { assets: [asset('a1', 'all.jpg')], nextPage: null });
     await net.answer('favorites=true', { assets: [asset('f1', 'fav.jpg')], nextPage: null });
@@ -64,7 +64,7 @@ describe('AssetPicker', () => {
 
   it('keeps the spinner until the current request answers', async () => {
     render(<AssetPicker onSelect={() => {}} onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: /All Photos/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /All Photos/ }));
 
     // The stale Favorites answer must not end the All Photos loading state.
     await net.answer('favorites=true', { assets: [asset('f1', 'fav.jpg')], nextPage: null });

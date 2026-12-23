@@ -39,7 +39,7 @@ describe('AssetPicker load errors', () => {
         : json({ assets: [], nextPage: null }),
     );
     render(<AssetPicker onSelect={() => {}} onClose={() => {}} enableAlbumSelection />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Albums' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Albums' }));
     expect(await screen.findByText('Could not load (HTTP 500): disk full.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Select Album' })).toBeNull();
   });
