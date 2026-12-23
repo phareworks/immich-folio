@@ -2,10 +2,13 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { encodeProofBitmask, decodeProofBitmask } from '@/lib/proofing';
+import type { ProofClientUploadTarget, ProofComment } from '@/lib/proofSessions';
 import { useDictionary } from './I18nProvider';
 import { ProofingContext } from './useProofing';
 
 export { useProofing } from './useProofing';
+
+export type ProofFilterMode = 'all' | 'unreviewed' | 'book' | 'agreed' | 'needs-edit' | 'commented';
 
 /** What the server tells a client proofing page about its session. */
 export interface ProofSessionInit {
@@ -17,6 +20,17 @@ export interface ProofSessionInit {
   download: 'none' | 'selection' | 'album';
   /** ZIP downloads left, or null for unlimited. */
   downloadsRemaining: number | null;
+  /** Enable atomic PATCH /asset mutations & background sync polling. */
+  useAtomic?: boolean;
+  /** True when the session has configured collaborative reviewers. */
+  collaborative?: boolean;
+  reviewers?: string[];
+  activeReviewer?: string;
+  bookVotes?: Record<string, string[]>;
+  needsEdit?: string[];
+  comments?: Record<string, ProofComment[]>;
+  revision?: number;
+  uploadTargets?: ProofClientUploadTarget[];
 }
 
 export type ProofSaveState = 'idle' | 'saving' | 'saved' | 'error';
@@ -45,10 +59,34 @@ export interface ProofSessionState {
   countDownload: () => void;
   /** The ZIP route for this session. */
   archiveUrl: string;
+  token: string;
+  uploadTargets: ProofClientUploadTarget[];
+  /** Collaborative & extended curation fields */
+  collaborative: boolean;
+  reviewers: string[];
+  activeReviewer: string;
+  bookVotes: Record<string, string[]>;
+  needsEditSet: Set<string>;
+  comments: Record<string, ProofComment[]>;
+  filter: ProofFilterMode;
+  setFilter: (filter: ProofFilterMode) => void;
+  hasBookVote: (token: string, reviewer?: string) => boolean;
+  isAgreed: (token: string) => boolean;
+  isNeedsEdit: (token: string) => boolean;
+  getComments: (token: string) => ProofComment[];
+  matchesFilter: (token: string, filter?: ProofFilterMode) => boolean;
+  toggleBookVote: (token: string) => void;
+  toggleNeedsEdit: (token: string) => void;
+  addComment: (token: string, text: string) => Promise<boolean>;
+  deleteComment: (token: string, commentId: string) => Promise<boolean>;
+  switchReviewer: () => Promise<void>;
 }
 
-/** How long the selection may sit unsaved after the last heart. */
+/** How long the selection may sit unsaved after the last heart (legacy PUT mode). */
 const SAVE_DEBOUNCE_MS = 600;
+
+/** Background polling interval for collaborative sync when the tab is visible. */
+const POLL_INTERVAL_MS = 12_000;
 
 export interface ProofingContextType {
   favorites: Set<string>;
@@ -101,42 +139,83 @@ export function ProofingProvider({
   session?: ProofSessionInit;
 }) {
   const t = useDictionary();
+  const useAtomic = Boolean(sessionInit?.useAtomic || sessionInit?.collaborative);
+  const activeReviewer = sessionInit?.activeReviewer ?? '';
+  const reviewers = sessionInit?.reviewers ?? [];
+  const collaborative = Boolean(sessionInit?.collaborative && reviewers.length > 0);
+
   // A session's selection comes from the server, so it can be rendered on the
   // first pass; the anonymous mode hydrates from the browser in an effect below.
   const [favorites, setFavorites] = useState<Set<string>>(
     () => new Set(sessionInit?.selected ?? []),
   );
+  const [bookVotes, setBookVotes] = useState<Record<string, string[]>>(
+    () => sessionInit?.bookVotes ?? {},
+  );
+  const [needsEditSet, setNeedsEditSet] = useState<Set<string>>(
+    () => new Set(sessionInit?.needsEdit ?? []),
+  );
+  const [comments, setComments] = useState<Record<string, ProofComment[]>>(
+    () => sessionInit?.comments ?? {},
+  );
+  const [filter, setFilterState] = useState<ProofFilterMode>('all');
   const [saveState, setSaveState] = useState<ProofSaveState>('idle');
   const [submitted, setSubmitted] = useState(Boolean(sessionInit?.submitted));
+
   /**
-   * Edits made vs. edits the server has confirmed. A counter rather than a
-   * dirty flag, so a heart clicked while a save is in flight is not marked
-   * saved by that earlier request.
+   * Edits made vs. edits the server has confirmed (legacy PUT mode).
    */
   const [edits, setEdits] = useState(0);
   const editsRef = useRef(0);
   const savedEdits = useRef(0);
-  /** `savedEdits` for rendering: what makes `unsaved` clear once a save lands. */
   const [savedEditsShown, setSavedEditsShown] = useState(0);
-  /**
-   * Starts from the page load and counts down with each download started here,
-   * so the dialog does not keep offering a download the limit has used up.
-   */
   const [downloadsRemaining, setDownloadsRemaining] = useState(
     sessionInit?.downloadsRemaining ?? null,
   );
+  const revisionRef = useRef<number>(sessionInit?.revision ?? 0);
+  /** Tracks per-asset in-flight PATCH requests so polling never clobbers optimistic state. */
+  const inFlightAssetsRef = useRef<Map<string, number>>(new Map());
+  const [inFlightCount, setInFlightCount] = useState(0);
+
   useEffect(() => {
     editsRef.current = edits;
   }, [edits]);
-  /** The selection as the save callbacks see it; kept current by the effect below. */
+
   const favoritesRef = useRef(favorites);
   useEffect(() => {
     favoritesRef.current = favorites;
   }, [favorites]);
-  const [isFilterActive, setIsFilterActive] = useState(false);
+
+  const bookVotesRef = useRef(bookVotes);
+  useEffect(() => {
+    bookVotesRef.current = bookVotes;
+  }, [bookVotes]);
+
+  const needsEditRef = useRef(needsEditSet);
+  useEffect(() => {
+    needsEditRef.current = needsEditSet;
+  }, [needsEditSet]);
+
+  const commentsRef = useRef(comments);
+  useEffect(() => {
+    commentsRef.current = comments;
+  }, [comments]);
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [mergedProofCount, setMergedProofCount] = useState(0);
   const dismissMergedNotice = useCallback(() => setMergedProofCount(0), []);
+
+  const isFilterActive = filter !== 'all';
+  const setIsFilterActive: React.Dispatch<React.SetStateAction<boolean>> = useCallback((action) => {
+    setFilterState((prev) => {
+      const nextBool = typeof action === 'function' ? action(prev !== 'all') : action;
+      return nextBool ? (prev === 'all' ? 'book' : prev) : 'all';
+    });
+  }, []);
+
+  const setFilter = useCallback((next: ProofFilterMode) => {
+    setFilterState(next);
+  }, []);
 
   const legacyStorageKey = `folio_fav_${albumName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   const storageKey = storageId
@@ -149,9 +228,7 @@ export function ProofingProvider({
     return () => window.clearTimeout(timer);
   }, [mergedProofCount]);
 
-  // Hydrate from localStorage and URL query params on mount. This has to stay in
-  // an effect: both sources are browser-only, so reading them during render would
-  // break SSR and produce a hydration mismatch.
+  // Hydrate from localStorage and URL query params on mount (anonymous mode only).
   useEffect(() => {
     if (sessionInit) return;
     try {
@@ -161,7 +238,7 @@ export function ProofingProvider({
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          parsed.forEach((t) => initialSet.add(t));
+          parsed.forEach((tok) => initialSet.add(tok));
         }
       } else if (storageId) {
         // One-time migration from the name-based legacy key: only carry over
@@ -182,7 +259,6 @@ export function ProofingProvider({
         }
       }
 
-      // Check URL query param ?proof=...
       const urlParams = new URLSearchParams(window.location.search);
       const proofCode = urlParams.get('proof');
       let mergedCount = 0;
@@ -202,11 +278,7 @@ export function ProofingProvider({
         }
       }
 
-      // Mount-time hydration from an external store, not a render cascade:
-      // the state lands in the same commit and never re-triggers this effect.
-      // localStorage and the URL only exist on the client, so this cannot be
-      // read during render without a hydration mismatch.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time hydration from browser stores
       setFavorites(initialSet);
       if (mergedCount > 0) {
         setMergedProofCount(mergedCount);
@@ -218,7 +290,7 @@ export function ProofingProvider({
 
   const sessionToken = sessionInit?.token;
 
-  /** Send the current selection, in album order. Resolves to success. */
+  /** Legacy full-array save (used when useAtomic is false). */
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (!sessionToken) return true;
     const version = editsRef.current;
@@ -231,7 +303,6 @@ export function ProofingProvider({
         body: JSON.stringify({ assets: selected }),
       });
       if (res.status === 409) {
-        // Submitted from another tab or device: show the locked state here too.
         setSubmitted(true);
         setSaveState('saved');
         return false;
@@ -239,7 +310,6 @@ export function ProofingProvider({
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       savedEdits.current = Math.max(savedEdits.current, version);
       setSavedEditsShown(savedEdits.current);
-      // A heart clicked while this request was in flight has its own save queued.
       if (editsRef.current <= savedEdits.current) setSaveState('saved');
       return true;
     } catch {
@@ -248,17 +318,14 @@ export function ProofingProvider({
     }
   }, [sessionToken, albumTokens]);
 
-  // Debounced autosave: a burst of hearts becomes one request.
   useEffect(() => {
-    if (!sessionToken || edits <= savedEdits.current) return;
+    if (!sessionToken || useAtomic || edits <= savedEdits.current) return;
     const timer = setTimeout(() => void saveNow(), SAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [edits, sessionToken, saveNow]);
+  }, [edits, sessionToken, useAtomic, saveNow]);
 
-  // Leaving with an unsaved heart: send it anyway. keepalive lets the request
-  // outlive the page, which a normal fetch in `pagehide` would not.
   useEffect(() => {
-    if (!sessionToken) return;
+    if (!sessionToken || useAtomic) return;
     const flush = () => {
       if (editsRef.current <= savedEdits.current) return;
       const selected = albumTokens.filter((token) => favoritesRef.current.has(token));
@@ -271,11 +338,312 @@ export function ProofingProvider({
     };
     window.addEventListener('pagehide', flush);
     return () => window.removeEventListener('pagehide', flush);
-  }, [sessionToken, albumTokens]);
+  }, [sessionToken, useAtomic, albumTokens]);
+
+  /** Background visibility-aware polling for concurrent reviewer updates. */
+  useEffect(() => {
+    if (!sessionToken || !useAtomic || submitted) return;
+    let cancelled = false;
+    let lastPollAt = Date.now();
+
+    const poll = async () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      lastPollAt = Date.now();
+      try {
+        const res = await fetch(
+          `/api/proof/${encodeURIComponent(sessionToken)}/state?since=${revisionRef.current}`,
+          { cache: 'no-store' },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          unchanged?: boolean;
+          revision?: number;
+          selection?: string[];
+          bookVotes?: Record<string, string[]>;
+          needsEdit?: string[];
+          comments?: Record<string, ProofComment[]>;
+          submitted?: boolean;
+        };
+        if (data.unchanged) return;
+        if (typeof data.revision === 'number') {
+          revisionRef.current = Math.max(revisionRef.current, data.revision);
+        }
+        if (data.submitted) {
+          setSubmitted(true);
+        }
+
+        const inflight = inFlightAssetsRef.current;
+        if (data.bookVotes) {
+          const remoteVotes = data.bookVotes;
+          setBookVotes((prev) => {
+            const merged: Record<string, string[]> = { ...remoteVotes };
+            for (const tok of inflight.keys()) {
+              if (prev[tok]) merged[tok] = prev[tok];
+              else delete merged[tok];
+            }
+            return merged;
+          });
+        }
+        if (data.selection) {
+          const remoteFavs = new Set(data.selection);
+          setFavorites((prev) => {
+            const merged = new Set(remoteFavs);
+            for (const tok of inflight.keys()) {
+              if (prev.has(tok)) merged.add(tok);
+              else merged.delete(tok);
+            }
+            return merged;
+          });
+        }
+        if (data.needsEdit) {
+          const remoteEdit = new Set(data.needsEdit);
+          setNeedsEditSet((prev) => {
+            const merged = new Set(remoteEdit);
+            for (const tok of inflight.keys()) {
+              if (prev.has(tok)) merged.add(tok);
+              else merged.delete(tok);
+            }
+            return merged;
+          });
+        }
+        if (data.comments) {
+          const remoteComments = data.comments;
+          setComments((prev) => {
+            const merged: Record<string, ProofComment[]> = { ...remoteComments };
+            for (const tok of inflight.keys()) {
+              if (prev[tok]) merged[tok] = prev[tok];
+              else delete merged[tok];
+            }
+            return merged;
+          });
+        }
+      } catch {
+        // Silent retry on next poll interval
+      }
+    };
+
+    const interval = setInterval(() => void poll(), POLL_INTERVAL_MS);
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastPollAt > 5000) {
+        void poll();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [sessionToken, useAtomic, submitted]);
+
+  /** Send an atomic PATCH /api/proof/:token/asset mutation with optimistic reconciliation. */
+  const sendAssetPatch = useCallback(
+    async (
+      assetToken: string,
+      payload: Record<string, unknown>,
+      rollback: () => void,
+    ): Promise<boolean> => {
+      if (!sessionToken || submitted) return false;
+      inFlightAssetsRef.current.set(
+        assetToken,
+        (inFlightAssetsRef.current.get(assetToken) ?? 0) + 1,
+      );
+      setInFlightCount((n) => n + 1);
+      setSaveState('saving');
+
+      try {
+        const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/asset`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ assetToken, ...payload }),
+        });
+
+        if (res.status === 409) {
+          setSubmitted(true);
+          setSaveState('saved');
+          rollback();
+          return false;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = (await res.json()) as {
+          revision?: number;
+          bookVotes?: string[];
+          needsEdit?: boolean;
+          comments?: ProofComment[];
+        };
+        if (typeof data.revision === 'number') {
+          revisionRef.current = Math.max(revisionRef.current, data.revision);
+        }
+
+        const remainingForAsset = (inFlightAssetsRef.current.get(assetToken) ?? 1) - 1;
+        if (remainingForAsset <= 0) {
+          inFlightAssetsRef.current.delete(assetToken);
+          // Reconcile authoritative server state for this asset when no newer edit is pending.
+          if (Array.isArray(data.bookVotes)) {
+            const votes = data.bookVotes;
+            setBookVotes((prev) => {
+              const next = { ...prev };
+              if (votes.length > 0) next[assetToken] = votes;
+              else delete next[assetToken];
+              return next;
+            });
+            setFavorites((prev) => {
+              const next = new Set(prev);
+              if (votes.length > 0) next.add(assetToken);
+              else next.delete(assetToken);
+              return next;
+            });
+          }
+          if (typeof data.needsEdit === 'boolean') {
+            const flag = data.needsEdit;
+            setNeedsEditSet((prev) => {
+              const next = new Set(prev);
+              if (flag) next.add(assetToken);
+              else next.delete(assetToken);
+              return next;
+            });
+          }
+          if (Array.isArray(data.comments)) {
+            const list = data.comments;
+            setComments((prev) => {
+              const next = { ...prev };
+              if (list.length > 0) next[assetToken] = list;
+              else delete next[assetToken];
+              return next;
+            });
+          }
+        } else {
+          inFlightAssetsRef.current.set(assetToken, remainingForAsset);
+        }
+
+        setInFlightCount((n) => {
+          const next = Math.max(0, n - 1);
+          if (next === 0) setSaveState('saved');
+          return next;
+        });
+        return true;
+      } catch {
+        const remainingForAsset = (inFlightAssetsRef.current.get(assetToken) ?? 1) - 1;
+        if (remainingForAsset <= 0) inFlightAssetsRef.current.delete(assetToken);
+        else inFlightAssetsRef.current.set(assetToken, remainingForAsset);
+        setInFlightCount((n) => Math.max(0, n - 1));
+        rollback();
+        setSaveState('error');
+        return false;
+      }
+    },
+    [sessionToken, submitted],
+  );
+
+  const toggleBookVote = useCallback(
+    (token: string) => {
+      if (!sessionToken || submitted) return;
+      const prevVotes = bookVotesRef.current;
+      const prevFavs = favoritesRef.current;
+      const currentVoters = prevVotes[token] ?? [];
+      const voter = activeReviewer;
+      const currentlyVoted = voter ? currentVoters.includes(voter) : prevFavs.has(token);
+      const nextValue = !currentlyVoted;
+
+      setBookVotes((prev) => {
+        const list = prev[token] ?? [];
+        const nextList = nextValue
+          ? voter && !list.includes(voter)
+            ? [...list, voter]
+            : list
+          : voter
+            ? list.filter((r) => r !== voter)
+            : [];
+        const next = { ...prev };
+        if (nextList.length > 0) next[token] = nextList;
+        else delete next[token];
+        return next;
+      });
+      setFavorites((prev) => {
+        const next = new Set(prev);
+        const currentList = prevVotes[token] ?? [];
+        const hasAnyAfter = nextValue ? true : currentList.filter((r) => r !== voter).length > 0;
+        if (hasAnyAfter) next.add(token);
+        else next.delete(token);
+        return next;
+      });
+
+      void sendAssetPatch(token, { op: 'toggleBookVote', value: nextValue }, () => {
+        setBookVotes(prevVotes);
+        setFavorites(prevFavs);
+      });
+    },
+    [sessionToken, submitted, activeReviewer, sendAssetPatch],
+  );
+
+  const toggleNeedsEdit = useCallback(
+    (token: string) => {
+      if (!sessionToken || submitted) return;
+      const prev = needsEditRef.current;
+      const nextValue = !prev.has(token);
+      setNeedsEditSet((cur) => {
+        const next = new Set(cur);
+        if (nextValue) next.add(token);
+        else next.delete(token);
+        return next;
+      });
+      void sendAssetPatch(token, { op: 'toggleNeedsEdit', value: nextValue }, () => {
+        setNeedsEditSet(prev);
+      });
+    },
+    [sessionToken, submitted, sendAssetPatch],
+  );
+
+  const addComment = useCallback(
+    async (token: string, text: string): Promise<boolean> => {
+      const trimmed = text.trim();
+      if (!sessionToken || submitted || !trimmed) return false;
+      const prev = commentsRef.current;
+      const tempComment: ProofComment = {
+        id: `pending-${Date.now()}`,
+        author: activeReviewer,
+        text: trimmed,
+        createdAt: new Date().toISOString(),
+      };
+      setComments((cur) => ({
+        ...cur,
+        [token]: [...(cur[token] ?? []), tempComment],
+      }));
+      return sendAssetPatch(token, { op: 'addComment', text: trimmed }, () => {
+        setComments(prev);
+      });
+    },
+    [sessionToken, submitted, activeReviewer, sendAssetPatch],
+  );
+
+  const deleteComment = useCallback(
+    async (token: string, commentId: string): Promise<boolean> => {
+      if (!sessionToken || submitted) return false;
+      const prev = commentsRef.current;
+      setComments((cur) => {
+        const list = (cur[token] ?? []).filter((c) => c.id !== commentId);
+        const next = { ...cur };
+        if (list.length > 0) next[token] = list;
+        else delete next[token];
+        return next;
+      });
+      return sendAssetPatch(token, { op: 'deleteComment', commentId }, () => {
+        setComments(prev);
+      });
+    },
+    [sessionToken, submitted, sendAssetPatch],
+  );
+
+  const switchReviewer = useCallback(async () => {
+    if (!sessionToken) return;
+    await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/auth`, { method: 'DELETE' });
+    window.location.reload();
+  }, [sessionToken]);
 
   const submit = useCallback(async (): Promise<boolean> => {
     if (!sessionToken) return false;
-    if (editsRef.current > savedEdits.current && !(await saveNow())) return false;
+    if (!useAtomic && editsRef.current > savedEdits.current && !(await saveNow())) return false;
     try {
       const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/submit`, {
         method: 'POST',
@@ -287,7 +655,7 @@ export function ProofingProvider({
       setSaveState('error');
       return false;
     }
-  }, [sessionToken, saveNow]);
+  }, [sessionToken, useAtomic, saveNow]);
 
   const refreshSession = useCallback(async (): Promise<void> => {
     if (!sessionToken) return;
@@ -312,9 +680,43 @@ export function ProofingProvider({
     }
   }, [sessionToken]);
 
+  const retrySave = useCallback(async (): Promise<boolean> => {
+    if (!sessionToken) return true;
+    if (!useAtomic) return saveNow();
+    setSaveState('saving');
+    try {
+      const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/state`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as {
+        revision?: number;
+        selection?: string[];
+        bookVotes?: Record<string, string[]>;
+        needsEdit?: string[];
+        comments?: Record<string, ProofComment[]>;
+        submitted?: boolean;
+      };
+      if (typeof data.revision === 'number') {
+        revisionRef.current = Math.max(revisionRef.current, data.revision);
+      }
+      if (typeof data.submitted === 'boolean') {
+        setSubmitted(data.submitted);
+      }
+      if (data.bookVotes) setBookVotes(data.bookVotes);
+      if (data.selection) setFavorites(new Set(data.selection));
+      if (data.needsEdit) setNeedsEditSet(new Set(data.needsEdit));
+      if (data.comments) setComments(data.comments);
+      setSaveState('saved');
+      return true;
+    } catch {
+      setSaveState('error');
+      return false;
+    }
+  }, [sessionToken, useAtomic, saveNow]);
+
   /** A session edit: counted for autosave, refused once submitted. */
   const editSelection = (update: (prev: Set<string>) => Set<string>) => {
-    // A submitted selection is the photographer's to reopen, not the client's.
     if (submitted) return;
     setEdits((n) => n + 1);
     setFavorites(update);
@@ -322,6 +724,10 @@ export function ProofingProvider({
 
   const toggleFavorite = (token: string) => {
     if (sessionInit) {
+      if (useAtomic) {
+        toggleBookVote(token);
+        return;
+      }
       editSelection((prev) => {
         const next = new Set(prev);
         if (next.has(token)) next.delete(token);
@@ -350,6 +756,7 @@ export function ProofingProvider({
 
   const clearFavorites = () => {
     if (sessionInit) {
+      if (useAtomic) return;
       editSelection(() => new Set());
       return;
     }
@@ -398,6 +805,69 @@ export function ProofingProvider({
     );
   };
 
+  const hasBookVote = useCallback(
+    (token: string, reviewer?: string) => {
+      const votes = bookVotes[token];
+      if (votes && votes.length > 0) {
+        const who = reviewer ?? activeReviewer;
+        return who ? votes.includes(who) : true;
+      }
+      // Fallback for legacy single-client selections without explicit bookVotes
+      return !collaborative && !reviewer && favorites.has(token);
+    },
+    [bookVotes, activeReviewer, collaborative, favorites],
+  );
+
+  const isAgreed = useCallback(
+    (token: string) => {
+      if (reviewers.length < 2) return false;
+      const votes = bookVotes[token] ?? [];
+      return reviewers.every((r) => votes.includes(r));
+    },
+    [reviewers, bookVotes],
+  );
+
+  const isNeedsEdit = useCallback((token: string) => needsEditSet.has(token), [needsEditSet]);
+
+  const getComments = useCallback((token: string) => comments[token] ?? [], [comments]);
+
+  const matchesFilter = useCallback(
+    (token: string, target: ProofFilterMode = filter): boolean => {
+      switch (target) {
+        case 'all':
+          return true;
+        case 'book':
+          return favorites.has(token) || (bookVotes[token]?.length ?? 0) > 0;
+        case 'agreed':
+          return isAgreed(token);
+        case 'needs-edit':
+          return needsEditSet.has(token);
+        case 'commented':
+          return (comments[token]?.length ?? 0) > 0;
+        case 'unreviewed': {
+          const votedByMe = hasBookVote(token);
+          const flagged = needsEditSet.has(token);
+          const assetComments = comments[token] ?? [];
+          const hasComment = collaborative
+            ? assetComments.some((c) => c.author === activeReviewer)
+            : assetComments.length > 0;
+          return !votedByMe && !flagged && !hasComment;
+        }
+      }
+    },
+    [
+      filter,
+      favorites,
+      bookVotes,
+      isAgreed,
+      needsEditSet,
+      comments,
+      hasBookVote,
+      collaborative,
+      activeReviewer,
+    ],
+  );
+
   return (
     <ProofingContext.Provider
       value={{
@@ -420,16 +890,36 @@ export function ProofingProvider({
         session: sessionInit
           ? {
               saveState,
-              unsaved: edits > savedEditsShown,
+              unsaved: useAtomic ? inFlightCount > 0 : edits > savedEditsShown,
               submitted,
               submit,
-              retrySave: saveNow,
+              retrySave,
               refreshSession,
               download: sessionInit.download,
               downloadsRemaining,
               countDownload: () =>
                 setDownloadsRemaining((n) => (n === null ? null : Math.max(0, n - 1))),
               archiveUrl: `/api/proof/${encodeURIComponent(sessionInit.token)}/archive`,
+              token: sessionInit.token,
+              uploadTargets: sessionInit.uploadTargets ?? [],
+              collaborative,
+              reviewers,
+              activeReviewer,
+              bookVotes,
+              needsEditSet,
+              comments,
+              filter,
+              setFilter,
+              hasBookVote,
+              isAgreed,
+              isNeedsEdit,
+              getComments,
+              matchesFilter,
+              toggleBookVote,
+              toggleNeedsEdit,
+              addComment,
+              deleteComment,
+              switchReviewer,
             }
           : undefined,
       }}

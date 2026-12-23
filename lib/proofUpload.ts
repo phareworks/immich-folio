@@ -1,0 +1,300 @@
+/**
+ * Server-only Immich Shared-Link upload helper for collaborative proofing.
+ *
+ * Keeps IMMICH_API_KEY strictly read-only and never modifies the photographer's
+ * primary album: all uploads authenticate exclusively with a scoped Immich
+ * shared-link `key` or `slug` (`allowUpload: true`) pointing at a dedicated
+ * contributor album.
+ */
+
+import { getConfig } from './config';
+import { isUuid } from './uuid';
+
+export const MAX_PROOF_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB per file
+
+const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{3,128}$/;
+const BARE_SHARE_KEY_RE = /^[A-Za-z0-9_-]{12,128}$/;
+
+const ALLOWED_EXTENSIONS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.heic',
+  '.heif',
+  '.avif',
+  '.gif',
+  '.tif',
+  '.tiff',
+  '.dng',
+  '.mp4',
+  '.mov',
+  '.m4v',
+  '.webm',
+]);
+
+export type ShareCredential = { kind: 'key' | 'slug'; value: string };
+
+export interface ResolvedShareAlbum {
+  albumId: string;
+  albumName: string;
+  allowUpload: boolean;
+  shareKey?: string;
+  shareSlug?: string;
+}
+
+export interface ShareUploadResult {
+  assetId: string;
+  status: 'created' | 'duplicate';
+}
+
+export class ProofUploadError extends Error {
+  constructor(
+    public readonly statusCode: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ProofUploadError';
+  }
+}
+
+/**
+ * Parse a user-supplied Immich shared link URL (e.g. `https://immich.../share/<key>`
+ * or `/s/<slug>`) or bare share key into `{ kind, value }`.
+ */
+export function parseImmichShareInput(raw: string): ShareCredential | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 512) return null;
+
+  if (trimmed.includes('://') || trimmed.startsWith('/')) {
+    try {
+      const url = trimmed.startsWith('/') ? new URL(trimmed, 'http://localhost') : new URL(trimmed);
+
+      const queryKey = url.searchParams.get('key');
+      if (queryKey && SHARE_TOKEN_RE.test(queryKey)) {
+        return { kind: 'key', value: queryKey };
+      }
+      const querySlug = url.searchParams.get('slug');
+      if (querySlug && SHARE_TOKEN_RE.test(querySlug)) {
+        return { kind: 'slug', value: querySlug };
+      }
+
+      const parts = url.pathname.split('/').filter(Boolean);
+      const shareIdx = parts.findIndex((seg) => seg === 'share');
+      if (shareIdx >= 0 && parts[shareIdx + 1] && SHARE_TOKEN_RE.test(parts[shareIdx + 1])) {
+        return { kind: 'key', value: parts[shareIdx + 1] };
+      }
+      const slugIdx = parts.findIndex((seg) => seg === 's');
+      if (slugIdx >= 0 && parts[slugIdx + 1] && SHARE_TOKEN_RE.test(parts[slugIdx + 1])) {
+        return { kind: 'slug', value: parts[slugIdx + 1] };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  if (BARE_SHARE_KEY_RE.test(trimmed)) {
+    return { kind: 'key', value: trimmed };
+  }
+  return null;
+}
+
+/**
+ * Validate file size and photo/video type before forwarding to Immich.
+ * Note: mobile Safari frequently leaves `mimeType` blank on `.heic` files,
+ * so extension checks are essential alongside safe MIME checks.
+ */
+export function isAllowedUploadFile(filename: string, mimeType: string, size: number): boolean {
+  if (!Number.isFinite(size) || size <= 0 || size > MAX_PROOF_UPLOAD_BYTES) return false;
+  const mime = mimeType.trim().toLowerCase();
+  if (mime === 'image/svg+xml' || mime.includes('svg')) return false;
+
+  const dot = filename.lastIndexOf('.');
+  const ext = dot >= 0 ? filename.slice(dot).toLowerCase() : '';
+  if (ext && ALLOWED_EXTENSIONS.has(ext)) return true;
+
+  return mime.startsWith('image/') || mime.startsWith('video/');
+}
+
+function shareQueryString(cred: ShareCredential): string {
+  return `${cred.kind}=${encodeURIComponent(cred.value)}`;
+}
+
+function immichApiBase(): string {
+  const apiUrl = getConfig().immich.apiUrl;
+  if (!apiUrl) {
+    throw new ProofUploadError(503, 'Immich API URL is not configured.');
+  }
+  return apiUrl;
+}
+
+interface ImmichSharedLinkMeResponse {
+  type?: string;
+  allowUpload?: boolean;
+  album?: {
+    id?: string;
+    albumName?: string;
+  } | null;
+}
+
+/**
+ * Resolve an Immich shared link via `/shared-links/me` without sending the
+ * global `x-api-key`, and verify it points to an album with uploads enabled.
+ */
+export async function resolveImmichShareLink(
+  cred: ShareCredential,
+  fetchFn: typeof fetch = fetch,
+): Promise<ResolvedShareAlbum> {
+  const base = immichApiBase();
+  const url = `${base}/shared-links/me?${shareQueryString(cred)}`;
+
+  let res: Response;
+  try {
+    res = await fetchFn(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    throw new ProofUploadError(
+      502,
+      `Could not reach Immich to verify shared link: ${(err as Error).message}`,
+    );
+  }
+
+  if (res.status === 401 || res.status === 403 || res.status === 404) {
+    throw new ProofUploadError(400, 'Immich rejected that shared link or it is password-locked.');
+  }
+  if (!res.ok) {
+    throw new ProofUploadError(502, `Immich returned HTTP ${res.status} for shared link.`);
+  }
+
+  const data = (await res.json()) as ImmichSharedLinkMeResponse;
+  if (data.type !== 'ALBUM' || !data.album?.id || !isUuid(data.album.id)) {
+    throw new ProofUploadError(400, 'Shared link must point to a specific Immich album.');
+  }
+  if (data.allowUpload !== true) {
+    throw new ProofUploadError(
+      400,
+      'Uploads are disabled on that Immich shared link. Enable "Allow upload" in Immich first.',
+    );
+  }
+
+  return {
+    albumId: data.album.id,
+    albumName: data.album.albumName?.trim() || 'Shared Album',
+    allowUpload: true,
+    ...(cred.kind === 'key' ? { shareKey: cred.value } : { shareSlug: cred.value }),
+  };
+}
+
+interface ImmichUploadResponse {
+  id?: string;
+  status?: string;
+}
+
+/**
+ * Proxy one photo/video into an Immich album using ONLY the scoped shared-link
+ * credential (`?key=` or `?slug=`), never passing `x-api-key`.
+ */
+export async function uploadFileViaShareLink(
+  options: {
+    shareKey?: string;
+    shareSlug?: string;
+    albumId: string;
+    file: File;
+    reviewer: string;
+    sessionId: string;
+    lastModified?: number;
+  },
+  fetchFn: typeof fetch = fetch,
+): Promise<ShareUploadResult> {
+  const cred: ShareCredential | null = options.shareKey
+    ? { kind: 'key', value: options.shareKey }
+    : options.shareSlug
+      ? { kind: 'slug', value: options.shareSlug }
+      : null;
+
+  if (!cred) {
+    throw new ProofUploadError(403, 'Upload link credentials are not configured for this album.');
+  }
+
+  const filename = options.file.name || 'photo.jpg';
+  if (!isAllowedUploadFile(filename, options.file.type || '', options.file.size)) {
+    throw new ProofUploadError(
+      options.file.size > MAX_PROOF_UPLOAD_BYTES ? 413 : 400,
+      'Unsupported file type or file exceeds 100 MB limit.',
+    );
+  }
+
+  const base = immichApiBase();
+  const qs = shareQueryString(cred);
+  const mtimeMs =
+    Number.isFinite(options.lastModified) && (options.lastModified ?? 0) > 0
+      ? Number(options.lastModified)
+      : Number.isFinite(options.file.lastModified) && options.file.lastModified > 0
+        ? options.file.lastModified
+        : Date.now();
+  const isoTime = new Date(mtimeMs).toISOString();
+
+  const form = new FormData();
+  form.set('assetData', options.file, filename);
+  form.set('fileCreatedAt', isoTime);
+  form.set('fileModifiedAt', isoTime);
+
+  let uploadRes: Response;
+  try {
+    uploadRes = await fetchFn(`${base}/assets?${qs}`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: form,
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (err) {
+    throw new ProofUploadError(502, `Immich upload failed: ${(err as Error).message}`);
+  }
+
+  if (uploadRes.status === 401 || uploadRes.status === 403) {
+    throw new ProofUploadError(403, 'Immich rejected the upload link for this album.');
+  }
+  if (!uploadRes.ok) {
+    throw new ProofUploadError(502, `Immich upload failed with HTTP ${uploadRes.status}.`);
+  }
+
+  const uploaded = (await uploadRes.json()) as ImmichUploadResponse;
+  if (!uploaded.id || !isUuid(uploaded.id)) {
+    throw new ProofUploadError(502, 'Immich returned an invalid asset ID.');
+  }
+  const status: 'created' | 'duplicate' = uploaded.status === 'duplicate' ? 'duplicate' : 'created';
+
+  // Ensure the asset is linked to the contributor album (also handles duplicates).
+  try {
+    const albumRes = await fetchFn(
+      `${base}/albums/${encodeURIComponent(options.albumId)}/assets?${qs}`,
+      {
+        method: 'PUT',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ids: [uploaded.id] }),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!albumRes.ok && albumRes.status !== 401 && albumRes.status !== 403) {
+      throw new ProofUploadError(
+        502,
+        `Could not link uploaded photo to contributor album (HTTP ${albumRes.status}).`,
+      );
+    }
+  } catch (err) {
+    if (err instanceof ProofUploadError) throw err;
+    throw new ProofUploadError(
+      502,
+      `Could not link uploaded photo to contributor album: ${(err as Error).message}`,
+    );
+  }
+
+  return { assetId: uploaded.id, status };
+}

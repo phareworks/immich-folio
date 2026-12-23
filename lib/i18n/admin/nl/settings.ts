@@ -136,6 +136,9 @@ export const settings: AdminDictionary['settings'] = {
     proofingEmailPlaceholder: 'Standaard het contactadres uit de voettekst',
     proofingEmailHint:
       'Waar “E-mail naar de fotograaf sturen” een selectie naartoe stuurt. Valt terug op het contactadres uit de voettekst; als geen van beide is ingesteld, wordt de knop verborgen.',
+    proofingGuestUploads: 'Gast-uploads',
+    proofingGuestUploadsDesc:
+      'Sta gasten toe om eigen foto’s te uploaden naar aparte gedeelde Immich-albums (standaard uitgeschakeld)',
 
     privacyGroup: 'Wat bezoekers over je te weten komen',
     privacyGroupDesc: 'Wat elke foto prijsgeeft, en wat er over een bezoek wordt geteld.',

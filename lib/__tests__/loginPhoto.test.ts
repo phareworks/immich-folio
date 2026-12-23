@@ -101,7 +101,7 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     transitions: true,
     scrollToTop: true,
     analytics: false,
-    proofing: { enabled: false, allowMailto: false },
+    proofing: { enabled: false, allowMailto: false, allowGuestUploads: false },
     aboutEnabled: false,
     zoom: false,
     albumOverrides: {},

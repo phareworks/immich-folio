@@ -121,6 +121,8 @@ export const settings = {
     proofingEmailPlaceholder: '默认使用页脚联系邮箱',
     proofingEmailHint:
       '点击“发送邮件给摄影师”时的收件地址。未设置时回退至页脚邮箱；两者均为空时隐藏该按钮。',
+    proofingGuestUploads: '访客上传',
+    proofingGuestUploadsDesc: '允许选片访客将照片上传到独立的 Immich 共享链接相册（默认关闭）',
 
     privacyGroup: '向访客展示的信息',
     privacyGroupDesc: '每张照片公开的元数据，以及记录的访问统计。',

@@ -29,7 +29,9 @@ export type ShortcutAvailability =
   /** Only where the album offers its originals. */
   | 'download'
   /** Only where the photo on screen can be zoomed (#467). */
-  | 'zoom';
+  | 'zoom'
+  /** Only inside a client proofing session (/proof/<token>). */
+  | 'proofing';
 
 /**
  * What a key does. Closed on purpose: the viewer switches over this union
@@ -47,6 +49,9 @@ export type LightboxAction =
   | 'zoomIn'
   | 'zoomOut'
   | 'zoomReset'
+  | 'toggleBookVote'
+  | 'toggleNeedsEdit'
+  | 'focusComment'
   | 'shortcutList';
 
 export interface ShortcutBinding {
@@ -77,6 +82,9 @@ export interface LightboxShortcut {
     | 'shortcutDownload'
     | 'shortcutZoom'
     | 'shortcutZoomReset'
+    | 'shortcutBookVote'
+    | 'shortcutNeedsEdit'
+    | 'shortcutComment'
     | 'shortcutList'
     | 'shortcutClose';
   availability: ShortcutAvailability;
@@ -143,6 +151,24 @@ export const LIGHTBOX_SHORTCUTS: readonly LightboxShortcut[] = [
     labelKey: 'shortcutZoomReset',
     availability: 'zoom',
     note: 'Back to the whole photo. Esc does the same before it closes the viewer.',
+  },
+  {
+    bindings: [{ display: 'B', eventKeys: ['b', 'B'], action: 'toggleBookVote' }],
+    labelKey: 'shortcutBookVote',
+    availability: 'proofing',
+    note: 'Only inside a client proofing session (/proof/<token>).',
+  },
+  {
+    bindings: [{ display: 'E', eventKeys: ['e', 'E'], action: 'toggleNeedsEdit' }],
+    labelKey: 'shortcutNeedsEdit',
+    availability: 'proofing',
+    note: 'Only inside a client proofing session (/proof/<token>).',
+  },
+  {
+    bindings: [{ display: 'N', eventKeys: ['n', 'N'], action: 'focusComment' }],
+    labelKey: 'shortcutComment',
+    availability: 'proofing',
+    note: 'Only inside a client proofing session (/proof/<token>).',
   },
   {
     // `h` is the escape hatch for layouts where `?` is awkward — and the one

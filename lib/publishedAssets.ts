@@ -51,7 +51,9 @@ import { isExpired, listSessions } from './proofSessions';
 /** A forced rebuild on a miss at most this often, so misses cannot hammer Immich. */
 const MIN_REBUILD_MS = 10_000;
 
-const CONTENT = path.join(process.cwd(), 'content');
+function contentDir(): string {
+  return path.join(process.cwd(), 'content');
+}
 const WATCHED = [
   'gallery.yaml',
   'settings.yaml',
@@ -66,6 +68,7 @@ let current: { assets: Set<string>; builtAt: number; stamp: string; startedAt: n
   null;
 let building: Promise<Set<string>> | null = null;
 let lastForcedAt = 0;
+let lastProofingSig: { mtimeMs: number; sig: string } | null = null;
 /**
  * Orders file checks and build starts. A set whose `startedAt` is above a
  * request's check read the files after that request did, and so answers for
@@ -88,15 +91,59 @@ async function aboutPortrait(): Promise<string | null> {
   }
 }
 
+/**
+ * Fingerprint for `proofing.json` covering only fields that affect asset
+ * publication (`id`, `albumId`, `contributorAlbums`, `expiresOn`), so per-asset
+ * votes and comments do not trigger a site-wide asset-set rebuild on every click.
+ */
+async function proofingStamp(filePath: string): Promise<string> {
+  let mtimeMs = 0;
+  try {
+    mtimeMs = (await fs.stat(filePath)).mtimeMs;
+  } catch {
+    lastProofingSig = null;
+    return '0';
+  }
+  if (lastProofingSig && lastProofingSig.mtimeMs === mtimeMs) {
+    return lastProofingSig.sig;
+  }
+  try {
+    const raw = await fs.readFile(filePath, 'utf-8');
+    const parsed = JSON.parse(raw) as {
+      sessions?: Array<{
+        id?: string;
+        albumId?: string;
+        expiresOn?: string;
+        contributorAlbums?: Array<{ albumId?: string }>;
+      }>;
+    };
+    if (!Array.isArray(parsed.sessions)) return String(mtimeMs);
+    const sig = parsed.sessions
+      .map((s) => {
+        const extra = (s.contributorAlbums ?? []).map((c) => c.albumId ?? '').join('+');
+        return `${s.id ?? ''}:${s.albumId ?? ''}:${extra}:${s.expiresOn ?? ''}`;
+      })
+      .sort()
+      .join(',');
+    lastProofingSig = { mtimeMs, sig };
+    return sig;
+  } catch {
+    return String(mtimeMs);
+  }
+}
+
 /** Modification times of everything the set is built from. */
 async function contentStamp(): Promise<string> {
+  const dir = contentDir();
   const times = await Promise.all(
-    WATCHED.map((name) =>
-      fs.stat(path.join(CONTENT, name)).then(
+    WATCHED.map((name) => {
+      const target = path.join(dir, name);
+      if (name === 'proofing.json') return proofingStamp(target);
+      return fs.stat(target).then(
         (st) => st.mtimeMs,
         () => 0,
-      ),
-    ),
+      );
+    }),
   );
   return times.join(':');
 }
@@ -161,7 +208,14 @@ async function build(): Promise<Set<string>> {
 
   // Open proofing links. Their albums are usually not published.
   const sessions = await listSessions().catch(() => []);
-  const proofAlbums = new Set(sessions.filter((s) => !isExpired(s)).map((s) => s.albumId));
+  const proofAlbums = new Set<string>();
+  for (const s of sessions) {
+    if (isExpired(s)) continue;
+    proofAlbums.add(s.albumId);
+    for (const extra of s.contributorAlbums ?? []) {
+      if (extra.albumId) proofAlbums.add(extra.albumId);
+    }
+  }
   await Promise.all(
     [...proofAlbums].map(async (id) => {
       const album = await immich.getProofingAlbum(id).catch(() => null);
@@ -198,6 +252,25 @@ function rebuild(): Promise<Set<string>> {
   return building;
 }
 
+const UPLOADED_ASSETS_KEY = Symbol.for('immich-folio.uploaded-proof-assets.v1');
+
+function uploadedAssetsSet(): Set<string> {
+  const holder = globalThis as unknown as Record<symbol, Set<string>>;
+  holder[UPLOADED_ASSETS_KEY] ??= new Set();
+  return holder[UPLOADED_ASSETS_KEY];
+}
+
+/**
+ * Register a freshly uploaded proofing asset immediately across all route
+ * module instances so thumbnail requests do not wait for MIN_REBUILD_MS.
+ */
+export function markPublishedAsset(assetId: string): void {
+  const set = uploadedAssetsSet();
+  if (set.size > 2000) set.clear();
+  set.add(assetId);
+  current?.assets.add(assetId);
+}
+
 /**
  * Whether the public site currently shows this asset anywhere.
  *
@@ -206,6 +279,7 @@ function rebuild(): Promise<Set<string>> {
  * unguessable either way. Once built, a stale set is kept through outages.
  */
 export async function isPublishedAsset(assetId: string): Promise<boolean> {
+  if (uploadedAssetsSet().has(assetId)) return true;
   const ttlMs = getConfig().cacheTtl * 1000;
   try {
     const checkedAt = ++clock;
@@ -243,5 +317,7 @@ export function resetPublishedAssetsForTest(): void {
   current = null;
   building = null;
   lastForcedAt = 0;
+  lastProofingSig = null;
   clock = 0;
+  uploadedAssetsSet().clear();
 }

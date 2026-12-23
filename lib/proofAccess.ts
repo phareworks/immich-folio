@@ -9,12 +9,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { immich, ImmichUnavailableError, type ImmichAsset } from './immich';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from './rate-limit';
-import { siteLockResponse } from './auth';
+import { getProofReviewerFromRequest, siteLockResponse } from './auth';
 import { decodeAssetId } from './tokens';
 import { findSessionByToken, isExpired, type ProofSession } from './proofSessions';
 
 export type ProofAccess =
-  { error: Response } | { session: ProofSession; albumName: string; assets: ImmichAsset[] };
+  | { error: Response }
+  | { session: ProofSession; albumName: string; assets: ImmichAsset[]; reviewer: string };
 
 const noStore = { 'Cache-Control': 'no-store' };
 
@@ -27,6 +28,7 @@ export async function resolveProofAccess(
   token: string,
   bucket: string,
   rpm: number,
+  options?: { requireReviewer?: boolean },
 ): Promise<ProofAccess> {
   const ip = getClientIp(request);
   const rl = checkRateLimit(`${bucket}:${ip}`, rpm);
@@ -45,21 +47,28 @@ export async function resolveProofAccess(
   // Unknown and expired answer the same, so a guessed token learns nothing.
   if (!session || isExpired(session)) return { error: proofError(404, 'Not found') };
 
-  let album;
+  const reviewer = getProofReviewerFromRequest(session, request);
+  if (options?.requireReviewer !== false && !reviewer) {
+    return { error: proofError(401, 'Reviewer authentication required') };
+  }
+
+  let merged;
   try {
-    album = await immich.getProofingAlbum(session.albumId);
+    merged = await immich.getProofingSessionAlbum(session);
   } catch (error) {
     if (error instanceof ImmichUnavailableError) {
       return { error: proofError(503, 'Immich is currently unavailable', { 'Retry-After': '30' }) };
     }
     throw error;
   }
-  if (!album) return { error: proofError(404, 'Not found') };
+  if (!merged) return { error: proofError(404, 'Not found') };
+  const album = merged.album;
 
   return {
     session,
     albumName: album.albumName,
     assets: album.assets.filter((a) => a.type === 'IMAGE' || a.type === 'VIDEO'),
+    reviewer: reviewer ?? session.clientName,
   };
 }
 

@@ -141,6 +141,9 @@ export const settings: AdminDictionary['settings'] = {
     proofingEmailPlaceholder: 'Standard ist die Kontakt-E-Mail aus der Fußzeile',
     proofingEmailHint:
       'Wohin „E-Mail an den Fotografen“ eine Auswahl schickt. Ohne Angabe gilt die Kontakt-E-Mail aus der Fußzeile; ist keine von beiden gesetzt, wird der Button ausgeblendet.',
+    proofingGuestUploads: 'Gäste-Uploads',
+    proofingGuestUploadsDesc:
+      'Erlaubt Gästen im Proofing, eigene Fotos über Immich-Shared-Links in separate Sammel-Alben hochzuladen (standardmäßig aus)',
 
     privacyGroup: 'Was Besucher über dich erfahren',
     privacyGroupDesc: 'Was jedes Foto verrät und was bei einem Besuch gezählt wird.',

@@ -1,0 +1,385 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
+import type { PhotoItem } from '@/app/[...path]/PhotoGrid';
+import { ProofUploadDrawer } from '../[token]/ProofUploadDrawer';
+import { ProofClusterWorkspace } from '../[token]/ProofClusterWorkspace';
+
+const refreshMock = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: refreshMock }),
+}));
+
+vi.mock('next/image', () => ({
+  default: ({ src, alt }: { src: string; alt: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} />
+  ),
+}));
+
+function makeFile(name: string): File {
+  return new File(['photo-bytes'], name, { type: 'image/jpeg', lastModified: 1_700_000_000_000 });
+}
+
+function addFilesViaInput(files: File[]) {
+  const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+  expect(input).not.toBeNull();
+  fireEvent.change(input, { target: { files } });
+}
+
+const TARGETS = [
+  { id: 'target-ralf', label: 'Ralf' },
+  { id: 'target-julia', label: 'Julia' },
+];
+
+beforeEach(() => {
+  refreshMock.mockReset();
+  window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
+  window.history.replaceState(null, '', '/proof/test-token');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('ProofUploadDrawer upload feedback', () => {
+  it('shows active uploading status and per-file uploading state while in-flight', async () => {
+    let resolveUpload!: (res: Response) => void;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveUpload = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    addFilesViaInput([makeFile('sunset.jpg')]);
+
+    expect(await screen.findByText('Uploading… (0 of 1 done)')).toBeTruthy();
+    const list = screen.getByRole('list');
+    expect(within(list).getByText('sunset.jpg')).toBeTruthy();
+    expect(
+      within(list).getByText('Uploading…', { selector: '.proof-upload-item__badge' }),
+    ).toBeTruthy();
+
+    resolveUpload(
+      new Response(JSON.stringify({ ok: true, id: 'asset-1', status: 'created' }), {
+        status: 201,
+      }),
+    );
+
+    expect(await screen.findByText('1 file uploaded')).toBeTruthy();
+  });
+
+  it('shows green success banner, per-file Uploaded badges, and primary Done button after completion', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ ok: true, id: 'asset-x', status: 'created' }), {
+          status: 201,
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    addFilesViaInput([makeFile('one.jpg'), makeFile('two.jpg')]);
+
+    const banner = await screen.findByRole('status');
+    expect(banner.className).toContain('proof-upload-banner--success');
+    expect(within(banner).getByText('2 files uploaded')).toBeTruthy();
+
+    const list = screen.getByRole('list');
+    expect(within(list).getAllByText('Uploaded')).toHaveLength(2);
+
+    const doneBtn = screen.getByRole('button', { name: 'Done & refresh gallery' });
+    expect(doneBtn.className).toContain('proof-upload-done-btn--primary');
+  });
+
+  it('shows duplicate-only banner and Already there badge when files already exist', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, id: 'asset-dup', status: 'duplicate' }), {
+        status: 201,
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    addFilesViaInput([makeFile('dup.jpg')]);
+
+    const banner = await screen.findByRole('status');
+    expect(within(banner).getByText('This file is already in the album')).toBeTruthy();
+
+    const list = screen.getByRole('list');
+    expect(within(list).getByText('Already there')).toBeTruthy();
+  });
+
+  it('shows partial failure with inline error and retries only failed files', async () => {
+    let callCount = 0;
+    const fetchMock = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      callCount += 1;
+      const body = init?.body as FormData;
+      const file = body.get('file') as File;
+      if (file.name === 'bad.jpg' && callCount <= 2) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: 'Too large' }), { status: 413 }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ ok: true, id: `id-${callCount}`, status: 'created' }), {
+          status: 201,
+        }),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    addFilesViaInput([makeFile('good.jpg'), makeFile('bad.jpg')]);
+
+    const banner = await screen.findByRole('status');
+    expect(banner.className).toContain('proof-upload-banner--partial');
+    expect(within(banner).getByText('1 uploaded, 1 failed')).toBeTruthy();
+
+    const list = screen.getByRole('list');
+    expect(within(list).getByText('Too large')).toBeTruthy();
+    expect(within(list).getByText('Failed')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry failed' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('2 files uploaded')).toBeTruthy();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('calls onUploadedAny with summary on close and resets queue on reopen', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, id: 'asset-1', status: 'created' }), {
+        status: 201,
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const onClose = vi.fn();
+    const onUploadedAny = vi.fn();
+
+    const { rerender } = render(
+      <ProofUploadDrawer
+        open
+        onClose={onClose}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Julia"
+        onUploadedAny={onUploadedAny}
+      />,
+    );
+
+    addFilesViaInput([makeFile('beach.jpg')]);
+    await screen.findByText('1 file uploaded');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done & refresh gallery' }));
+
+    expect(onUploadedAny).toHaveBeenCalledWith({
+      created: 1,
+      duplicate: 0,
+      targetLabel: 'Julia',
+      needsRefresh: true,
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ProofUploadDrawer
+        open={false}
+        onClose={onClose}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Julia"
+        onUploadedAny={onUploadedAny}
+      />,
+    );
+    rerender(
+      <ProofUploadDrawer
+        open
+        onClose={onClose}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Julia"
+        onUploadedAny={onUploadedAny}
+      />,
+    );
+
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('triggers onBatchComplete immediately after batch finishes and skips duplicate refresh on close', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, id: 'asset-batch', status: 'created' }), {
+        status: 201,
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const onBatchComplete = vi.fn();
+    const onUploadedAny = vi.fn();
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Julia"
+        onBatchComplete={onBatchComplete}
+        onUploadedAny={onUploadedAny}
+      />,
+    );
+
+    addFilesViaInput([makeFile('batch.jpg')]);
+    await screen.findByText('1 file uploaded');
+
+    expect(onBatchComplete).toHaveBeenCalledWith({
+      created: 1,
+      duplicate: 0,
+      targetLabel: 'Julia',
+      needsRefresh: false,
+    });
+    expect(onUploadedAny).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done & refresh gallery' }));
+
+    expect(onUploadedAny).toHaveBeenCalledWith({
+      created: 1,
+      duplicate: 0,
+      targetLabel: 'Julia',
+      needsRefresh: false,
+    });
+  });
+});
+
+describe('ProofClusterWorkspace post-upload notice', () => {
+  it('shows confirmation notice after closing upload drawer, refreshes router, and filters to contributor', async () => {
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/upload')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ ok: true, id: 'asset-new', status: 'created' }), {
+            status: 201,
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ unchanged: true, revision: 1 }), { status: 200 }),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const images: PhotoItem[] = [
+      {
+        id: 'p1',
+        type: 'image',
+        thumbUrl: '/t/p1',
+        previewUrl: '/p/p1',
+        exifUrl: '/e/p1',
+        aspectRatio: 1.5,
+      },
+      {
+        id: 'p2',
+        type: 'image',
+        thumbUrl: '/t/p2',
+        previewUrl: '/p/p2',
+        exifUrl: '/e/p2',
+        aspectRatio: 1.5,
+        contributor: 'Julia',
+      },
+    ];
+
+    render(
+      <ProofClusterWorkspace
+        albumName="Qatar 2025"
+        images={images}
+        clusters={[]}
+        defaultToClusters={false}
+        showClusteringControls={false}
+        clientName="Ralf & Julia"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'test-token',
+          selected: [],
+          submitted: false,
+          download: 'none',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          reviewers: ['Ralf', 'Julia'],
+          activeReviewer: 'Julia',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+          uploadTargets: TARGETS,
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add your photos' }));
+    addFilesViaInput([makeFile('mine.jpg')]);
+    await screen.findByText('1 file uploaded');
+
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done & refresh gallery' }));
+
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+    const noticeText = await screen.findByText('1 file uploaded and added to the gallery.');
+    expect(noticeText).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show my uploads' }));
+
+    const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
+    const juliaBtn = within(sourceGroup).getByRole('button', { name: /Julia/ });
+    expect(juliaBtn.getAttribute('aria-pressed')).toBe('true');
+  });
+});

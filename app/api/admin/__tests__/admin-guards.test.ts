@@ -360,6 +360,18 @@ const ROUTES: {
       { params: Promise.resolve({ id: 'abc' }) },
     ],
   },
+  {
+    name: 'POST /api/admin/proofing/resolve-share',
+    path: 'proofing/resolve-share',
+    load: () => import('../proofing/resolve-share/route'),
+    method: 'POST',
+    args: () => [
+      new Request('http://localhost/api/admin/proofing/resolve-share', {
+        method: 'POST',
+        body: '{}',
+      }),
+    ],
+  },
 ];
 
 describe('admin route guards', () => {

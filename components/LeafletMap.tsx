@@ -29,6 +29,7 @@ export interface LeafletMarker {
    */
   label?: string;
   popupHtml?: string;
+  onClick?: () => void;
 }
 
 interface LeafletMapProps {
@@ -169,7 +170,7 @@ export function LeafletMap({
         map.setView([20, 0], 2);
       } else {
         const group = L.featureGroup(
-          current.map((m) => {
+          current.map((m, idx) => {
             const marker = L.marker([m.lat, m.lng], {
               icon: L.divIcon({
                 className: '',
@@ -186,6 +187,7 @@ export function LeafletMap({
               const label = m.label;
               marker.on('add', () => marker.getElement()?.setAttribute('aria-label', label));
             }
+            marker.on('click', () => markersRef.current[idx]?.onClick?.());
             if (m.popupHtml) marker.bindPopup(m.popupHtml, { maxWidth: 260, minWidth: 200 });
             return marker;
           }),

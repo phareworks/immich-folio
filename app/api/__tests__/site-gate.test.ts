@@ -175,6 +175,44 @@ const GATED: { name: string; call: () => Promise<Response> }[] = [
       ),
   },
   {
+    name: 'POST /api/proof/[token]/auth',
+    call: async () =>
+      (await import('../proof/[token]/auth/route')).POST(
+        new NextRequest('http://localhost/api/proof/tok/auth', {
+          method: 'POST',
+          body: '{}',
+        }) as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
+    name: 'PATCH /api/proof/[token]/asset',
+    call: async () =>
+      (await import('../proof/[token]/asset/route')).PATCH(
+        new NextRequest('http://localhost/api/proof/tok/asset', {
+          method: 'PATCH',
+          body: '{}',
+        }) as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
+    name: 'GET /api/proof/[token]/state',
+    call: async () =>
+      (await import('../proof/[token]/state/route')).GET(
+        request('/api/proof/tok/state') as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
+    name: 'POST /api/proof/[token]/upload',
+    call: async () =>
+      (await import('../proof/[token]/upload/route')).POST(
+        new NextRequest('http://localhost/api/proof/tok/upload', { method: 'POST' }) as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
     // Writes visitor-chosen paths into content/analytics.json. It used to be
     // OPEN "to count the gate", but the layout mounts no tracker on the gate.
     name: 'POST /api/analytics/track',

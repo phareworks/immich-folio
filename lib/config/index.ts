@@ -857,7 +857,7 @@ function deriveConfig(): AppConfig {
       transitions: false,
       scrollToTop: false,
       analytics: true,
-      proofing: { enabled: false, allowMailto: false },
+      proofing: { enabled: false, allowMailto: false, allowGuestUploads: false },
       aboutEnabled: true,
       zoom: false,
       albumOverrides: {},
@@ -982,6 +982,10 @@ function deriveConfig(): AppConfig {
     proofing: {
       enabled: settings.proofing?.enabled !== false,
       allowMailto: settings.proofing?.allowMailto !== false,
+      allowGuestUploads:
+        env.PROOFING_ALLOW_GUEST_UPLOADS !== undefined
+          ? env.PROOFING_ALLOW_GUEST_UPLOADS
+          : settings.proofing?.allowGuestUploads === true,
       // `proofing.email`, else the footer contact email (#736); absent hides
       // the dialog's email button.
       email: resolveProofingEmail(settings.proofing?.email, settings.footer?.email),

@@ -58,6 +58,8 @@ export interface PhotoItem {
   zoomUrl?: string;
   zoomWidth?: number;
   zoomHeight?: number;
+  /** Label of the contributor album that supplied this asset in multi-album proofing. */
+  contributor?: string;
 }
 
 interface PhotoGridProps {

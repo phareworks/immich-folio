@@ -31,6 +31,8 @@ export interface Env {
   CDN_URL?: string;
   /** Optional CARTO tile API key. Runtime-only; overrides settings.yaml. */
   CARTO_API_KEY?: string;
+  /** Optional runtime override locking `proofing.allowGuestUploads` in settings.yaml. */
+  PROOFING_ALLOW_GUEST_UPLOADS?: boolean;
 }
 
 /**
@@ -152,6 +154,10 @@ function parseEnv(): Env {
     );
   }
 
+  const rawGuestUploads = process.env.PROOFING_ALLOW_GUEST_UPLOADS?.trim().toLowerCase();
+  const proofingAllowGuestUploads =
+    rawGuestUploads === 'true' ? true : rawGuestUploads === 'false' ? false : undefined;
+
   return {
     IMMICH_API_URL: apiUrl,
     IMMICH_API_KEY: apiKey as string,
@@ -179,6 +185,7 @@ function parseEnv(): Env {
     SITE_URL: process.env.SITE_URL || undefined,
     CDN_URL: cdnUrl || undefined,
     CARTO_API_KEY: process.env.CARTO_API_KEY?.trim() || undefined,
+    PROOFING_ALLOW_GUEST_UPLOADS: proofingAllowGuestUploads,
   };
 }
 

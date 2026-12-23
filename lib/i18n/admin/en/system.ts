@@ -24,6 +24,9 @@ export const system = {
       shortcutZoom:
         'Only where zoom is on (settings, page or album) and the photo has a full-resolution source.',
       shortcutZoomReset: 'Back to the whole photo. Esc does the same before it closes the viewer.',
+      shortcutBookVote: 'Only inside a client proofing session (/proof/<token>).',
+      shortcutNeedsEdit: 'Only inside a client proofing session (/proof/<token>).',
+      shortcutComment: 'Only inside a client proofing session (/proof/<token>).',
     },
     diagnostics: 'Diagnostics',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */

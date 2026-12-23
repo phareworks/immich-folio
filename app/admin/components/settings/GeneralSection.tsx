@@ -81,6 +81,8 @@ export default function GeneralSection({
   const liveTitle = settings.title?.trim() || fallbackTitle;
   const liveSubtitle = settings.subtitle?.trim();
   const proofingDisabledGlobally = settings.proofing?.enabled === false;
+  const guestUploadsEnabled = settings.proofing?.allowGuestUploads === true;
+  const guestUploadsLock = envLocks?.['proofing.allowGuestUploads'];
   const zoomEnabled = settings.zoom === true;
 
   return (
@@ -325,7 +327,7 @@ export default function GeneralSection({
         num={v3.num.modules}
         title={t.modules}
         description={t.modulesDesc}
-        keywords={`${t.modules} ${t.aboutPage} ${t.map} ${t.mapTileProvider} ${t.proofing} ${t.proofingEmail} ${t.zoom} carto openstreetmap`}
+        keywords={`${t.modules} ${t.aboutPage} ${t.map} ${t.mapTileProvider} ${t.proofing} ${t.proofingEmail} ${t.proofingGuestUploads} ${t.zoom} carto openstreetmap`}
       >
         <div className="v3-bento-grid">
           <ModuleCard
@@ -438,6 +440,21 @@ export default function GeneralSection({
                   placeholder={t.proofingEmailPlaceholder}
                   aria-describedby="proofing-email-hint"
                 />
+                <div style={{ marginTop: '0.75rem' }}>
+                  <SettingRow
+                    title={t.proofingGuestUploads}
+                    description={t.proofingGuestUploadsDesc}
+                    checked={guestUploadsEnabled}
+                    onToggle={() => update('proofing.allowGuestUploads', !guestUploadsEnabled)}
+                    disabled={Boolean(guestUploadsLock)}
+                  />
+                  {guestUploadsLock && (
+                    <EnvLockNote
+                      id="general-proofing-guest-uploads-lock"
+                      variable={guestUploadsLock}
+                    />
+                  )}
+                </div>
               </div>
             }
           />

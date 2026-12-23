@@ -15,6 +15,7 @@ import { getConfig, albumSlug, normalizeSlug, type AppConfig, type SubpageConfig
 import { cache } from './cache';
 import { compareByCaptureTime, sortAlbumAssets, DEFAULT_ALBUM_SORT } from './albumSort';
 import { ImmichUnavailableError, isTimeout, requestJson } from './immichTransport';
+import type { ProofSession } from './proofSessions';
 import {
   MISSING,
   type Missing,
@@ -765,9 +766,79 @@ class ImmichClient {
    * this only after resolving a valid, unexpired session token, and pass that
    * session's own album ID — never one taken from the request.
    */
-  async getProofingAlbum(albumId: string): Promise<ImmichAlbum | null> {
-    const album = await this.loadAlbum(albumId, false, true);
+  async getProofingAlbum(albumId: string, forceFresh = false): Promise<ImmichAlbum | null> {
+    const album = await this.loadAlbum(albumId, forceFresh, true);
     return album ? this.withSort(album) : null;
+  }
+
+  /**
+   * Drop an album's cached metadata/assets so subsequent reads immediately fetch
+   * newly uploaded photos from Immich.
+   */
+  invalidateProofingAlbum(albumId: string): void {
+    cache.delete(`album-${albumId}`);
+  }
+
+  /**
+   * Load the merged album view for a proofing session: the photographer's
+   * primary album plus any attached contributor albums.
+   *
+   * Primary album assets always come first and win on duplicate IDs; assets
+   * contributed from extra albums record their contributor `label` in
+   * `sourceByAssetId`.
+   */
+  async getProofingSessionAlbum(
+    session: Pick<ProofSession, 'albumId' | 'contributorAlbums'>,
+    forceFresh = false,
+  ): Promise<{ album: ImmichAlbum; sourceByAssetId: Map<string, string> } | null> {
+    const contributors = session.contributorAlbums ?? [];
+    if (contributors.length === 0) {
+      const primary = await this.getProofingAlbum(session.albumId, forceFresh);
+      return primary ? { album: primary, sourceByAssetId: new Map() } : null;
+    }
+
+    const extraIds = Array.from(
+      new Set(contributors.map((c) => c.albumId).filter((id) => id !== session.albumId)),
+    );
+    const [primary, ...extras] = await Promise.all([
+      this.getProofingAlbum(session.albumId, forceFresh),
+      ...extraIds.map((id) => this.getProofingAlbum(id, forceFresh).catch(() => null)),
+    ]);
+
+    if (!primary) return null;
+
+    const labelByAlbumId = new Map(contributors.map((c) => [c.albumId, c.label]));
+    const sourceByAssetId = new Map<string, string>();
+    const seen = new Set<string>();
+    const mergedAssets: ImmichAsset[] = [];
+
+    for (const asset of primary.assets) {
+      if (asset.type !== 'IMAGE' && asset.type !== 'VIDEO') continue;
+      if (seen.has(asset.id)) continue;
+      seen.add(asset.id);
+      mergedAssets.push(asset);
+    }
+
+    extraIds.forEach((albumId, idx) => {
+      const extra = extras[idx];
+      if (!extra) return;
+      const label = labelByAlbumId.get(albumId);
+      for (const asset of extra.assets) {
+        if (asset.type !== 'IMAGE' && asset.type !== 'VIDEO') continue;
+        if (seen.has(asset.id)) continue;
+        seen.add(asset.id);
+        mergedAssets.push(asset);
+        if (label) sourceByAssetId.set(asset.id, label);
+      }
+    });
+
+    const mergedAlbum: ImmichAlbum = {
+      ...primary,
+      assets: mergedAssets,
+      assetCount: mergedAssets.length,
+    };
+
+    return { album: this.withSort(mergedAlbum), sourceByAssetId };
   }
 
   /** The cached load. Always yields the canonical Immich order; see withSort(). */

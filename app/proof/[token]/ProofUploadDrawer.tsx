@@ -1,0 +1,497 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDictionary } from '@/components/I18nProvider';
+import { IconCheck, IconClock, IconUpload, IconX } from '@/components/Icons';
+import type { ProofClientUploadTarget } from '@/lib/proofSessions';
+
+export interface ProofUploadSummary {
+  created: number;
+  duplicate: number;
+  targetLabel: string;
+  needsRefresh?: boolean;
+}
+
+interface QueuedUpload {
+  id: string;
+  file: File;
+  status: 'pending' | 'uploading' | 'created' | 'duplicate' | 'error';
+  error?: string;
+}
+
+const MAX_CONCURRENCY = 3;
+
+export function ProofUploadDrawer({
+  open,
+  onClose,
+  token,
+  uploadTargets,
+  activeReviewer,
+  onBatchComplete,
+  onUploadedAny,
+}: {
+  open: boolean;
+  onClose: () => void;
+  token: string;
+  uploadTargets: ProofClientUploadTarget[];
+  activeReviewer: string;
+  onBatchComplete?: (summary: ProofUploadSummary) => void;
+  onUploadedAny: (summary: ProofUploadSummary) => void;
+}) {
+  const t = useDictionary();
+  const p = t.proofSession;
+
+  const defaultTargetId = useMemo(() => {
+    const rev = activeReviewer.trim().toLowerCase();
+    const matched = uploadTargets.find((u) => u.label.trim().toLowerCase() === rev);
+    return matched?.id ?? uploadTargets[0]?.id ?? '';
+  }, [uploadTargets, activeReviewer]);
+
+  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
+  const [queue, setQueue] = useState<QueuedUpload[]>([]);
+  const [running, setRunning] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cancelRef = useRef(false);
+  const abortControllersRef = useRef<Set<AbortController>>(new Set());
+  const uploadedSummaryRef = useRef<ProofUploadSummary>({
+    created: 0,
+    duplicate: 0,
+    targetLabel: '',
+  });
+  const lastRefreshedTotalRef = useRef(0);
+
+  const effectiveTargetId = useMemo(() => {
+    if (selectedTargetId && uploadTargets.some((u) => u.id === selectedTargetId)) {
+      return selectedTargetId;
+    }
+    return defaultTargetId;
+  }, [selectedTargetId, uploadTargets, defaultTargetId]);
+
+  const stats = useMemo(() => {
+    let created = 0;
+    let duplicate = 0;
+    let failed = 0;
+    let pending = 0;
+    let uploading = 0;
+    for (const item of queue) {
+      if (item.status === 'created') created += 1;
+      else if (item.status === 'duplicate') duplicate += 1;
+      else if (item.status === 'error') failed += 1;
+      else if (item.status === 'uploading') uploading += 1;
+      else pending += 1;
+    }
+    const processed = created + duplicate + failed;
+    return { created, duplicate, failed, pending, uploading, processed, total: queue.length };
+  }, [queue]);
+
+  const runItems = useCallback(
+    async (items: QueuedUpload[], chosenTargetId: string) => {
+      if (items.length === 0 || !chosenTargetId) return;
+      cancelRef.current = false;
+      setRunning(true);
+
+      let cursor = 0;
+      let batchCreated = 0;
+      let batchDuplicate = 0;
+      const uploadUrl = `/api/proof/${encodeURIComponent(token)}/upload`;
+      const targetLabel = uploadTargets.find((u) => u.id === chosenTargetId)?.label ?? '';
+
+      const worker = async () => {
+        while (!cancelRef.current) {
+          const idx = cursor;
+          cursor += 1;
+          if (idx >= items.length) break;
+          const entry = items[idx];
+
+          setQueue((prev) =>
+            prev.map((q) =>
+              q.id === entry.id ? { ...q, status: 'uploading', error: undefined } : q,
+            ),
+          );
+
+          const ac = new AbortController();
+          abortControllersRef.current.add(ac);
+
+          try {
+            const form = new FormData();
+            form.set('file', entry.file, entry.file.name);
+            form.set('targetId', chosenTargetId);
+            if (Number.isFinite(entry.file.lastModified) && entry.file.lastModified > 0) {
+              form.set('lastModified', String(entry.file.lastModified));
+            }
+
+            const res = await fetch(uploadUrl, {
+              method: 'POST',
+              body: form,
+              signal: ac.signal,
+            });
+            const data = (await res.json().catch(() => ({}))) as {
+              error?: string;
+              status?: 'created' | 'duplicate';
+            };
+            if (!res.ok) {
+              throw new Error(data.error || `HTTP ${res.status}`);
+            }
+
+            const nextStatus = data.status === 'duplicate' ? 'duplicate' : 'created';
+            if (nextStatus === 'duplicate') {
+              uploadedSummaryRef.current.duplicate += 1;
+              batchDuplicate += 1;
+            } else {
+              uploadedSummaryRef.current.created += 1;
+              batchCreated += 1;
+            }
+            if (targetLabel) {
+              uploadedSummaryRef.current.targetLabel = targetLabel;
+            }
+            setQueue((prev) =>
+              prev.map((q) => (q.id === entry.id ? { ...q, status: nextStatus } : q)),
+            );
+          } catch (err) {
+            const message =
+              (err as Error).name === 'AbortError'
+                ? p.uploadCancel
+                : (err as Error).message || 'Upload failed';
+            setQueue((prev) =>
+              prev.map((q) => (q.id === entry.id ? { ...q, status: 'error', error: message } : q)),
+            );
+          } finally {
+            abortControllersRef.current.delete(ac);
+          }
+        }
+      };
+
+      const workers = Array.from({ length: Math.min(MAX_CONCURRENCY, items.length) }, () =>
+        worker(),
+      );
+      await Promise.all(workers);
+      setRunning(false);
+      if (batchCreated + batchDuplicate > 0 && onBatchComplete) {
+        lastRefreshedTotalRef.current =
+          uploadedSummaryRef.current.created + uploadedSummaryRef.current.duplicate;
+        onBatchComplete({
+          created: batchCreated,
+          duplicate: batchDuplicate,
+          targetLabel,
+          needsRefresh: false,
+        });
+      }
+    },
+    [token, uploadTargets, p.uploadCancel, onBatchComplete],
+  );
+
+  const enqueueFiles = useCallback(
+    (fileList: FileList | File[]) => {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+      const newEntries: QueuedUpload[] = files.map((file, i) => ({
+        id: `${Date.now()}-${i}-${file.name}-${file.size}`,
+        file,
+        status: 'pending',
+      }));
+      setQueue((prev) => [...prev, ...newEntries]);
+      void runItems(newEntries, effectiveTargetId);
+    },
+    [effectiveTargetId, runItems],
+  );
+
+  const retryFailed = useCallback(() => {
+    const failed = queue.filter((q) => q.status === 'error');
+    if (failed.length === 0) return;
+    setQueue((prev) =>
+      prev.map((q) => (q.status === 'error' ? { ...q, status: 'pending', error: undefined } : q)),
+    );
+    void runItems(failed, effectiveTargetId);
+  }, [queue, effectiveTargetId, runItems]);
+
+  const stopQueue = useCallback(() => {
+    cancelRef.current = true;
+    for (const ac of abortControllersRef.current) ac.abort();
+    abortControllersRef.current.clear();
+  }, []);
+
+  const handleClose = useCallback(() => {
+    if (running) stopQueue();
+    const summary = { ...uploadedSummaryRef.current };
+    const totalSucceeded = summary.created + summary.duplicate;
+    if (totalSucceeded > 0) {
+      const needsRefresh = lastRefreshedTotalRef.current < totalSucceeded;
+      uploadedSummaryRef.current = { created: 0, duplicate: 0, targetLabel: '' };
+      lastRefreshedTotalRef.current = 0;
+      onUploadedAny({ ...summary, needsRefresh });
+    } else {
+      lastRefreshedTotalRef.current = 0;
+    }
+    setQueue([]);
+    onClose();
+  }, [running, stopQueue, onUploadedAny, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, handleClose]);
+
+  if (!open) return null;
+
+  const pct = stats.total > 0 ? Math.round((stats.processed / stats.total) * 100) : 0;
+  const hasQueue = stats.total > 0;
+  const hasSucceeded = stats.created + stats.duplicate > 0;
+  const isFinished = hasQueue && !running;
+  const allSucceeded = isFinished && stats.failed === 0 && hasSucceeded;
+  const partialSuccess = isFinished && stats.failed > 0 && hasSucceeded;
+  const allFailed = isFinished && stats.failed > 0 && !hasSucceeded;
+  const showSuccessDetailsInBanner = allSucceeded && stats.created > 0 && stats.duplicate > 0;
+
+  return (
+    <div
+      className="proof-upload-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="proof-upload-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
+    >
+      <div className="proof-upload-sheet">
+        <div className="proof-upload-head">
+          <div>
+            <h2 id="proof-upload-title" className="proof-upload-title">
+              {p.uploadTitle}
+            </h2>
+            <p className="proof-upload-subtitle">{p.uploadSubtitle}</p>
+          </div>
+          <button
+            type="button"
+            className="proof-upload-close"
+            onClick={handleClose}
+            aria-label={p.uploadClose}
+          >
+            <IconX size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        {uploadTargets.length > 1 && (
+          <div className="proof-upload-target">
+            <label htmlFor="proof-upload-target-select">{p.uploadTargetLabel}</label>
+            <select
+              id="proof-upload-target-select"
+              value={effectiveTargetId}
+              disabled={running}
+              onChange={(e) => setSelectedTargetId(e.target.value)}
+            >
+              {uploadTargets.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {target.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div
+          className={`proof-upload-dropzone${dragOver ? ' proof-upload-dropzone--active' : ''}${
+            hasQueue ? ' proof-upload-dropzone--compact' : ''
+          }`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            if (!running && e.dataTransfer.files.length > 0) {
+              enqueueFiles(e.dataTransfer.files);
+            }
+          }}
+        >
+          {!hasQueue && (
+            <>
+              <IconUpload size={26} aria-hidden="true" />
+              <p className="proof-upload-dropzone__hint">{p.uploadDropHint}</p>
+            </>
+          )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/*,video/*,.heic,.heif,.dng"
+            className="sr-only"
+            onChange={(e) => {
+              if (e.target.files && e.target.files.length > 0) {
+                enqueueFiles(e.target.files);
+                e.target.value = '';
+              }
+            }}
+          />
+          <button
+            type="button"
+            className={`proof-upload-pick-btn${
+              isFinished && hasSucceeded ? ' proof-upload-pick-btn--secondary' : ''
+            }`}
+            disabled={running}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {running ? (
+              <>
+                <span className="proof-upload-spinner" aria-hidden="true" />
+                {p.uploadInProgress}
+              </>
+            ) : (
+              <>
+                <IconUpload size={16} aria-hidden="true" />
+                {hasQueue ? p.uploadPickMore : p.uploadPickFiles}
+              </>
+            )}
+          </button>
+        </div>
+
+        {hasQueue && (
+          <div className="proof-upload-progress">
+            {isFinished && (
+              <div
+                className={`proof-upload-banner${
+                  allSucceeded
+                    ? ' proof-upload-banner--success'
+                    : partialSuccess
+                      ? ' proof-upload-banner--partial'
+                      : ' proof-upload-banner--error'
+                }`}
+                role="status"
+                aria-live="polite"
+              >
+                <span className="proof-upload-banner__icon" aria-hidden="true">
+                  {allFailed ? <IconX size={16} /> : <IconCheck size={16} />}
+                </span>
+                <div className="proof-upload-banner__body">
+                  <strong className="proof-upload-banner__title">
+                    {allSucceeded
+                      ? stats.created > 0
+                        ? p.uploadSuccessTitle(stats.created)
+                        : p.uploadAllDuplicateTitle(stats.duplicate)
+                      : partialSuccess
+                        ? p.uploadPartialTitle(stats.created + stats.duplicate, stats.failed)
+                        : p.uploadFailedTitle(stats.failed)}
+                  </strong>
+                  {showSuccessDetailsInBanner && (
+                    <span className="proof-upload-banner__text">
+                      {p.uploadStats(stats.created, stats.duplicate, stats.failed)}
+                    </span>
+                  )}
+                  {allSucceeded && (
+                    <span className="proof-upload-banner__text">{p.uploadSuccessHint}</span>
+                  )}
+                  {partialSuccess && (
+                    <span className="proof-upload-banner__text">
+                      {p.uploadStats(stats.created, stats.duplicate, stats.failed)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="proof-upload-progress__row">
+              {running ? (
+                <span className="proof-upload-status-active">
+                  <span className="proof-upload-spinner" aria-hidden="true" />
+                  <span>{p.uploadUploading(stats.processed, stats.total)}</span>
+                </span>
+              ) : (
+                <span>{p.uploadProgress(stats.processed, stats.total)}</span>
+              )}
+              <span>{pct}%</span>
+            </div>
+            <div className="proof-progress__track" aria-hidden="true">
+              <div
+                className={`proof-progress__fill${
+                  running
+                    ? ' proof-progress__fill--active'
+                    : stats.failed > 0
+                      ? ' proof-progress__fill--error'
+                      : ' proof-progress__fill--success'
+                }`}
+                style={{ width: `${running ? Math.max(pct, 8) : pct}%` }}
+              />
+            </div>
+            {(running || (!partialSuccess && !showSuccessDetailsInBanner)) && (
+              <p className="proof-upload-stats">
+                {p.uploadStats(stats.created, stats.duplicate, stats.failed)}
+              </p>
+            )}
+
+            <ul className="proof-upload-list" aria-live="polite">
+              {queue.map((item) => {
+                const badgeText =
+                  item.status === 'pending'
+                    ? p.uploadStatusPending
+                    : item.status === 'uploading'
+                      ? p.uploadStatusUploading
+                      : item.status === 'created'
+                        ? p.uploadStatusCreated
+                        : item.status === 'duplicate'
+                          ? p.uploadStatusDuplicate
+                          : p.uploadStatusFailed;
+                return (
+                  <li
+                    key={item.id}
+                    className={`proof-upload-item proof-upload-item--${item.status}`}
+                  >
+                    <span className="proof-upload-item__icon" aria-hidden="true">
+                      {item.status === 'pending' ? (
+                        <IconClock size={14} />
+                      ) : item.status === 'uploading' ? (
+                        <span className="proof-upload-spinner proof-upload-spinner--sm" />
+                      ) : item.status === 'error' ? (
+                        <IconX size={14} />
+                      ) : (
+                        <IconCheck size={14} />
+                      )}
+                    </span>
+                    <div className="proof-upload-item__main">
+                      <span className="proof-upload-item__name" title={item.file.name}>
+                        {item.file.name}
+                      </span>
+                      {item.status === 'error' && item.error && (
+                        <span className="proof-upload-item__error">{item.error}</span>
+                      )}
+                    </div>
+                    <span className="proof-upload-item__badge">{badgeText}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        <div className="proof-upload-footer">
+          {running && (
+            <button type="button" className="proof-back-btn" onClick={stopQueue}>
+              {p.uploadCancel}
+            </button>
+          )}
+          {!running && stats.failed > 0 && (
+            <button type="button" className="proof-back-btn" onClick={retryFailed}>
+              {p.uploadRetryFailed}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`proof-upload-done-btn${
+              isFinished && hasSucceeded ? ' proof-upload-done-btn--primary' : ''
+            }`}
+            onClick={handleClose}
+          >
+            {isFinished && hasSucceeded && <IconCheck size={16} aria-hidden="true" />}
+            {hasSucceeded ? p.uploadDoneRefresh : p.uploadClose}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -24,7 +24,15 @@ import { useZoom } from '@/hooks/useZoom';
 import { zoomFitsDevice } from '@/lib/zoom';
 import styles from './Lightbox.module.css';
 import { useProofing } from './useProofing';
-import { IconHeart, IconShare } from './Icons';
+import {
+  IconBook,
+  IconHeart,
+  IconMessageSquare,
+  IconPencil,
+  IconShare,
+  IconTrash,
+  IconUpload,
+} from './Icons';
 import { useDictionary } from './I18nProvider';
 // From lib/config/schema directly: lib/config/index.ts pulls in `fs`, which a
 // client component cannot import.
@@ -136,6 +144,9 @@ export function Lightbox({
 }: LightboxProps) {
   const t = useDictionary();
   const [showExif, setShowExif] = useState(false);
+  const [showComments, setShowComments] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [commentBusy, setCommentBusy] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const canFullscreen = useCanFullscreen();
@@ -165,6 +176,7 @@ export function Lightbox({
   const [chromeHidden, setChromeHidden] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const commentInputRef = useRef<HTMLTextAreaElement>(null);
   // State, not a ref: useZoom attaches its listeners when this element
   // appears, which is after the portal mounts.
   const [imageContainer, setImageContainer] = useState<HTMLDivElement | null>(null);
@@ -186,8 +198,14 @@ export function Lightbox({
   /** The zoom control and keys are offered for this photo. */
   const canZoom = zoomable && zoom.enabled;
   const proofing = useProofing();
+  const proofSession = proofing?.session;
   const isFav = proofing && current ? proofing.isFavorite(current.id) : false;
-  const isProofLocked = Boolean(proofing?.session?.submitted);
+  const isProofLocked = Boolean(proofSession?.submitted);
+  const hasMyBookVote = proofSession && current ? proofSession.hasBookVote(current.id) : false;
+  const currentVotes = proofSession && current ? (proofSession.bookVotes[current.id] ?? []) : [];
+  const isAgreedPhoto = proofSession && current ? proofSession.isAgreed(current.id) : false;
+  const isNeedsEdit = proofSession && current ? proofSession.isNeedsEdit(current.id) : false;
+  const assetComments = proofSession && current ? proofSession.getComments(current.id) : [];
   // Mount guard — createPortal needs document.body (client-only)
   const mounted = useIsClient();
 
@@ -204,6 +222,7 @@ export function Lightbox({
     setMediaError(false);
     setRetryCount(0);
     setCopyState('idle');
+    setCommentText('');
   }
 
   /*
@@ -263,10 +282,36 @@ export function Lightbox({
   const handleExifToggle = useCallback(() => {
     const next = !showExif;
     setShowExif(next);
-    if (next && current) {
-      fetchExif(current.exifUrl);
+    if (next) {
+      setShowComments(false);
+      if (current) fetchExif(current.exifUrl);
     }
   }, [showExif, current, fetchExif]);
+
+  const handleCommentsToggle = useCallback(() => {
+    setShowComments((prev) => {
+      const next = !prev;
+      if (next) {
+        setShowExif(false);
+        requestAnimationFrame(() => commentInputRef.current?.focus());
+      }
+      return next;
+    });
+  }, []);
+
+  const handleAddComment = useCallback(
+    async (e?: React.FormEvent) => {
+      e?.preventDefault();
+      if (!proofSession || !current || commentBusy || proofSession.submitted) return;
+      const trimmed = commentText.trim();
+      if (!trimmed) return;
+      setCommentBusy(true);
+      const ok = await proofSession.addComment(current.id, trimmed);
+      setCommentBusy(false);
+      if (ok) setCommentText('');
+    },
+    [proofSession, current, commentBusy, commentText],
+  );
 
   const toggleShortcuts = useCallback(() => {
     setShowShortcuts((open) => !open);
@@ -365,6 +410,7 @@ export function Lightbox({
     const canHide =
       slideshowSeconds !== null &&
       !showExif &&
+      !showComments &&
       !showShortcuts &&
       copyState === 'idle' &&
       !zoom.zoomed;
@@ -394,7 +440,7 @@ export function Lightbox({
       window.removeEventListener('keydown', resetIdle);
       window.removeEventListener('touchstart', resetIdle);
     };
-  }, [slideshowSeconds, showExif, showShortcuts, copyState, zoom.zoomed]);
+  }, [slideshowSeconds, showExif, showComments, showShortcuts, copyState, zoom.zoomed]);
 
   /*
    * Any deliberate move through the album stops the slideshow. Someone
@@ -517,13 +563,11 @@ export function Lightbox({
 
       switch (action) {
         case 'close':
-          // Innermost layer first: Esc dismisses the shortcut list, then leaves
-          // the zoom, then fullscreen, and only closes the viewer once nothing
-          // is stacked on top of it. Most browsers swallow this Esc to exit
-          // fullscreen themselves and never dispatch it — that branch is for
-          // the ones that do dispatch it, which would otherwise close the
-          // lightbox and leave the page behind it fullscreen.
-          if (showShortcuts) setShowShortcuts(false);
+          // Innermost layer first: Esc dismisses the comment drawer or shortcut
+          // list, then leaves the zoom, then fullscreen, and only closes the
+          // viewer once nothing is stacked on top of it.
+          if (showComments) setShowComments(false);
+          else if (showShortcuts) setShowShortcuts(false);
           else if (zoomed) resetZoom();
           else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
           else onClose();
@@ -559,6 +603,26 @@ export function Lightbox({
           break;
         case 'zoomReset':
           if (zoomed) resetZoom();
+          break;
+        case 'toggleBookVote':
+          if (proofSession && current && !proofSession.submitted) {
+            e.preventDefault();
+            proofSession.toggleBookVote(current.id);
+          }
+          break;
+        case 'toggleNeedsEdit':
+          if (proofSession && current && !proofSession.submitted) {
+            e.preventDefault();
+            proofSession.toggleNeedsEdit(current.id);
+          }
+          break;
+        case 'focusComment':
+          if (proofSession && current) {
+            e.preventDefault();
+            setShowExif(false);
+            setShowComments(true);
+            requestAnimationFrame(() => commentInputRef.current?.focus());
+          }
           break;
         case 'shortcutList':
           toggleShortcuts();
@@ -597,7 +661,9 @@ export function Lightbox({
     manualNext,
     manualPrev,
     showExifToggle,
+    showComments,
     showShortcuts,
+    proofSession,
     toggleFullscreen,
     toggleShortcuts,
   ]);
@@ -624,6 +690,7 @@ export function Lightbox({
     if (shortcut.availability === 'fullscreen') return canFullscreen;
     if (shortcut.availability === 'download') return Boolean(current?.downloadUrl);
     if (shortcut.availability === 'zoom') return canZoom;
+    if (shortcut.availability === 'proofing') return Boolean(proofSession);
     return true;
   }).map((shortcut) => {
     let label: string = t.lightbox[shortcut.labelKey];
@@ -640,6 +707,7 @@ export function Lightbox({
     <div
       className={[
         styles.overlay,
+        proofSession ? styles.overlayProofing : '',
         zoom.requested ? styles.overlayZoom : '',
         chromeHidden ? styles.overlayIdle : '',
       ]
@@ -1081,6 +1149,15 @@ export function Lightbox({
           <span aria-hidden="true">
             {currentIndex + 1} / {assets.length}
           </span>
+          {current?.contributor && (
+            <span
+              className={styles.contributorBadge}
+              title={t.proofSession.uploadedBy(current.contributor)}
+            >
+              <IconUpload size={11} aria-hidden="true" />
+              <span className={styles.contributorBadgeName}>{current.contributor}</span>
+            </span>
+          )}
         </div>
 
         <div className={`${styles.bottomBarGroup} ${styles.bottomBarRight}`}>
@@ -1118,32 +1195,74 @@ export function Lightbox({
             </button>
           )}
 
-          {/* Proofing favorite button */}
-          {proofing && current && (
-            <button
-              type="button"
-              className={`${styles.infoToggle}${isFav ? ` ${styles.favActive}` : ''}`}
-              disabled={isProofLocked}
-              aria-pressed={isFav}
-              onClick={() => proofing.toggleFavorite(current.id)}
-              aria-label={
-                isProofLocked
-                  ? t.proofSession.locked
-                  : isFav
-                    ? t.proofing.removeFromFavorites
-                    : t.proofing.addToFavorites
-              }
-              title={
-                isProofLocked
-                  ? t.proofSession.locked
-                  : isFav
-                    ? t.proofing.removeFromFavorites
-                    : t.proofing.addToFavorites
-              }
-            >
-              <IconHeart size={14} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
-              {isFav ? t.proofing.saved : t.proofing.favorite}
-            </button>
+          {/* Proofing curation controls (session mode) or favorite button (anonymous mode) */}
+          {proofSession && current ? (
+            <>
+              <button
+                type="button"
+                className={`${styles.infoToggle}${hasMyBookVote ? ` ${styles.bookActive}` : ''}`}
+                onClick={() => proofSession.toggleBookVote(current.id)}
+                disabled={isProofLocked}
+                aria-pressed={hasMyBookVote}
+                aria-label={isProofLocked ? t.proofSession.locked : t.proofSession.bookVoteToggle}
+                title={
+                  isProofLocked ? t.proofSession.locked : `${t.proofSession.bookVoteToggle} (B)`
+                }
+              >
+                <IconBook size={14} aria-hidden="true" />
+                <span>{t.proofSession.bookVoteShort}</span>
+                {proofSession.collaborative && (
+                  <span
+                    className={`${styles.voteBadge}${isAgreedPhoto ? ` ${styles.voteBadgeAgreed}` : ''}`}
+                  >
+                    {currentVotes.length}/{proofSession.reviewers.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                className={`${styles.infoToggle}${isNeedsEdit ? ` ${styles.editActive}` : ''}`}
+                onClick={() => proofSession.toggleNeedsEdit(current.id)}
+                disabled={isProofLocked}
+                aria-pressed={isNeedsEdit}
+                aria-label={t.proofSession.needsEditToggle}
+                title={
+                  isProofLocked ? t.proofSession.locked : `${t.proofSession.needsEditToggle} (E)`
+                }
+              >
+                <IconPencil size={14} aria-hidden="true" />
+                <span>{t.proofSession.needsEditShort}</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.infoToggle}${
+                  showComments || assetComments.length > 0 ? ` ${styles.commentActive}` : ''
+                }`}
+                onClick={handleCommentsToggle}
+                aria-expanded={showComments}
+                aria-controls="proof-comments-panel"
+                aria-label={t.proofSession.commentsToggle}
+                title={`${t.proofSession.commentsToggle} (N)`}
+              >
+                <IconMessageSquare size={14} aria-hidden="true" />
+                {assetComments.length > 0 && <span>{assetComments.length}</span>}
+              </button>
+            </>
+          ) : (
+            proofing &&
+            current && (
+              <button
+                type="button"
+                className={`${styles.infoToggle}${isFav ? ` ${styles.favActive}` : ''}`}
+                aria-pressed={isFav}
+                onClick={() => proofing.toggleFavorite(current.id)}
+                aria-label={isFav ? t.proofing.removeFromFavorites : t.proofing.addToFavorites}
+                title={isFav ? t.proofing.removeFromFavorites : t.proofing.addToFavorites}
+              >
+                <IconHeart size={14} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
+                {isFav ? t.proofing.saved : t.proofing.favorite}
+              </button>
+            )
           )}
 
           {/* EXIF toggle */}
@@ -1162,6 +1281,185 @@ export function Lightbox({
         </div>
       </div>
 
+      {/* Mobile-only compact proofing header (<= 640px) */}
+      {proofSession && current && (
+        <div
+          className={styles.mobileProofTopBar}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => e.stopPropagation()}
+        >
+          <span className={styles.mobileProofCounter} aria-hidden="true">
+            {currentIndex + 1} / {assets.length}
+          </span>
+          {current.contributor && (
+            <span
+              className={styles.mobileProofContributor}
+              title={t.proofSession.uploadedBy(current.contributor)}
+            >
+              <IconUpload size={12} aria-hidden="true" />
+              <span className={styles.mobileProofContributorName}>{current.contributor}</span>
+            </span>
+          )}
+          {canZoom && (
+            <button
+              type="button"
+              className={styles.mobileProofTopBtn}
+              onClick={() => zoom.toggle()}
+              aria-pressed={zoom.zoomed}
+              aria-busy={zoom.zoomed && zoom.status === 'loading'}
+              aria-label={zoom.zoomed ? t.lightbox.zoomOut : t.lightbox.zoomIn}
+            >
+              {zoom.zoomed && zoom.status === 'loading' ? (
+                <span className={styles.zoomSpinner} aria-hidden="true" />
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="21" y1="21" x2="16" y2="16" />
+                  <line x1="8" y1="11" x2="14" y2="11" />
+                  {!zoom.zoomed && <line x1="11" y1="8" x2="11" y2="14" />}
+                </svg>
+              )}
+            </button>
+          )}
+          {showExifToggle && (
+            <button
+              type="button"
+              className={styles.mobileProofTopBtn}
+              onClick={handleExifToggle}
+              aria-expanded={showExif}
+              aria-controls="exif-panel"
+              aria-label={t.lightbox.toggleInfo}
+            >
+              {showExif ? t.lightbox.hideInfo : t.lightbox.info}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Mobile-only thumb-zone proofing dock (<= 640px) */}
+      {proofSession && current && (
+        <div
+          className={styles.mobileProofDock}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => e.stopPropagation()}
+        >
+          <div className={styles.mobileProofRow}>
+            <button
+              type="button"
+              className={`${styles.mobileProofBtn} ${styles.mobileProofBtnPrimary}${
+                hasMyBookVote ? ` ${styles.mobileProofBtnBookActive}` : ''
+              }`}
+              onClick={() => proofSession.toggleBookVote(current.id)}
+              disabled={isProofLocked}
+              aria-pressed={hasMyBookVote}
+              aria-label={isProofLocked ? t.proofSession.locked : t.proofSession.bookVoteToggle}
+              title={isProofLocked ? t.proofSession.locked : t.proofSession.bookVoteToggle}
+            >
+              <IconBook size={18} aria-hidden="true" />
+              <span>{t.proofSession.bookVoteShort}</span>
+              {proofSession.collaborative && (
+                <span
+                  className={`${styles.mobileVoteBadge}${
+                    isAgreedPhoto && !hasMyBookVote ? ` ${styles.voteBadgeAgreed}` : ''
+                  }`}
+                >
+                  {currentVotes.length}/{proofSession.reviewers.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.mobileProofBtn}${
+                isNeedsEdit ? ` ${styles.mobileProofBtnEditActive}` : ''
+              }`}
+              onClick={() => proofSession.toggleNeedsEdit(current.id)}
+              disabled={isProofLocked}
+              aria-pressed={isNeedsEdit}
+              aria-label={t.proofSession.needsEditToggle}
+              title={isProofLocked ? t.proofSession.locked : t.proofSession.needsEditToggle}
+            >
+              <IconPencil size={18} aria-hidden="true" />
+              <span>{t.proofSession.needsEditShort}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.mobileProofBtn} ${styles.mobileProofBtnIcon}${
+                showComments || assetComments.length > 0
+                  ? ` ${styles.mobileProofBtnCommentActive}`
+                  : ''
+              }`}
+              onClick={handleCommentsToggle}
+              aria-expanded={showComments}
+              aria-controls="proof-comments-panel"
+              aria-label={t.proofSession.commentsToggle}
+            >
+              <IconMessageSquare size={18} aria-hidden="true" />
+              {assetComments.length > 0 && <span>{assetComments.length}</span>}
+            </button>
+          </div>
+
+          {assets.length > 1 && (
+            <div className={styles.mobileProofRow}>
+              <button
+                type="button"
+                className={`${styles.mobileProofBtn} ${styles.mobileProofBtnNav}`}
+                onClick={manualPrev}
+                aria-label={t.lightbox.previous}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>{t.proofSession.prevShort}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.mobileProofBtn} ${styles.mobileProofBtnNav}`}
+                onClick={manualNext}
+                aria-label={t.lightbox.next}
+              >
+                <span>{t.proofSession.nextShort}</span>
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="9 6 15 12 9 18" />
+                </svg>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Clipboard unavailable — show the link rather than fail quietly */}
       {copyState === 'manual' && (
         <div className={styles.copyManual} role="status">
@@ -1177,6 +1475,83 @@ export function Lightbox({
             value={permalink()}
             onFocus={(e) => e.currentTarget.select()}
           />
+        </div>
+      )}
+
+      {/* Proofing comments drawer */}
+      {showComments && proofSession && current && (
+        <div id="proof-comments-panel" className={styles.commentPanel}>
+          <div className={styles.commentHeader}>
+            <span className={styles.shortcutsTitle} style={{ margin: 0 }}>
+              {t.proofSession.commentsTitle}
+            </span>
+            {proofSession.collaborative && currentVotes.length > 0 && (
+              <span className={styles.commentVoters}>
+                {t.proofSession.votedBy(currentVotes.join(', '))}
+              </span>
+            )}
+          </div>
+          {assetComments.length === 0 ? (
+            <p className={styles.commentEmpty}>{t.proofSession.commentsEmpty}</p>
+          ) : (
+            <ul className={styles.commentList}>
+              {assetComments.map((c) => (
+                <li key={c.id} className={styles.commentItem}>
+                  <div className={styles.commentMeta}>
+                    <span className={styles.commentAuthor}>{c.author}</span>
+                    <span className={styles.commentTime}>
+                      {new Date(c.createdAt).toLocaleString(t.dateLocale, {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                    {!proofSession.submitted && c.author === proofSession.activeReviewer && (
+                      <button
+                        type="button"
+                        className={styles.commentDelete}
+                        onClick={() => void proofSession.deleteComment(current.id, c.id)}
+                        aria-label={t.proofSession.commentDelete}
+                        title={t.proofSession.commentDelete}
+                      >
+                        <IconTrash size={12} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  <p className={styles.commentBody}>{c.text}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!proofSession.submitted && (
+            <form className={styles.commentForm} onSubmit={handleAddComment}>
+              <textarea
+                ref={commentInputRef}
+                className={styles.commentInput}
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleAddComment();
+                  }
+                }}
+                placeholder={t.proofSession.commentPlaceholder}
+                aria-label={t.proofSession.commentPlaceholder}
+                maxLength={500}
+                rows={2}
+                disabled={commentBusy}
+              />
+              <button
+                type="submit"
+                className={styles.commentSubmit}
+                disabled={commentBusy || !commentText.trim()}
+              >
+                {t.proofSession.commentSend}
+              </button>
+            </form>
+          )}
         </div>
       )}
 

@@ -23,6 +23,15 @@ describe('resolveEnvLocks (#605)', () => {
     expect(JSON.stringify(locks)).not.toContain('carto-secret-key');
   });
 
+  it('locks proofing.allowGuestUploads when PROOFING_ALLOW_GUEST_UPLOADS is a boolean', () => {
+    expect(resolveEnvLocks({ PROOFING_ALLOW_GUEST_UPLOADS: false })).toEqual({
+      'proofing.allowGuestUploads': 'PROOFING_ALLOW_GUEST_UPLOADS',
+    });
+    expect(resolveEnvLocks({ PROOFING_ALLOW_GUEST_UPLOADS: true })).toEqual({
+      'proofing.allowGuestUploads': 'PROOFING_ALLOW_GUEST_UPLOADS',
+    });
+  });
+
   it('does not lock title, subtitle or url: settings.yaml wins over those variables', () => {
     const locks = resolveEnvLocks({ SITE_TITLE: 'T', SITE_SUBTITLE: 'S', SITE_URL: 'https://x' });
     expect(locks).toEqual({});
