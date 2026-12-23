@@ -31,6 +31,8 @@ export interface PublicSubpage {
 export interface PublicJournalEntry {
   slug: string;
   draft: boolean;
+  /** `hidden: true` — reachable by direct link only, omitted from listings. */
+  hidden?: boolean;
   /** The entry carries a password of its own. */
   isProtected: boolean;
 }
@@ -107,7 +109,7 @@ export function publicPaths(site: SiteShape): string[] {
       // Drafts stay visible to the logged-in admin and absent for everyone
       // else; a listing is "everyone else". A locked entry is left out for
       // the reason /journal hides it: its URL leads to a gate that names it.
-      if (entry.draft || entry.isProtected) continue;
+      if (entry.draft || entry.hidden || entry.isProtected) continue;
       paths.push(`/journal/${entry.slug}`);
     }
   }

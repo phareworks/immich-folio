@@ -51,13 +51,13 @@ export default async function JournalIndexPage() {
   // password on its body (GHSA-fvgv-97g3-wjr7).
   const cookieStore = isAuthedAdmin ? null : await cookies();
   const getCookie = (name: string) => cookieStore?.get(name)?.value;
-  const visibleEntries = isAuthedAdmin
-    ? allEntries
-    : allEntries.filter((e) => {
-        if (e.frontmatter.draft) return false;
-        if (!e.frontmatter.password) return true;
-        return isAuthenticated(e.slug, getCookie, 'journal');
-      });
+  const visibleEntries = allEntries.filter((e) => {
+    if (e.frontmatter.hidden) return false;
+    if (isAuthedAdmin) return true;
+    if (e.frontmatter.draft) return false;
+    if (!e.frontmatter.password) return true;
+    return isAuthenticated(e.slug, getCookie, 'journal');
+  });
 
   // Fetch cover image placeholders and URLs
   const enrichedEntries: EnrichedJournalEntry[] = await Promise.all(

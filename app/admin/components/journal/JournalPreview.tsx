@@ -89,7 +89,7 @@ export function JournalPreview({ parsed, albumAssets, assetMeta, mapTiles }: Jou
   // Mock PhotoItems for preview
   const previewAssets: PhotoItem[] = previewIds.map((id) => ({
     id,
-    type: 'image',
+    type: assetMeta?.[id]?.type === 'VIDEO' ? 'video' : 'image',
     thumbUrl: `/api/admin/thumbnail/${id}`,
     previewUrl: `/api/admin/thumbnail/${id}`,
     exifUrl: `/api/exif/${id}`,
@@ -134,6 +134,7 @@ export function JournalPreview({ parsed, albumAssets, assetMeta, mapTiles }: Jou
           title={parsed.frontmatter.title}
           subtitle={parsed.frontmatter.subtitle}
           mapTiles={mapTiles}
+          syncPhotoUrl={false}
         />
       </div>
     </div>

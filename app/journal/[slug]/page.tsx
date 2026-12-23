@@ -10,6 +10,8 @@ import { journalNeighbours } from '@/lib/journalNav';
 import { getConfig } from '@/lib/config';
 import { normalizeSlug } from '@/lib/config/schema';
 import { imageUrl } from '@/lib/urls';
+import { decodeAssetId, encodeAssetId } from '@/lib/tokens';
+import { ogPhotoImageUrl } from '@/lib/ogImage';
 import { immich } from '@/lib/immich';
 import { EssayView } from '@/app/[...path]/EssayView';
 import { JournalNav } from '@/components/JournalNav';
@@ -23,9 +25,13 @@ export const dynamic = 'force-dynamic';
 
 interface JournalDetailPageProps {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ photo?: string | string[] }>;
 }
 
-export async function generateMetadata({ params }: JournalDetailPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: JournalDetailPageProps): Promise<Metadata> {
   const { slug: rawSlug } = await params;
   const slug = normalizeSlug(rawSlug);
   const entry = await readJournalEntryForRequest(slug);
@@ -55,9 +61,48 @@ export async function generateMetadata({ params }: JournalDetailPageProps): Prom
     );
 
   const title = blocked ? t.journal.title : frontmatter.title || slug;
-  const description = blocked
+  let description = blocked
     ? t.journal.subtitle
     : frontmatter.subtitle || t.journal.entryDescription;
+
+  // When a visitor shares a direct `?photo=<token>` link to a photo in this
+  // entry, build a social share card featuring that exact photo (#588).
+  const sp = searchParams ? await searchParams : undefined;
+  const rawPhoto = Array.isArray(sp?.photo) ? sp.photo[0] : sp?.photo;
+  const photoToken =
+    typeof rawPhoto === 'string' ? rawPhoto.trim().split(/\s+/)[0] || undefined : undefined;
+  const decodedPhotoId = !blocked && photoToken ? decodeAssetId(photoToken) : null;
+  const referencedIds = entry.parsed.referencedAssetIds ?? [];
+  const validSharedPhotoId =
+    decodedPhotoId && referencedIds.includes(decodedPhotoId) ? decodedPhotoId : null;
+
+  if (validSharedPhotoId) {
+    const sharedAsset = await immich.getAssetInfo(validSharedPhotoId).catch(() => null);
+    if (sharedAsset?.exifInfo?.description?.trim()) {
+      description = sharedAsset.exifInfo.description.trim();
+    }
+    const siteTitle = getConfig().siteTitle;
+    return {
+      title,
+      description,
+      ...(frontmatter.hidden
+        ? { robots: { index: false, follow: !getConfig().seo?.noFollow } }
+        : {}),
+      openGraph: {
+        title,
+        description,
+        images: [
+          {
+            url: ogPhotoImageUrl(
+              encodeAssetId(sharedAsset?.id ?? validSharedPhotoId),
+              title,
+              siteTitle || description,
+            ),
+          },
+        ],
+      },
+    };
+  }
 
   let coverId = !blocked ? frontmatter.coverAssetId : undefined;
   if (!blocked && !coverId) {
@@ -83,6 +128,9 @@ export async function generateMetadata({ params }: JournalDetailPageProps): Prom
   return {
     title,
     description,
+    ...(frontmatter.hidden && !blocked
+      ? { robots: { index: false, follow: !getConfig().seo?.noFollow } }
+      : {}),
     openGraph: {
       title,
       description,
@@ -136,13 +184,13 @@ export default async function JournalDetailPage({ params }: JournalDetailPagePro
   // already enforce (GHSA-fvgv-97g3-wjr7).
   const journalCookies = await cookies();
   const allEntries = await listJournalEntriesForRequest();
-  const visibleEntries = isAuthedAdmin
-    ? allEntries
-    : allEntries.filter((e) => {
-        if (e.frontmatter.draft) return false;
-        if (!e.frontmatter.password) return true;
-        return isAuthenticated(e.slug, (name) => journalCookies.get(name)?.value, 'journal');
-      });
+  const visibleEntries = allEntries.filter((e) => {
+    if (e.frontmatter.hidden) return false;
+    if (isAuthedAdmin) return true;
+    if (e.frontmatter.draft) return false;
+    if (!e.frontmatter.password) return true;
+    return isAuthenticated(e.slug, (name) => journalCookies.get(name)?.value, 'journal');
+  });
   const baseNav = journalNeighbours(
     visibleEntries.map((e) => ({ slug: e.slug, title: e.frontmatter.title || e.slug })),
     slug,
@@ -209,13 +257,22 @@ export default async function JournalDetailPage({ params }: JournalDetailPagePro
     <div style={{ paddingTop: '2rem' }}>
       <JournalReadingProgress />
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '0 1.5rem 1rem' }}>
-        <BackLink href="/journal" label={getServerDictionary().common.backToJournal} />
+        {frontmatter.hidden ? (
+          <BackLink href="/" label={getServerDictionary().common.backToGallery} />
+        ) : (
+          <BackLink href="/journal" label={getServerDictionary().common.backToJournal} />
+        )}
         {/* Only an admin gets this far with a draft. The index marks it; the
             entry itself looked published, which is exactly what a draft
             preview must not look like. */}
         {frontmatter.draft && (
           <span className="journal-card__draft-badge" style={{ marginLeft: '1rem' }}>
             {getServerDictionary().journal.draft}
+          </span>
+        )}
+        {isAuthedAdmin && frontmatter.hidden && !frontmatter.draft && (
+          <span className="journal-card__draft-badge" style={{ marginLeft: '1rem' }}>
+            {getServerDictionary().journal.unlisted}
           </span>
         )}
       </div>

@@ -44,6 +44,7 @@ const { default: JournalDetailPage, generateMetadata: detailMetadata } =
   await import('../[slug]/page');
 const { generateMetadata: indexMetadata } = await import('../page');
 const { getServerDictionary } = await import('@/lib/i18n/server');
+const { encodeAssetId } = await import('@/lib/tokens');
 
 /** Every string rendered anywhere in an element tree. */
 function texts(node: ReactNode): string[] {
@@ -111,5 +112,67 @@ describe('journal entry draft badge', () => {
     expect(images).toHaveLength(1);
     expect(images[0].url).toMatch(/^\/api\/image\//);
     expect(images[0].url).toContain('size=preview');
+  });
+
+  it('sets noindex robots metadata on an unlisted (hidden) published entry', async () => {
+    admin = false;
+    readJournalEntry.mockResolvedValue({
+      slug: 'unlisted-trip',
+      parsed: {
+        frontmatter: { title: 'Unlisted Trip', hidden: true },
+        blocks: [],
+      },
+    });
+
+    const m = await detailMetadata({ params: Promise.resolve({ slug: 'unlisted-trip' }) });
+    expect(m.robots).toEqual({ index: false, follow: true });
+    expect(m.title).toBe('Unlisted Trip');
+  });
+
+  it('shows the unlisted badge only to admins on a published unlisted entry', async () => {
+    readJournalEntry.mockResolvedValue({
+      slug: 'unlisted-trip',
+      parsed: {
+        frontmatter: { title: 'Unlisted Trip', hidden: true },
+        blocks: [],
+      },
+    });
+
+    admin = true;
+    expect(await render()).toContain(getServerDictionary().journal.unlisted);
+
+    admin = false;
+    expect(await render()).not.toContain(getServerDictionary().journal.unlisted);
+  });
+
+  it('uses an /api/og photo share card for a valid referenced ?photo= token and ignores foreign tokens', async () => {
+    admin = false;
+    const bodyId = '11111111-1111-4111-8111-111111111111';
+    const foreignId = '22222222-2222-4222-8222-222222222222';
+    readJournalEntry.mockResolvedValue({
+      slug: 'dubai',
+      parsed: {
+        frontmatter: { title: 'Dubai 2018', subtitle: 'Desert nights' },
+        blocks: [{ type: 'photo', assetId: bodyId, layout: 'contained' }],
+        referencedAssetIds: [bodyId],
+      },
+    });
+
+    const validMeta = await detailMetadata({
+      params: Promise.resolve({ slug: 'dubai' }),
+      searchParams: Promise.resolve({ photo: encodeAssetId(bodyId) }),
+    });
+    const validImages = validMeta.openGraph?.images as Array<{ url: string }>;
+    expect(validImages).toHaveLength(1);
+    expect(validImages[0].url).toMatch(/^\/api\/og\?/);
+    expect(validImages[0].url).toContain('photo=');
+
+    const foreignMeta = await detailMetadata({
+      params: Promise.resolve({ slug: 'dubai' }),
+      searchParams: Promise.resolve({ photo: encodeAssetId(foreignId) }),
+    });
+    const foreignImages = foreignMeta.openGraph?.images as Array<{ url: string }>;
+    expect(foreignImages).toHaveLength(1);
+    expect(foreignImages[0].url).toMatch(/^\/api\/image\//);
   });
 });

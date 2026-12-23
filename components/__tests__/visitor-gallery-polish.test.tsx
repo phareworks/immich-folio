@@ -24,11 +24,29 @@ vi.mock('@/components/ProofingLazy', async () => {
 
 vi.mock('next/dynamic', () => ({
   default: () =>
-    function MockDynamic({ currentIndex }: { currentIndex?: number }) {
+    function MockDynamic({
+      currentIndex,
+      onNext,
+      onClose,
+    }: {
+      currentIndex?: number;
+      onNext?: () => void;
+      onClose?: () => void;
+    }) {
       if (typeof currentIndex === 'number') {
         return (
           <div role="dialog" data-testid="essay-lightbox">
             Index {currentIndex}
+            {onNext && (
+              <button type="button" onClick={onNext}>
+                Next photo
+              </button>
+            )}
+            {onClose && (
+              <button type="button" onClick={onClose}>
+                Close lightbox
+              </button>
+            )}
           </div>
         );
       }
@@ -108,6 +126,120 @@ describe('EssayView (#933)', () => {
     const favBtn = screen.getAllByRole('button', { name: /favorite/i })[0];
     fireEvent.keyDown(favBtn, { key: 'Enter' });
     expect(screen.queryByTestId('essay-lightbox')).toBeNull();
+  });
+
+  it('syncs ?photo=<token> when opening, stepping next, and closing the Lightbox', async () => {
+    window.history.replaceState(null, '', '/journal/may-2018-dubai');
+    const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {
+      window.history.replaceState(null, '', '/journal/may-2018-dubai');
+    });
+
+    render(<EssayView essay={essay} assets={[photo('p1'), photo('v1', 'video')]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'View photo 1' }));
+
+    await waitFor(() => {
+      expect(window.location.search).toBe('?photo=p1');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
+    await waitFor(() => {
+      expect(window.location.search).toBe('?photo=v1');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close lightbox' }));
+    expect(backSpy).toHaveBeenCalledTimes(1);
+    backSpy.mockRestore();
+  });
+
+  it('does not mutate the URL when syncPhotoUrl is false (admin preview)', async () => {
+    window.history.replaceState(null, '', '/admin/journal/travel');
+    render(
+      <EssayView essay={essay} assets={[photo('p1'), photo('v1', 'video')]} syncPhotoUrl={false} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'View photo 1' }));
+    expect(await screen.findByTestId('essay-lightbox')).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe('/admin/journal/travel');
+  });
+
+  it('renders chapter jump chips only when >= 3 headings exist and updates hash when clicked', () => {
+    const twoChapters = {
+      frontmatter: { title: 'Short Trip' },
+      blocks: [
+        { type: 'heading' as const, level: 2, text: 'Day 1 · Berlin' },
+        { type: 'heading' as const, level: 2, text: 'Day 2 · Hamburg' },
+      ],
+      referencedAssetIds: [],
+    };
+    const { unmount } = render(<EssayView essay={twoChapters} assets={[]} />);
+    expect(screen.queryByRole('navigation', { name: 'Jump to chapter' })).toBeNull();
+    unmount();
+
+    const threeChapters = {
+      frontmatter: { title: 'Qatar 2025' },
+      blocks: [
+        { type: 'heading' as const, level: 2, text: 'Day 1 · Schönefeld' },
+        { type: 'heading' as const, level: 2, text: 'Day 1–3 · Lusail' },
+        { type: 'heading' as const, level: 2, text: 'Day 3–9 · Doha' },
+      ],
+      referencedAssetIds: [],
+    };
+    window.history.replaceState(null, '', '/journal/qatar-2025');
+    render(<EssayView essay={threeChapters} assets={[]} />);
+
+    const nav = screen.getByRole('navigation', { name: 'Jump to chapter' });
+    const chips = within(nav).getAllByRole('link');
+    expect(chips).toHaveLength(3);
+    expect(document.getElementById('day-1-3-lusail')).toBeTruthy();
+
+    fireEvent.click(chips[1]);
+    expect(window.location.hash).toBe('#day-1-3-lusail');
+    expect(chips[1].className).toContain('is-active');
+  });
+
+  it('does not update URL hash on chapter chip click when syncPhotoUrl is false', () => {
+    const threeChapters = {
+      frontmatter: { title: 'Preview Trip' },
+      blocks: [
+        { type: 'heading' as const, level: 2, text: 'Stop One' },
+        { type: 'heading' as const, level: 2, text: 'Stop Two' },
+        { type: 'heading' as const, level: 2, text: 'Stop Three' },
+      ],
+      referencedAssetIds: [],
+    };
+    window.history.replaceState(null, '', '/admin/journal/travel');
+    render(<EssayView essay={threeChapters} assets={[]} syncPhotoUrl={false} />);
+
+    const chips = within(screen.getByRole('navigation', { name: 'Jump to chapter' })).getAllByRole(
+      'link',
+    );
+    fireEvent.click(chips[2]);
+    expect(window.location.hash).toBe('');
+    expect(chips[2].className).toContain('is-active');
+  });
+
+  it('merges consecutive same-place days into a single chapter chip while keeping heading IDs', () => {
+    const dubai = {
+      frontmatter: { title: 'Dubai 2018' },
+      blocks: [
+        { type: 'heading' as const, level: 2, text: 'Day 1 · Bönningstedt' },
+        { type: 'heading' as const, level: 2, text: 'Day 2 · The Palm Jumeirah' },
+        { type: 'heading' as const, level: 2, text: 'Day 3 · The Palm Jumeirah' },
+        { type: 'heading' as const, level: 2, text: 'Day 3 · Bur Dubai' },
+      ],
+      referencedAssetIds: [],
+    };
+    render(<EssayView essay={dubai} assets={[]} />);
+
+    const chips = within(screen.getByRole('navigation', { name: 'Jump to chapter' })).getAllByRole(
+      'link',
+    );
+    expect(chips.map((c) => c.textContent)).toEqual([
+      'Day 1 · Bönningstedt',
+      'Day 2–3 · The Palm Jumeirah',
+      'Day 3 · Bur Dubai',
+    ]);
+    expect(document.getElementById('day-2-the-palm-jumeirah')).toBeTruthy();
+    expect(document.getElementById('day-3-the-palm-jumeirah')).toBeTruthy();
   });
 });
 

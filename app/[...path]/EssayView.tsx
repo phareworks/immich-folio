@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import type { LightboxWatermark } from '@/components/Lightbox';
@@ -19,6 +19,7 @@ import { escapeHtml } from '@/lib/escapeHtml';
 import type { ParsedEssay, EssayBlock } from '@/lib/essay';
 import { renderInlineMarkdown } from '@/lib/essay';
 import { essayPhotoSequence } from '@/lib/essaySequence';
+import { extractEssayChapters, groupChapterChips } from '@/lib/essayChapters';
 import type { PhotoItem } from './PhotoGrid';
 import './essay.css';
 import { useDictionary } from '@/components/I18nProvider';
@@ -61,6 +62,12 @@ interface EssayViewProps {
   backLinkLabel?: string;
   /** Optional footer slot (e.g., SubpageFootNav) rendered at the bottom (#933). */
   footer?: React.ReactNode;
+  /**
+   * Sync the open Lightbox photo with `?photo=<token>` in the address bar so
+   * visitors can share direct links to any image. Disable inside admin live
+   * previews so clicks there never mutate `/admin/...` URLs.
+   */
+  syncPhotoUrl?: boolean;
 }
 
 function VideoPlayBadge() {
@@ -85,10 +92,31 @@ function EssayViewContent({
   backLinkHref,
   backLinkLabel,
   footer,
+  syncPhotoUrl = true,
 }: EssayViewProps) {
   const t = useDictionary();
   const proofing = useProofing();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const pushedHistoryRef = useRef(false);
+  const chapters = useMemo(() => extractEssayChapters(essay.blocks), [essay.blocks]);
+  const chapterChips = useMemo(() => groupChapterChips(chapters), [chapters]);
+  const chapterIdByBlock = useMemo(
+    () => new Map(chapters.map((c) => [c.blockIndex, c.id])),
+    [chapters],
+  );
+  const showChapterNav = chapterChips.length >= 3;
+  const [activeChapterId, setActiveChapterId] = useState<string | null>(
+    () => chapters[0]?.id ?? null,
+  );
+  const activeChipId = useMemo(
+    () =>
+      chapterChips.find((chip) => chip.memberIds.includes(activeChapterId ?? ''))?.id ??
+      chapterChips[0]?.id ??
+      null,
+    [chapterChips, activeChapterId],
+  );
+  const chaptersListRef = useRef<HTMLDivElement | null>(null);
+  const chipRefs = useRef<Map<string, HTMLAnchorElement>>(new Map());
 
   // Map assetId / index to PhotoItem and its index in `assets`
   const assetMap = useMemo(() => {
@@ -120,13 +148,42 @@ function EssayViewContent({
       ),
     [essay.blocks, essay.frontmatter.coverAssetId, assetMap],
   );
-  const openPhoto = (item: PhotoItem) => {
-    const at = sequence.findIndex((p) => p.id === item.id);
-    if (at !== -1) setLightboxIndex(at);
-  };
+  const openPhoto = useCallback(
+    (item: PhotoItem) => {
+      const at = sequence.findIndex((p) => p.id === item.id);
+      if (at === -1) return;
+      setLightboxIndex(at);
+      if (syncPhotoUrl) {
+        const url = window.location.pathname + buildPhotoQuery(window.location.search, item.id);
+        if (pushedHistoryRef.current) {
+          window.history.replaceState(null, '', url);
+        } else {
+          pushedHistoryRef.current = true;
+          window.history.pushState(null, '', url);
+        }
+      }
+    },
+    [sequence, syncPhotoUrl],
+  );
+
+  const closeLightbox = useCallback(() => {
+    setLightboxIndex(null);
+    if (!syncPhotoUrl) return;
+    if (pushedHistoryRef.current) {
+      pushedHistoryRef.current = false;
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + buildPhotoQuery(window.location.search, null),
+    );
+  }, [syncPhotoUrl]);
 
   // Initial `?photo=<token>` deep-link check, matching PhotoGrid (#588, #933).
   useEffect(() => {
+    if (!syncPhotoUrl) return;
     const token = parsePhotoQuery(window.location.search);
     if (token === null) return;
     const at = sequence.findIndex((p) => p.id === token);
@@ -142,7 +199,91 @@ function EssayViewContent({
         buildPhotoQuery(window.location.search, null) +
         window.location.hash,
     );
-  }, [sequence]);
+  }, [sequence, syncPhotoUrl]);
+
+  // Keep `?photo=<token>` synced when stepping Next/Prev/Jump inside Lightbox.
+  useEffect(() => {
+    if (!syncPhotoUrl || lightboxIndex === null) return;
+    const current = sequence[lightboxIndex];
+    if (!current) return;
+    const query = buildPhotoQuery(window.location.search, current.id);
+    const url = window.location.pathname + query;
+    if (window.location.pathname + window.location.search !== url || window.location.hash) {
+      window.history.replaceState(null, '', url);
+    }
+  }, [lightboxIndex, sequence, syncPhotoUrl]);
+
+  // Listen for browser back/forward so Back closes the Lightbox cleanly.
+  useEffect(() => {
+    if (!syncPhotoUrl) return;
+    const handlePopState = () => {
+      const token = parsePhotoQuery(window.location.search);
+      const at = token ? sequence.findIndex((p) => p.id === token) : -1;
+      if (at < 0) pushedHistoryRef.current = false;
+      setLightboxIndex(at >= 0 ? at : null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [sequence, syncPhotoUrl]);
+
+  // Track the visible chapter heading as the visitor scrolls.
+  useEffect(() => {
+    if (!showChapterNav) return;
+
+    let rafId: number | null = null;
+    if (syncPhotoUrl && window.location.hash) {
+      const hashId = decodeURIComponent(window.location.hash.slice(1));
+      if (chapters.some((c) => c.id === hashId)) {
+        rafId = window.requestAnimationFrame(() => setActiveChapterId(hashId));
+      }
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
+      return () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    const targets = chapters
+      .map((c) => document.getElementById(c.id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (targets.length === 0) {
+      return () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveChapterId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-120px 0px -65% 0px', threshold: 0 },
+    );
+    for (const el of targets) observer.observe(el);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [chapters, showChapterNav, syncPhotoUrl]);
+
+  // Gently center the active chip horizontally inside the strip (never scroll page vertically).
+  useEffect(() => {
+    if (!showChapterNav || !activeChipId) return;
+    const list = chaptersListRef.current;
+    const chip = chipRefs.current.get(activeChipId);
+    if (!list || !chip || typeof list.scrollTo !== 'function') return;
+    const targetLeft = chip.offsetLeft - list.clientWidth / 2 + chip.offsetWidth / 2;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    list.scrollTo({ left: Math.max(0, targetLeft), behavior: reduced ? 'auto' : 'smooth' });
+  }, [activeChipId, showChapterNav]);
 
   const photoTriggerProps = (item: PhotoItem) => {
     const seqIdx = sequence.findIndex((p) => p.id === item.id);
@@ -234,8 +375,9 @@ function EssayViewContent({
     switch (block.type) {
       case 'heading': {
         const Tag = `h${Math.min(block.level + 1, 4)}` as keyof React.JSX.IntrinsicElements;
+        const chapterId = chapterIdByBlock.get(idx);
         return (
-          <Tag key={idx} className={`essay-heading essay-heading--${block.level}`}>
+          <Tag key={idx} id={chapterId} className={`essay-heading essay-heading--${block.level}`}>
             {block.text}
           </Tag>
         );
@@ -520,6 +662,51 @@ function EssayViewContent({
         </figure>
       )}
 
+      {showChapterNav && (
+        <nav className="essay-chapters" aria-label={t.journal.chaptersAria}>
+          <div className="essay-chapters__list" ref={chaptersListRef}>
+            {chapterChips.map((chip) => {
+              const active = activeChipId === chip.id;
+              return (
+                <a
+                  key={chip.id}
+                  href={`#${chip.id}`}
+                  ref={(el) => {
+                    if (el) chipRefs.current.set(chip.id, el);
+                    else chipRefs.current.delete(chip.id);
+                  }}
+                  className={`essay-chapters__chip${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'location' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setActiveChapterId(chip.id);
+                    const target = document.getElementById(chip.id);
+                    if (target && typeof target.scrollIntoView === 'function') {
+                      const reduced =
+                        typeof window.matchMedia === 'function' &&
+                        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                      target.scrollIntoView({
+                        behavior: reduced ? 'auto' : 'smooth',
+                        block: 'start',
+                      });
+                    }
+                    if (syncPhotoUrl) {
+                      window.history.replaceState(
+                        null,
+                        '',
+                        `${window.location.pathname}${window.location.search}#${chip.id}`,
+                      );
+                    }
+                  }}
+                >
+                  {chip.label}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
       <div>{essay.blocks.map(renderBlock)}</div>
 
       {proofing && selectedCount > 0 && (
@@ -548,7 +735,7 @@ function EssayViewContent({
         <Lightbox
           assets={sequence}
           currentIndex={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
+          onClose={closeLightbox}
           onNext={() =>
             setLightboxIndex((prev) => (prev !== null ? (prev + 1) % sequence.length : null))
           }
@@ -557,6 +744,8 @@ function EssayViewContent({
               prev !== null ? (prev - 1 + sequence.length) % sequence.length : null,
             )
           }
+          onJumpTo={setLightboxIndex}
+          albumName={displayTitle}
           watermark={watermark}
           showExifToggle={false}
         />

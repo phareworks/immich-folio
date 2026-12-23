@@ -146,6 +146,8 @@ export const es: Dictionary = {
     readStory: 'Leer historia',
     minRead: (n: number) => `${n} min de lectura`,
     draft: 'Borrador',
+    unlisted: 'Oculto',
+    chaptersAria: 'Ir al capítulo',
     by: (author: string) => `por ${author}`,
     notFound: 'No encontrado',
   },

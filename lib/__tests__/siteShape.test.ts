@@ -24,6 +24,7 @@ vi.mock('@/lib/admin/journal-service', () => ({
     { slug: 'open', frontmatter: { title: 'Open' } },
     { slug: 'locked', frontmatter: { title: 'Locked', password: 'scrypt:salt:hash' } },
     { slug: 'wip', frontmatter: { title: 'Draft', draft: true } },
+    { slug: 'unlisted', frontmatter: { title: 'Unlisted', hidden: true } },
   ],
 }));
 
@@ -45,5 +46,9 @@ describe('buildSiteShape → publicPaths (the sitemap)', () => {
 
   it('leaves out a journal draft', async () => {
     expect(publicPaths(await buildSiteShape())).not.toContain('/journal/wip');
+  });
+
+  it('leaves out an unlisted (hidden) journal entry', async () => {
+    expect(publicPaths(await buildSiteShape())).not.toContain('/journal/unlisted');
   });
 });

@@ -143,6 +143,8 @@ export const ja: Dictionary = {
     readStory: '記事を読む',
     minRead: (n: number) => `約${n}分で読めます`,
     draft: '下書き',
+    unlisted: '限定公開',
+    chaptersAria: 'チャプターへ移動',
     by: (author: string) => `著者: ${author}`,
     notFound: '見つかりません',
   },

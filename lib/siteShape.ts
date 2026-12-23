@@ -45,6 +45,7 @@ export async function buildSiteShape(): Promise<SiteShape> {
     journal: journal.map((entry) => ({
       slug: entry.slug,
       draft: entry.frontmatter.draft === true,
+      hidden: entry.frontmatter.hidden === true,
       isProtected: !!entry.frontmatter.password,
     })),
     pages: pages.map((page) => ({
@@ -55,7 +56,7 @@ export async function buildSiteShape(): Promise<SiteShape> {
     isAlbumProtected: (albumId) => isProtected(albumId, 'album'),
     aboutEnabled: config.aboutEnabled,
     mapEnabled: config.map,
-    // There is no switch for the journal; it exists when it has entries.
-    journalEnabled: journal.length > 0,
+    // There is no switch for the journal; it exists when it has listed entries.
+    journalEnabled: journal.some((e) => !e.frontmatter.draft && !e.frontmatter.hidden),
   };
 }

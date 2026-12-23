@@ -144,6 +144,19 @@ describe('publicPaths', () => {
     expect(paths).toEqual(['/', '/journal', '/journal/published']);
   });
 
+  it('omits unlisted (hidden) journal entries', () => {
+    const paths = publicPaths(
+      site({
+        journalEnabled: true,
+        journal: [
+          { slug: 'published', draft: false, isProtected: false },
+          { slug: 'unlisted', draft: false, hidden: true, isProtected: false },
+        ],
+      }),
+    );
+    expect(paths).toEqual(['/', '/journal', '/journal/published']);
+  });
+
   it('omits a password-protected journal entry, as the journal index does', () => {
     const paths = publicPaths(
       site({
