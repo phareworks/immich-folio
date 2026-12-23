@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { JournalEntrySummary, JournalBlock } from '@/lib/journal';
 import { serializeJournalMarkdown, sanitizeSlug, slugFieldValue } from '@/lib/journal';
@@ -318,13 +319,18 @@ export function JournalStudio({
         title={t.title}
         description={t.description}
         actions={
-          <button
-            type="button"
-            className="admin-btn admin-btn-primary"
-            onClick={() => setShowCreateModal(true)}
-          >
-            <IconPlus size={16} /> {t.newEntry}
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link href="/admin/journal/travel" className="admin-btn admin-btn-secondary">
+              {t.travelAssistantLink}
+            </Link>
+            <button
+              type="button"
+              className="admin-btn admin-btn-primary"
+              onClick={() => setShowCreateModal(true)}
+            >
+              <IconPlus size={16} /> {t.newEntry}
+            </button>
+          </div>
         }
       />
 
@@ -687,6 +693,12 @@ export function JournalStudio({
                             ? tc.choosePhotosSelected(selectedAssets.length)
                             : tc.choosePhotos}
                         </button>
+                        <Link
+                          href={`/admin/journal/travel?album=${encodeURIComponent(selectedAlbumId)}`}
+                          className="admin-btn admin-btn-secondary"
+                        >
+                          {t.openInTravelAssistant}
+                        </Link>
                         {selectedAssets.length > 0 && (
                           <div
                             className="journal-create-photo-selection"

@@ -8,7 +8,7 @@ import { withAdmin } from '@/lib/admin/withAdmin';
 import { getConfig } from '@/lib/config';
 import { immich } from '@/lib/immich';
 import { isUuid } from '@/lib/uuid';
-import { assetLocationPrecision } from '@/lib/assetLocation';
+import { assetLocationPrecisionMap } from '@/lib/assetLocation';
 import { projectAdminAssetMeta } from '@/lib/admin/assetMeta';
 
 export const GET = withAdmin(
@@ -48,11 +48,9 @@ export const GET = withAdmin(
       );
 
       if (includeMeta) {
-        const assets = await Promise.all(
-          filtered.map(async (a) => {
-            const precision = await assetLocationPrecision(a.id);
-            return projectAdminAssetMeta(a, precision);
-          }),
+        const precisions = await assetLocationPrecisionMap(filtered.map((a) => a.id));
+        const assets = filtered.map((a) =>
+          projectAdminAssetMeta(a, precisions.get(a.id) ?? 'exact'),
         );
         return NextResponse.json({ assets, nextPage: null });
       }
