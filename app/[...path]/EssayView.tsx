@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import type { LightboxWatermark } from '@/components/Lightbox';
 import { IconHeart } from '@/components/Icons';
+import { BackLink } from '@/components/BackLink';
+import { parsePhotoQuery, buildPhotoQuery } from '@/lib/photoHash';
 
 const Lightbox = dynamic(
   () => import('@/components/Lightbox').then((m) => ({ default: m.Lightbox })),
@@ -54,6 +56,22 @@ interface EssayViewProps {
   encodedMailto?: string;
   /** Runtime tile-provider config for map blocks (#853). */
   mapTiles?: MapTilesConfig;
+  /** Optional back link rendered above the header (#933). */
+  backLinkHref?: string;
+  backLinkLabel?: string;
+  /** Optional footer slot (e.g., SubpageFootNav) rendered at the bottom (#933). */
+  footer?: React.ReactNode;
+}
+
+function VideoPlayBadge() {
+  return (
+    <div className="photo-grid__item-play" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="12" cy="12" r="12" fillOpacity="0.55" />
+        <polygon points="10,8 10,16 17,12" fill="white" />
+      </svg>
+    </div>
+  );
 }
 
 function EssayViewContent({
@@ -64,6 +82,9 @@ function EssayViewContent({
   watermark,
   proofing: proofingEnabled = false,
   mapTiles,
+  backLinkHref,
+  backLinkLabel,
+  footer,
 }: EssayViewProps) {
   const t = useDictionary();
   const proofing = useProofing();
@@ -104,6 +125,43 @@ function EssayViewContent({
     if (at !== -1) setLightboxIndex(at);
   };
 
+  // Initial `?photo=<token>` deep-link check, matching PhotoGrid (#588, #933).
+  useEffect(() => {
+    const token = parsePhotoQuery(window.location.search);
+    if (token === null) return;
+    const at = sequence.findIndex((p) => p.id === token);
+    if (at >= 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLightboxIndex(at);
+      return;
+    }
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname +
+        buildPhotoQuery(window.location.search, null) +
+        window.location.hash,
+    );
+  }, [sequence]);
+
+  const photoTriggerProps = (item: PhotoItem) => {
+    const seqIdx = sequence.findIndex((p) => p.id === item.id);
+    return {
+      role: 'button' as const,
+      tabIndex: 0,
+      'aria-haspopup': 'dialog' as const,
+      'aria-label': t.lightbox.openPhoto(seqIdx >= 0 ? seqIdx + 1 : 1),
+      onClick: () => openPhoto(item),
+      onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openPhoto(item);
+        }
+      },
+    };
+  };
+
   /**
    * One photo tile of a pair or a grid: sized by its real ratio (see
    * .essay-pair-grid), opens the lightbox, carries the proofing heart. The pair
@@ -116,7 +174,7 @@ function EssayViewContent({
       <div
         key={key}
         className="essay-image-wrapper photo-grid__item"
-        onClick={() => openPhoto(item)}
+        {...photoTriggerProps(item)}
         style={{
           ...(item.dominantColor ? { backgroundColor: item.dominantColor } : {}),
           flexGrow: item.aspectRatio ?? 1.5,
@@ -133,6 +191,7 @@ function EssayViewContent({
             ? { placeholder: 'blur' as const, blurDataURL: item.blurDataURL }
             : {})}
         />
+        {item.type === 'video' && <VideoPlayBadge />}
         {proofing && (
           <button
             type="button"
@@ -214,7 +273,7 @@ function EssayViewContent({
             <figure className={`essay-figure essay-figure--${block.layout}`}>
               <div
                 className="essay-image-wrapper photo-grid__item"
-                onClick={() => openPhoto(item)}
+                {...photoTriggerProps(item)}
                 style={{
                   ...(item.dominantColor ? { backgroundColor: item.dominantColor } : {}),
                   ...(item.aspectRatio ? { aspectRatio: `${item.aspectRatio}` } : {}),
@@ -236,6 +295,7 @@ function EssayViewContent({
                     ? { placeholder: 'blur' as const, blurDataURL: item.blurDataURL }
                     : {})}
                 />
+                {item.type === 'video' && <VideoPlayBadge />}
 
                 {proofing && (
                   <button
@@ -419,6 +479,7 @@ function EssayViewContent({
   return (
     <div className="essay-container">
       <header className="essay-header">
+        {backLinkHref && <BackLink href={backLinkHref} label={backLinkLabel ?? ''} />}
         {displayTitle && <h1 className="essay-header__title">{displayTitle}</h1>}
         {displaySubtitle && <p className="essay-header__subtitle">{displaySubtitle}</p>}
         {(essay.frontmatter.author || dateText) && (
@@ -434,7 +495,7 @@ function EssayViewContent({
         <figure className="essay-figure essay-figure--wide" style={{ marginBottom: '4rem' }}>
           <div
             className="essay-image-wrapper photo-grid__item"
-            onClick={() => openPhoto(coverAsset.item)}
+            {...photoTriggerProps(coverAsset.item)}
             style={{
               ...(coverAsset.item.dominantColor
                 ? { backgroundColor: coverAsset.item.dominantColor }
@@ -454,6 +515,7 @@ function EssayViewContent({
                 ? { placeholder: 'blur' as const, blurDataURL: coverAsset.item.blurDataURL }
                 : {})}
             />
+            {coverAsset.item.type === 'video' && <VideoPlayBadge />}
           </div>
         </figure>
       )}
@@ -479,6 +541,8 @@ function EssayViewContent({
       )}
 
       {proofingEnabled && <ProofingModal />}
+
+      {footer}
 
       {lightboxIndex !== null && (
         <Lightbox

@@ -142,6 +142,10 @@ export function Lightbox({
   const canShare = useCanShare();
   const { exifData, exifLoading, fetchExif, clearExif } = useExif();
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [mediaError, setMediaError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const [speedToast, setSpeedToast] = useState<string | null>(null);
+  const speedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
    * 'manual' is the honest outcome when the clipboard is unavailable — which is
    * not a rarity here: `navigator.clipboard` is undefined outside a secure
@@ -196,6 +200,8 @@ export function Lightbox({
   if (shownIndex !== currentIndex) {
     setShownIndex(currentIndex);
     setImageLoaded(false);
+    setMediaError(false);
+    setRetryCount(0);
     setCopyState('idle');
   }
 
@@ -319,9 +325,20 @@ export function Lightbox({
    * Auto-advance, so a gallery can run unattended at an exhibition, a fair
    * booth or on a second screen (#473), or in living-room shuffle mode.
    */
+  useEffect(
+    () => () => {
+      if (speedToastTimerRef.current !== null) clearTimeout(speedToastTimerRef.current);
+    },
+    [],
+  );
+
   const cycleSlideshow = useCallback(() => {
-    setSlideshowSeconds((speed) => nextSlideshowSpeed(speed));
-  }, []);
+    const next = nextSlideshowSpeed(slideshowSeconds);
+    setSlideshowSeconds(next);
+    setSpeedToast(next === null ? t.lightbox.slideshowStopped : t.lightbox.slideshowSpeed(next));
+    if (speedToastTimerRef.current !== null) clearTimeout(speedToastTimerRef.current);
+    speedToastTimerRef.current = setTimeout(() => setSpeedToast(null), 1800);
+  }, [slideshowSeconds, t.lightbox]);
 
   const toggleSlideshow = useCallback(() => {
     setSlideshowSeconds((speed) => (speed === null ? 5 : null));
@@ -387,14 +404,16 @@ export function Lightbox({
    * itself.
    */
   const manualNext = useCallback(() => {
+    if (assets.length <= 1) return;
     setSlideshowSeconds(null);
     onNext();
-  }, [onNext]);
+  }, [assets.length, onNext]);
 
   const manualPrev = useCallback(() => {
+    if (assets.length <= 1) return;
     setSlideshowSeconds(null);
     onPrev();
-  }, [onPrev]);
+  }, [assets.length, onPrev]);
 
   useEffect(() => {
     if (copyState !== 'copied') return;
@@ -656,24 +675,26 @@ export function Lightbox({
       </button>
 
       {/* Previous button */}
-      <button
-        className={`${styles.nav} ${styles.navPrev}`}
-        onClick={manualPrev}
-        aria-label={t.lightbox.previous}
-        title={t.lightbox.previousTitle}
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      {assets.length > 1 && (
+        <button
+          className={`${styles.nav} ${styles.navPrev}`}
+          onClick={manualPrev}
+          aria-label={t.lightbox.previous}
+          title={t.lightbox.previousTitle}
         >
-          <polyline points="15 18 9 12 15 6" />
-        </svg>
-      </button>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+      )}
 
       {/* Image or Video */}
       <div
@@ -699,29 +720,62 @@ export function Lightbox({
         {current.type === 'video' && current.videoUrl ? (
           // eslint-disable-next-line jsx-a11y/media-has-caption
           <video
+            key={`${current.id}-${retryCount}`}
             className={`${styles.image}${imageLoaded ? ` ${styles.imageLoaded}` : ''}`}
             src={current.videoUrl}
             controls
             autoPlay={slideshowSeconds !== null}
             playsInline
-            onCanPlay={() => setImageLoaded(true)}
+            onCanPlay={() => {
+              setImageLoaded(true);
+              setMediaError(false);
+            }}
             onEnded={() => {
               if (slideshowSeconds !== null) advanceSlide();
             }}
-            onError={() => console.error(`[Lightbox] Failed to load video: ${current.videoUrl}`)}
+            onError={() => {
+              console.error(`[Lightbox] Failed to load video: ${current.videoUrl}`);
+              setMediaError(true);
+              setImageLoaded(false);
+            }}
           />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            key={`${current.id}-${retryCount}`}
             ref={previewRef}
             className={`${styles.image}${imageLoaded ? ` ${styles.imageLoaded}` : ''}`}
             src={canonicalImageUrl(current.previewUrl)}
             alt={current.caption ?? ''}
             draggable={false}
             style={zoom.imageStyle}
-            onLoad={() => setImageLoaded(true)}
-            onError={() => console.error(`[Lightbox] Failed to load image: ${current.previewUrl}`)}
+            onLoad={() => {
+              setImageLoaded(true);
+              setMediaError(false);
+            }}
+            onError={() => {
+              console.error(`[Lightbox] Failed to load image: ${current.previewUrl}`);
+              setMediaError(true);
+              setImageLoaded(false);
+            }}
           />
+        )}
+
+        {mediaError && (
+          <div className={styles.mediaError} role="alert">
+            <p>{t.lightbox.loadFailed}</p>
+            <button
+              type="button"
+              className={styles.mediaErrorRetry}
+              onClick={() => {
+                setMediaError(false);
+                setImageLoaded(false);
+                setRetryCount((c) => c + 1);
+              }}
+            >
+              {t.error.tryAgain}
+            </button>
+          </div>
         )}
 
         {/*
@@ -765,24 +819,32 @@ export function Lightbox({
       </div>
 
       {/* Next button */}
-      <button
-        className={`${styles.nav} ${styles.navNext}`}
-        onClick={manualNext}
-        aria-label={t.lightbox.next}
-        title={t.lightbox.nextTitle}
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      {assets.length > 1 && (
+        <button
+          className={`${styles.nav} ${styles.navNext}`}
+          onClick={manualNext}
+          aria-label={t.lightbox.next}
+          title={t.lightbox.nextTitle}
         >
-          <polyline points="9 6 15 12 9 18" />
-        </svg>
-      </button>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="9 6 15 12 9 18" />
+          </svg>
+        </button>
+      )}
+
+      {speedToast && (
+        <div className={styles.speedToast} aria-hidden="true">
+          {speedToast}
+        </div>
+      )}
 
       {/*
         Slideshow state, announced but not drawn: a badge over a photograph

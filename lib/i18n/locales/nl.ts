@@ -99,6 +99,8 @@ export const nl: Dictionary = {
         ? `Te veel pogingen. Probeer het over ${seconds} ${seconds === 1 ? 'seconde' : 'seconden'} opnieuw.`
         : 'Te veel pogingen. Probeer het later opnieuw.',
     legalNavAria: 'Juridische informatie',
+    showPassword: 'Wachtwoord tonen',
+    hidePassword: 'Wachtwoord verbergen',
   },
 
   about: {
@@ -121,12 +123,16 @@ export const nl: Dictionary = {
     globeToggle: 'Globusweergave in- of uitschakelen',
     twoFingersHint: 'Gebruik twee vingers om de kaart te bewegen',
     leafletTitle: 'Een JavaScript-bibliotheek voor interactieve kaarten',
+    empty: 'Nog geen foto’s met locatiegegevens gevonden.',
   },
 
   subpage: {
     collectionKicker: (index: string) => `${index} — Collectie`,
     sectionsNav: 'Onderdelen',
     coverAria: (albumName: string, count: string) => `${albumName}, ${count}`,
+    prevSubpage: 'Vorige',
+    prevSubpageAria: (name: string) => `Vorige: ${name}`,
+    subpageNavAria: 'Collectienavigatie',
     nextSubpage: 'Volgende',
     nextSubpageAria: (name: string) => `Volgende: ${name}`,
   },
@@ -204,6 +210,7 @@ export const nl: Dictionary = {
     zoomUnavailable: 'Voor deze foto is geen volledige resolutie beschikbaar.',
     shortcutZoom: 'In- / uitzoomen',
     shortcutZoomReset: 'Aan scherm aanpassen',
+    loadFailed: 'Deze foto kon niet worden geladen.',
   },
 
   proofing: {

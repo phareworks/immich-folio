@@ -54,6 +54,7 @@ export function MapView({ tileConfig }: { tileConfig?: MapTilesConfig }) {
   const renderer = reducedMotion ? 'leaflet' : resolveRenderer(tileConfig);
   const [locations, setLocations] = useState<MapLocationPublic[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retryKey, setRetryKey] = useState(0);
   // Where the failure came from: an API error persists (there is no refetch
   // loop, so clearing it would leave an empty, unretryable map), while a
   // renderer error clears when the engine swaps — see the effect below.
@@ -79,7 +80,10 @@ export function MapView({ tileConfig }: { tileConfig?: MapTilesConfig }) {
         return;
       }
       const data: MapLocationPublic[] = await res.json();
-      if (!cancelled) setLocations(data);
+      if (!cancelled) {
+        setLocations(data);
+        if (data.length === 0) setLoading(false);
+      }
     }
 
     load().catch((err) => {
@@ -93,7 +97,7 @@ export function MapView({ tileConfig }: { tileConfig?: MapTilesConfig }) {
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [t, retryKey]);
 
   // A renderer swap (the reduced-motion hook is reactive, so a mid-session
   // OS preference flip changes it) must give the replacement engine a fresh
@@ -148,9 +152,31 @@ export function MapView({ tileConfig }: { tileConfig?: MapTilesConfig }) {
 
   if (error) {
     return (
-      <div className="map-container map-container--empty map-container__loading">
+      <div className="map-container map-container--empty map-container__loading" role="alert">
         <div className="map-empty__visual" aria-hidden="true" />
         <p>{error.message}</p>
+        <button
+          type="button"
+          className="map-empty__retry"
+          onClick={() => {
+            const isApi = error.source === 'api';
+            setError(null);
+            setLoading(true);
+            if (isApi) setLocations(null);
+            setRetryKey((k) => k + 1);
+          }}
+        >
+          {t.error.tryAgain}
+        </button>
+      </div>
+    );
+  }
+
+  if (locations !== null && locations.length === 0 && !loading) {
+    return (
+      <div className="map-container map-container--empty" role="status">
+        <div className="map-empty__visual" aria-hidden="true" />
+        <p>{t.map.empty}</p>
       </div>
     );
   }
@@ -210,9 +236,9 @@ export function MapView({ tileConfig }: { tileConfig?: MapTilesConfig }) {
       )}
       {locations ? (
         renderer === 'globe' ? (
-          <GlobeMap markers={markers} tileConfig={tileConfig} {...handlers} />
+          <GlobeMap key={retryKey} markers={markers} tileConfig={tileConfig} {...handlers} />
         ) : (
-          <LeafletMap markers={markers} tileConfig={tileConfig} {...handlers} />
+          <LeafletMap key={retryKey} markers={markers} tileConfig={tileConfig} {...handlers} />
         )
       ) : (
         <div className="map-container map-container--placeholder" />

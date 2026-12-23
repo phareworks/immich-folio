@@ -99,6 +99,8 @@ export const es: Dictionary = {
         ? `Demasiados intentos. Inténtalo de nuevo en ${seconds} ${seconds === 1 ? 'segundo' : 'segundos'}.`
         : 'Demasiados intentos. Inténtalo más tarde.',
     legalNavAria: 'Información legal',
+    showPassword: 'Mostrar contraseña',
+    hidePassword: 'Ocultar contraseña',
   },
 
   about: {
@@ -121,12 +123,16 @@ export const es: Dictionary = {
     globeToggle: 'Alternar vista de globo',
     twoFingersHint: 'Usa dos dedos para mover el mapa',
     leafletTitle: 'Una biblioteca de JavaScript para mapas interactivos',
+    empty: 'Todavía no hay fotos con ubicación.',
   },
 
   subpage: {
     collectionKicker: (index: string) => `${index} — Colección`,
     sectionsNav: 'Secciones',
     coverAria: (albumName: string, count: string) => `${albumName}, ${count}`,
+    prevSubpage: 'Anterior',
+    prevSubpageAria: (name: string) => `Anterior: ${name}`,
+    subpageNavAria: 'Navegación entre colecciones',
     nextSubpage: 'Siguiente',
     nextSubpageAria: (name: string) => `Siguiente: ${name}`,
   },
@@ -203,6 +209,7 @@ export const es: Dictionary = {
     zoomUnavailable: 'La resolución completa no está disponible para esta foto.',
     shortcutZoom: 'Acercar / alejar',
     shortcutZoomReset: 'Ajustar a la pantalla',
+    loadFailed: 'No se pudo cargar esta foto.',
   },
 
   proofing: {

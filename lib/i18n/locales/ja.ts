@@ -96,6 +96,8 @@ export const ja: Dictionary = {
         ? `試行回数が多すぎます。${seconds}秒後にもう一度お試しください。`
         : '試行回数が多すぎます。後ほど再度お試しください。',
     legalNavAria: '法的情報',
+    showPassword: 'パスワードを表示',
+    hidePassword: 'パスワードを隠す',
   },
 
   about: {
@@ -118,12 +120,16 @@ export const ja: Dictionary = {
     globeToggle: '地球儀表示を切り替え',
     twoFingersHint: '2本指でマップを移動できます',
     leafletTitle: 'インタラクティブマップ用 JavaScript ライブラリ',
+    empty: '位置情報付きの写真がまだありません。',
   },
 
   subpage: {
     collectionKicker: (index: string) => `${index} — コレクション`,
     sectionsNav: 'セクション',
     coverAria: (albumName: string, count: string) => `${albumName}, ${count}`,
+    prevSubpage: '前へ',
+    prevSubpageAria: (name: string) => `前へ: ${name}`,
+    subpageNavAria: 'コレクションのナビゲーション',
     nextSubpage: '次へ',
     nextSubpageAria: (name: string) => `次へ: ${name}`,
   },
@@ -200,6 +206,7 @@ export const ja: Dictionary = {
     zoomUnavailable: 'この写真はフル解像度表示に対応していません。',
     shortcutZoom: '拡大 / 縮小',
     shortcutZoomReset: '画面に合わせる',
+    loadFailed: 'この写真を読み込めませんでした。',
   },
 
   proofing: {
