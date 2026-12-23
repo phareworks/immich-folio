@@ -6,8 +6,11 @@ import {
   __resetFontsForTests,
   getFontFile,
   getGoogleCss,
+  hasCjk,
+  loadOgCjkFonts,
   parseFamilies,
   rewriteCss,
+  selectOgCjkFamily,
 } from '../fonts';
 import { getFontsCssUrl } from '../config/theme';
 
@@ -153,5 +156,76 @@ describe('getFontFile', () => {
     expect(await getFontFile('0'.repeat(32) + '.woff2')).toBeNull();
     expect(await getFontFile('../../settings.yaml')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('OG CJK subset font helpers', () => {
+  const OG_CSS = `
+@font-face {
+  font-family: 'Noto Sans JP';
+  font-weight: 400;
+  src: url(https://fonts.gstatic.com/s/notosansjp/v1/reg.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Noto Sans JP';
+  font-weight: 600;
+  src: url(https://fonts.gstatic.com/s/notosansjp/v1/semi.ttf) format('truetype');
+}`;
+
+  it('detects CJK characters and selects Japanese vs Simplified Chinese family', () => {
+    expect(hasCjk('Iceland 2024')).toBe(false);
+    expect(hasCjk('京都の秋')).toBe(true);
+    expect(hasCjk('北京游记')).toBe(true);
+    expect(selectOgCjkFamily('京都の秋', 'en')).toBe('Noto Sans JP');
+    expect(selectOgCjkFamily('京都', 'ja')).toBe('Noto Sans JP');
+    expect(selectOgCjkFamily('北京游记', 'zh-CN')).toBe('Noto Sans SC');
+    expect(selectOgCjkFamily('家族相册', 'en')).toBe('Noto Sans SC');
+  });
+
+  it('returns empty array without fetching for non-CJK text', async () => {
+    expect(await loadOgCjkFonts('Iceland 2024', 'en')).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fetches TTF subset with text= param, caches on disk and in memory', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('https://fonts.googleapis.com/css2?')) return new Response(OG_CSS);
+      if (url.endsWith('reg.ttf')) return new Response(new Uint8Array([10, 20]));
+      if (url.endsWith('semi.ttf')) return new Response(new Uint8Array([30, 40]));
+      return new Response(null, { status: 404 });
+    });
+
+    const first = await loadOgCjkFonts('京都の秋', 'ja');
+    expect(first).toHaveLength(2);
+    expect(first[0].name).toBe('Noto Sans JP');
+    expect(first[0].weight).toBe(400);
+    expect(first[1].weight).toBe(600);
+    expect(new Uint8Array(first[0].data)).toEqual(new Uint8Array([10, 20]));
+
+    const [cssUrl, cssInit] = fetchMock.mock.calls[0];
+    expect(String(cssUrl)).toContain('family=Noto+Sans+JP:wght@400;600');
+    expect(String(cssUrl)).toContain('&text=');
+    expect(cssInit.headers['User-Agent']).not.toMatch(/Chrome/);
+
+    // Memory cache hit
+    const second = await loadOgCjkFonts('京都の秋', 'ja');
+    expect(second).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Disk cache hit after reset
+    __resetFontsForTests();
+    const third = await loadOgCjkFonts('京都の秋', 'ja');
+    expect(third).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores non-gstatic URLs and falls back cleanly on network failure', async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(`@font-face { font-weight: 400; src: url(https://evil.example/a.ttf); }`),
+    );
+    expect(await loadOgCjkFonts('北京', 'zh-CN')).toEqual([]);
+    expect(await loadOgCjkFonts('北京', 'zh-CN')).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

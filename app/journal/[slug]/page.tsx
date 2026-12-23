@@ -8,6 +8,7 @@ import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { isAuthenticated, isAuthenticatedWithPassword } from '@/lib/auth';
 import { journalNeighbours } from '@/lib/journalNav';
 import { getConfig } from '@/lib/config';
+import { normalizeSlug } from '@/lib/config/schema';
 import { imageUrl } from '@/lib/urls';
 import { immich } from '@/lib/immich';
 import { EssayView } from '@/app/[...path]/EssayView';
@@ -25,7 +26,8 @@ interface JournalDetailPageProps {
 }
 
 export async function generateMetadata({ params }: JournalDetailPageProps): Promise<Metadata> {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = normalizeSlug(rawSlug);
   const entry = await readJournalEntryForRequest(slug);
   const t = getServerDictionary();
   // Nothing to describe: the requested slug is not echoed, and `robots: null`
@@ -90,7 +92,8 @@ export async function generateMetadata({ params }: JournalDetailPageProps): Prom
 }
 
 export default async function JournalDetailPage({ params }: JournalDetailPageProps) {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = normalizeSlug(rawSlug);
   const entry = await readJournalEntryForRequest(slug);
 
   if (!entry) {
@@ -147,7 +150,7 @@ export default async function JournalDetailPage({ params }: JournalDetailPagePro
 
   const resolveNavCoverUrl = async (href?: string): Promise<string | undefined> => {
     if (!href) return undefined;
-    const targetSlug = href.replace(/^\/journal\//, '');
+    const targetSlug = normalizeSlug(href.replace(/^\/journal\//, ''));
     const target = visibleEntries.find((e) => e.slug === targetSlug);
     if (!target) return undefined;
 

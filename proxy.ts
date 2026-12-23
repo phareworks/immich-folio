@@ -131,7 +131,7 @@ export function isKnownMissing(
   if (journal) {
     let slug: string;
     try {
-      slug = decodeURIComponent(journal[1]);
+      slug = decodeURIComponent(journal[1]).normalize('NFC');
     } catch {
       // A malformed escape such as /journal/%E0 names no entry, and must not
       // throw out of the proxy.

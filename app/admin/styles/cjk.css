@@ -1,0 +1,47 @@
+/* ── Admin CJK typography adjustments (Japanese & Simplified Chinese) ── */
+/* Softens wide uppercase tracking so Kanji/Hanzi labels read crisply. */
+
+.admin-layout:is(:lang(ja), :lang(zh)) {
+  line-break: strict;
+  overflow-wrap: break-word;
+}
+
+.admin-layout:is(:lang(ja), :lang(zh))
+  :is(
+    .admin-field label,
+    .admin-field-label,
+    .v3-label-row > label,
+    .admin-brand-name,
+    .admin-brand-sub,
+    .admin-nav-label,
+    .settings-group-title,
+    .settings-page-kicker,
+    .settings-split-num,
+    .status-dropdown-header h4,
+    .overview-kicker,
+    .overview-section-label,
+    .overview-attention-go,
+    .overview-stat-label,
+    .page-header-kicker,
+    .pb-group-head,
+    .pb-row-state,
+    .pb-row-tag,
+    .admin-env-lock-pill,
+    .metadata-details-btn,
+    .v3-mono-badge,
+    .v3-tab-preview-meta,
+    .v3-grid-live-label,
+    .diag-vital-label,
+    .diag-group-title,
+    .metric-label,
+    .subpage-albums-header,
+    .backup-badge,
+    .subpage-drawer-breadcrumb,
+    .google-snippet-header,
+    .essay-block-badge,
+    .journal-template-card-pill,
+    .journal-status-pill
+  ) {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}

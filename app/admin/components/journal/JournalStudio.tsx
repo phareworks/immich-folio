@@ -286,7 +286,7 @@ export function JournalStudio({
     if (!ok) return;
 
     try {
-      const res = await fetch(`/api/admin/journal/${slug}`, {
+      const res = await fetch(`/api/admin/journal/${encodeURIComponent(slug)}`, {
         method: 'DELETE',
       });
       if (res.ok) {

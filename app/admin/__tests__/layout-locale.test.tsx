@@ -58,7 +58,17 @@ describe('AdminLayout locale', () => {
   });
 
   it('marks an unsupported language as the English it shows', () => {
-    config.current = { lang: 'ja' };
+    config.current = { lang: 'ko' };
     expect(renderLayout()).toEqual({ lang: 'en', locale: 'en' });
+  });
+
+  it('supports Japanese', () => {
+    config.current = { lang: 'ja' };
+    expect(renderLayout()).toEqual({ lang: 'ja', locale: 'ja' });
+  });
+
+  it('supports Simplified Chinese', () => {
+    config.current = { lang: 'zh-CN' };
+    expect(renderLayout()).toEqual({ lang: 'zh-CN', locale: 'zh-CN' });
   });
 });
