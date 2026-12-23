@@ -14,6 +14,7 @@ import * as Icons from './Icons';
 import { reportIfSessionExpired } from './sessionExpiry';
 import { useAdminFetch } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
+import { useConfirm } from './ConfirmDialog';
 import type { AdminProofPick, AdminProofSession } from '@/lib/admin/proofing-view';
 import { rich, useAdminDictionary } from './AdminI18n';
 import AlbumPicker from './AlbumPicker';
@@ -178,7 +179,11 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
         )}
       </div>
       <AdminLoadState loading={false} error={albumsLoad.error} onRetry={albumsLoad.reload} />
-      {error && <p className="admin-error">{error}</p>}
+      {error && (
+        <p id="proof-create-error" className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
       <div>
         <button
           type="submit"
@@ -206,6 +211,7 @@ function SessionCard({
   const dict = useAdminDictionary();
   const p = dict.visitors.proofing;
   const t = p.card;
+  const confirm = useConfirm();
   // Fetched again when the client changes the selection or submits it.
   const picksLoad = useAdminFetch<{ picks: AdminProofPick[] }>(
     expanded ? `/api/admin/proofing/${session.id}` : null,
@@ -213,6 +219,9 @@ function SessionCard({
   );
   const picks = picksLoad.data?.picks ?? null;
   const [copied, setCopied] = useState<'link' | 'lightroom' | null>(null);
+  const [manualCopy, setManualCopy] = useState<{ kind: 'link' | 'lightroom'; text: string } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editExpires, setEditExpires] = useState(session.expiresOn ?? '');
@@ -225,15 +234,16 @@ function SessionCard({
 
   const copy = (kind: 'link' | 'lightroom', text: string) => {
     if (!navigator.clipboard) {
-      window.prompt(t.copyPrompt, text);
+      setManualCopy({ kind, text });
       return;
     }
     navigator.clipboard.writeText(text).then(
       () => {
+        setManualCopy(null);
         setCopied(kind);
         setTimeout(() => setCopied(null), 2000);
       },
-      () => window.prompt(t.copyPrompt, text),
+      () => setManualCopy({ kind, text }),
     );
   };
 
@@ -273,9 +283,13 @@ function SessionCard({
   };
 
   const remove = async () => {
-    if (!window.confirm(t.deleteConfirm(session.clientName))) {
-      return;
-    }
+    const ok = await confirm({
+      title: t.deleteLink,
+      message: t.deleteConfirm(session.clientName),
+      confirmLabel: t.deleteLink,
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api(`/api/admin/proofing/${session.id}`, { method: 'DELETE' });
       onChanged();
@@ -353,7 +367,34 @@ function SessionCard({
         </div>
       </div>
 
-      {error && <p className="admin-error">{error}</p>}
+      {manualCopy && (
+        <div className="admin-field" role="status" style={{ marginTop: '0.5rem' }}>
+          <label htmlFor={`proof-copy-${session.id}`}>{t.copyPrompt}</label>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <input
+              id={`proof-copy-${session.id}`}
+              type="text"
+              readOnly
+              value={manualCopy.text}
+              onFocus={(e) => e.currentTarget.select()}
+              autoFocus
+            />
+            <button
+              type="button"
+              className="admin-btn admin-btn-ghost admin-btn-sm"
+              onClick={() => setManualCopy(null)}
+            >
+              {dict.common.close}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
 
       {expanded && (
         <div className="proofing-card-body">

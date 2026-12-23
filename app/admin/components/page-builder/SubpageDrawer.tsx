@@ -46,6 +46,7 @@ import {
 } from '@/lib/config/schema';
 import { VALID_ALBUM_CARD_STYLES } from '@/lib/config/theme';
 import { useAdminDictionary } from '../AdminI18n';
+import { dndAnnouncements } from '../dndAnnouncements';
 import { PAGE_LAYOUTS } from '@/lib/admin/layouts';
 
 interface SubpageDrawerProps {
@@ -498,6 +499,15 @@ export default function SubpageDrawer({
                   <DndContext
                     sensors={sensors}
                     collisionDetection={closestCenter}
+                    accessibility={{
+                      announcements: dndAnnouncements((id) => {
+                        const raw = String(id);
+                        const match = raw.match(/-(\d+)$/);
+                        const idx = match ? Number(match[1]) : -1;
+                        const album = sp.albums[idx];
+                        return album ? getAlbumName(album.id) : raw;
+                      }, dict.pickers.dnd),
+                    }}
                     onDragEnd={onAlbumDragEnd}
                   >
                     <SortableContext
@@ -577,6 +587,15 @@ export default function SubpageDrawer({
                       <DndContext
                         sensors={sensors}
                         collisionDetection={closestCenter}
+                        accessibility={{
+                          announcements: dndAnnouncements((id) => {
+                            const raw = String(id);
+                            const match = raw.match(/-(\d+)$/);
+                            const idx = match ? Number(match[1]) : -1;
+                            const album = sec.albums[idx];
+                            return album ? getAlbumName(album.id) : raw;
+                          }, dict.pickers.dnd),
+                        }}
                         onDragEnd={(event) => onSectionAlbumDragEnd(secIndex, event)}
                       >
                         <SortableContext

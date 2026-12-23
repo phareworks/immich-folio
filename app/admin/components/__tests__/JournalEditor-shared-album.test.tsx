@@ -126,7 +126,7 @@ async function openInsertAndClick(buttonPattern: RegExp) {
 }
 
 async function selectSharedAlbum() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Albums' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Albums' }));
   expect(await screen.findByRole('button', { name: /^Private trip/ })).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: /^Shared trip/ }));
 }
@@ -171,7 +171,7 @@ describe('JournalEditor shared album photo selection', () => {
     renderJournalEditor();
 
     await openInsertAndClick(/^\+ Photo\(s\)$/);
-    fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Albums' }));
     expect(await screen.findByRole('dialog', { name: 'Select Album' })).toBeTruthy();
 
     fireEvent.keyDown(document, { key: 'Escape' });

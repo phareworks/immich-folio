@@ -9,8 +9,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import * as Icons from './Icons';
-import { reportIfSessionExpired } from './sessionExpiry';
-import { useAdminFetch } from './useAdminFetch';
+import { useAdminFetch, adminMutate } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
 import type { ContactMessage } from '@/lib/contact';
 import { useNotify } from './Notifications';
@@ -51,15 +50,20 @@ export default function MessagesView() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [markingAll, setMarkingAll] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [manualCopy, setManualCopy] = useState<{ id: string; text: string } | null>(null);
 
   async function markRead(m: ContactMessage, read: boolean) {
-    const res = await fetch('/api/admin/messages', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: m.id, read }),
-    });
-    if (!res.ok) {
-      reportIfSessionExpired(res);
+    const r = await adminMutate(
+      '/api/admin/messages',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: m.id, read }),
+      },
+      dict.shell,
+    );
+    if (r.error !== null) {
+      if (r.status !== 401) notify('error', r.error);
       return;
     }
     inbox.mutate((d) => ({
@@ -82,11 +86,15 @@ export default function MessagesView() {
       danger: true,
     });
     if (!ok) return;
-    const res = await fetch(`/api/admin/messages?id=${encodeURIComponent(m.id)}`, {
-      method: 'DELETE',
-    });
-    if (!res.ok) {
-      if (!reportIfSessionExpired(res)) notify('error', t.deleteFailed(res.status));
+    const r = await adminMutate(
+      `/api/admin/messages?id=${encodeURIComponent(m.id)}`,
+      { method: 'DELETE' },
+      dict.shell,
+    );
+    if (r.error !== null) {
+      if (r.status !== 401) {
+        notify('error', r.status !== null ? t.deleteFailed(r.status) : r.error);
+      }
       return;
     }
     inbox.mutate((d) => ({ ...d, messages: d.messages.filter((x) => x.id !== m.id) }));
@@ -106,21 +114,25 @@ export default function MessagesView() {
   async function markAllAsRead() {
     setMarkingAll(true);
     try {
-      const res = await fetch('/api/admin/messages', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ all: true, read: true }),
-      });
-      if (!res.ok) {
-        if (!reportIfSessionExpired(res)) notify('error', t.markAllReadFailed(res.status));
+      const r = await adminMutate(
+        '/api/admin/messages',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ all: true, read: true }),
+        },
+        dict.shell,
+      );
+      if (r.error !== null) {
+        if (r.status !== 401) {
+          notify('error', r.status !== null ? t.markAllReadFailed(r.status) : r.error);
+        }
         return;
       }
       inbox.mutate((d) => ({
         ...d,
         messages: d.messages.map((x) => ({ ...x, read: true })),
       }));
-    } catch {
-      notify('error', t.markAllReadFailed(0));
     } finally {
       setMarkingAll(false);
     }
@@ -128,15 +140,16 @@ export default function MessagesView() {
 
   function copyEmail(m: ContactMessage) {
     if (!navigator.clipboard) {
-      window.prompt(t.copyEmailPrompt, m.email);
+      setManualCopy({ id: m.id, text: m.email });
       return;
     }
     navigator.clipboard.writeText(m.email).then(
       () => {
+        setManualCopy(null);
         setCopiedId(m.id);
         setTimeout(() => setCopiedId((cur) => (cur === m.id ? null : cur)), 2000);
       },
-      () => window.prompt(t.copyEmailPrompt, m.email),
+      () => setManualCopy({ id: m.id, text: m.email }),
     );
   }
 
@@ -292,6 +305,28 @@ export default function MessagesView() {
                             <Icons.IconTrash size={14} /> {t.delete}
                           </button>
                         </div>
+                        {manualCopy?.id === m.id && (
+                          <div className="admin-field" style={{ marginTop: '0.75rem' }}>
+                            <label htmlFor={`copy-email-${m.id}`}>{t.copyEmailPrompt}</label>
+                            <div style={{ display: 'flex', gap: '0.5rem' }}>
+                              <input
+                                id={`copy-email-${m.id}`}
+                                type="text"
+                                readOnly
+                                autoFocus
+                                value={manualCopy.text}
+                                onFocus={(e) => e.currentTarget.select()}
+                              />
+                              <button
+                                type="button"
+                                className="admin-btn admin-btn-ghost admin-btn-sm"
+                                onClick={() => setManualCopy(null)}
+                              >
+                                {dict.common.close}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </li>

@@ -23,6 +23,7 @@ import { useModalDialog } from '@/hooks/useModalDialog';
 import { useAdminDictionary } from './AdminI18n';
 import { useAdminFetch } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
+import { dndAnnouncements } from './dndAnnouncements';
 
 interface AssetInfo {
   id: string;
@@ -49,7 +50,15 @@ function SortableAssetTile({
   index: number;
   onUnpin: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id: asset.id,
   });
   const t = useAdminDictionary().pickers.orderEditor;
@@ -64,21 +73,24 @@ function SortableAssetTile({
       }}
       className="order-tile order-tile-pinned"
       title={asset.originalFileName}
-      {...attributes}
-      {...listeners}
     >
-      <img src={`/api/admin/thumbnail/${asset.id}`} alt={asset.originalFileName} loading="lazy" />
-      <span className="order-tile-index">{index + 1}</span>
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        className="order-tile-drag"
+        aria-label={asset.originalFileName}
+        {...attributes}
+        {...listeners}
+      >
+        <img src={`/api/admin/thumbnail/${asset.id}`} alt="" loading="lazy" />
+        <span className="order-tile-index">{index + 1}</span>
+      </button>
       <button
         type="button"
         className="order-tile-action"
         title={t.unpinTitle}
         aria-label={t.unpin(asset.originalFileName)}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => {
-          e.stopPropagation();
-          onUnpin();
-        }}
+        onClick={onUnpin}
       >
         ×
       </button>
@@ -202,6 +214,12 @@ export default function AssetOrderEditor({
                 <DndContext
                   sensors={sensors}
                   collisionDetection={closestCenter}
+                  accessibility={{
+                    announcements: dndAnnouncements(
+                      (id) => byId.get(String(id))?.originalFileName ?? String(id),
+                      dict.pickers.dnd,
+                    ),
+                  }}
                   onDragEnd={handleDragEnd}
                 >
                   <SortableContext items={pinnedIds} strategy={rectSortingStrategy}>

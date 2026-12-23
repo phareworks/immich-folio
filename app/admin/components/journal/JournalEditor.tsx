@@ -103,6 +103,7 @@ import { useSplitPane, SPLIT_MIN, SPLIT_MAX } from './splitPane';
 import { useNotify } from '../Notifications';
 import { adminGet } from '../useAdminFetch';
 import { useAdminDictionary } from '../AdminI18n';
+import { dndAnnouncements } from '../dndAnnouncements';
 import type { MapTilesConfig } from '@/lib/mapTiles';
 
 interface JournalEditorProps {
@@ -1509,6 +1510,18 @@ export function JournalEditor({
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}
+        accessibility={{
+          announcements: dndAnnouncements((id) => {
+            const raw = String(id);
+            if (raw.startsWith('filmstrip:')) return raw.slice('filmstrip:'.length);
+            const idx = blockIds.indexOf(raw);
+            if (idx >= 0) {
+              const block = parsed.blocks[idx];
+              return block ? `${block.type} #${idx + 1}` : `#${idx + 1}`;
+            }
+            return raw;
+          }, dict.pickers.dnd),
+        }}
         onDragStart={handleDndStart}
         onDragEnd={handleDndEnd}
         onDragCancel={() => setActiveDrag(null)}

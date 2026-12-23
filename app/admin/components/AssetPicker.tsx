@@ -289,11 +289,15 @@ export default function AssetPicker({
         </div>
 
         {/* Tabs */}
-        <div className="asset-picker-tabs">
+        <div className="asset-picker-tabs" role="tablist" aria-label={title || t.defaultTitle}>
           {enableAlbumSelection && (
             <button
+              type="button"
+              role="tab"
+              id="asset-picker-tab-album"
+              aria-selected={tab === 'album'}
+              aria-controls="asset-picker-panel"
               className={`asset-picker-tab ${tab === 'album' ? 'active' : ''}`}
-              aria-pressed={tab === 'album'}
               onClick={() => void openAlbumPicker()}
             >
               <IconFolder size={14} />
@@ -302,8 +306,12 @@ export default function AssetPicker({
           )}
           {activeAlbumId && !enableAlbumSelection && (
             <button
+              type="button"
+              role="tab"
+              id="asset-picker-tab-album"
+              aria-selected={tab === 'album'}
+              aria-controls="asset-picker-panel"
               className={`asset-picker-tab ${tab === 'album' ? 'active' : ''}`}
-              aria-pressed={tab === 'album'}
               onClick={() => setTab('album')}
             >
               <IconFolder size={14} />
@@ -313,8 +321,12 @@ export default function AssetPicker({
           {!albumOnly && (
             <>
               <button
+                type="button"
+                role="tab"
+                id="asset-picker-tab-favorites"
+                aria-selected={tab === 'favorites'}
+                aria-controls="asset-picker-panel"
                 className={`asset-picker-tab ${tab === 'favorites' ? 'active' : ''}`}
-                aria-pressed={tab === 'favorites'}
                 onClick={() => {
                   setTab('favorites');
                   if (!albumOnly) lastPickerSource = { tab: 'favorites', albumId: activeAlbumId };
@@ -324,8 +336,12 @@ export default function AssetPicker({
                 {t.tabs.favorites}
               </button>
               <button
+                type="button"
+                role="tab"
+                id="asset-picker-tab-all"
+                aria-selected={tab === 'all'}
+                aria-controls="asset-picker-panel"
                 className={`asset-picker-tab ${tab === 'all' ? 'active' : ''}`}
-                aria-pressed={tab === 'all'}
                 onClick={() => {
                   setTab('all');
                   if (!albumOnly) lastPickerSource = { tab: 'all', albumId: activeAlbumId };
@@ -392,13 +408,22 @@ export default function AssetPicker({
           className="asset-picker-grid"
           ref={listRef}
           onScroll={handleScroll}
-          role="group"
+          role="tabpanel"
+          id="asset-picker-panel"
+          aria-labelledby={`asset-picker-tab-${tab}`}
           aria-label={t.gridLabel}
         >
           {loadError && (
-            <p className="empty-hint" role="alert">
-              {loadError}
-            </p>
+            <div className="empty-hint" role="alert">
+              <span>{loadError}</span>{' '}
+              <button
+                type="button"
+                className="admin-btn admin-btn-sm"
+                onClick={() => void loadAssets(1)}
+              >
+                {dict.common.retry}
+              </button>
+            </div>
           )}
           {loading ? (
             <div className="asset-picker-loading">

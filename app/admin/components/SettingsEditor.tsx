@@ -38,6 +38,7 @@ import LegalSection from './settings/LegalSection';
 import SeoSection from './settings/SeoSection';
 import SecuritySection from './settings/SecuritySection';
 import AboutSection, { useAboutEditor } from './settings/AboutSection';
+import { usePrivacyEditor } from './PrivacyEditor';
 import { SettingsFilterContext } from './settings/fields';
 import { sameDraft } from './sameDraft';
 import { useAdminDictionary } from './AdminI18n';
@@ -106,6 +107,7 @@ export default function SettingsEditor() {
   const matchBadgeRef = useRef<HTMLSpanElement>(null);
 
   const about = useAboutEditor(activeSection === 'about');
+  const privacy = usePrivacyEditor(activeSection === 'legal');
 
   // Unsaved edits survive a tab switch, Reload or Logout the way the page
   // builder's and the journal's do (#592) — useUnsavedGuard only covers
@@ -220,7 +222,7 @@ export default function SettingsEditor() {
   const handleSaveRef = useCallback(() => {
     saveAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dirty, saving, settings, about]);
+  }, [dirty, saving, settings, about, privacy]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -260,7 +262,7 @@ export default function SettingsEditor() {
     matchBadgeRef.current.textContent = t.v3.filterCount(count);
   }, [filterQuery, activeSection, loading, t.v3]);
 
-  useUnsavedGuard(dirty || about.dirty);
+  useUnsavedGuard(dirty || about.dirty || privacy.dirty);
 
   async function loadSettings() {
     setLoading(true);
@@ -429,6 +431,7 @@ export default function SettingsEditor() {
   function saveAll() {
     if (dirty && !saving) handleSave();
     if (about.dirty && !about.saving) about.save();
+    if (privacy.dirty && !privacy.saving) void privacy.save();
   }
 
   function discardSettings() {
@@ -442,6 +445,7 @@ export default function SettingsEditor() {
   function discardAll() {
     if (dirty) discardSettings();
     if (about.dirty) about.discardDraft();
+    if (privacy.dirty) privacy.discardDraft();
   }
 
   if (loading) {
@@ -469,9 +473,12 @@ export default function SettingsEditor() {
     );
   }
 
-  // An error from either save wins over the other's success.
+  // An error from any save wins over the others' success.
   const saveBarStatus: SaveStatus =
-    [saveStatus, about.status].find((st) => st?.kind === 'error') ?? saveStatus ?? about.status;
+    [saveStatus, about.status, privacy.status].find((st) => st?.kind === 'error') ??
+    saveStatus ??
+    about.status ??
+    privacy.status;
 
   const v = t.validation;
   const formatFieldError = (err: SettingsFieldError): string => {
@@ -506,8 +513,8 @@ export default function SettingsEditor() {
       {/* One bar for both files, on every section: an About edit stays visible
           from Theme, and a settings edit from About. */}
       <SaveBar
-        dirty={dirty || about.dirty}
-        saving={saving || about.saving}
+        dirty={dirty || about.dirty || privacy.dirty}
+        saving={saving || about.saving || privacy.saving}
         status={saveBarStatus}
         onSave={saveAll}
         onDiscard={discardAll}
@@ -533,6 +540,13 @@ export default function SettingsEditor() {
         onDiscard={about.discardDraft}
         onRestore={about.restoreDraft}
         onDismiss={about.dismissDraft}
+      />
+      <DraftNotice
+        status={privacy.draftStatus}
+        subject="privacy"
+        onDiscard={privacy.discardDraft}
+        onRestore={privacy.restoreDraft}
+        onDismiss={privacy.dismissDraft}
       />
 
       <header className="settings-topbar">
@@ -602,7 +616,7 @@ export default function SettingsEditor() {
           {activeSection === 'theme' && <ThemeSection {...props} />}
           {activeSection === 'grid' && <GridSection {...props} />}
           {activeSection === 'footer' && <FooterSection {...props} />}
-          {activeSection === 'legal' && <LegalSection {...props} />}
+          {activeSection === 'legal' && <LegalSection {...props} privacy={privacy} />}
           {activeSection === 'seo' && <SeoSection {...props} siteUrlInfo={siteUrlInfo} />}
           {activeSection === 'security' && <SecuritySection {...props} />}
           {activeSection === 'about' && <AboutSection about={about} />}
