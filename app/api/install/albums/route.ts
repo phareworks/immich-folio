@@ -13,7 +13,7 @@ const INSTALL_ALBUMS_RPM = 30;
 interface AlbumSummary {
   id: string;
   albumName: string;
-  description: string;
+  description?: string | null;
   assetCount: number;
   albumThumbnailAssetId?: string | null;
 }
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const res = await fetch(`${apiBase}/albums?shared=true`, {
+    const res = await fetch(`${apiBase}/albums`, {
       headers: {
         'x-api-key': apiKey,
         Accept: 'application/json',

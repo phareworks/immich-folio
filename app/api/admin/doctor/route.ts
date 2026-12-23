@@ -24,10 +24,12 @@ import {
   checkAuthSecret,
   checkCdn,
   checkImmichCalls,
+  checkImmichVersion,
   checkContact,
   checkContentPages,
   checkDownloadMetadata,
   checkLegal,
+  checkPreviewFormat,
   checkPrivacy,
   checkSettingValues,
   checkPasswords,
@@ -96,6 +98,29 @@ export const GET = withAdmin(async (request: NextRequest) => {
     );
     albums = probe.albums;
     findings.push(checkImmichCalls(probe.calls, t));
+
+    const versionFinding = checkImmichVersion(probe.version, t);
+    if (versionFinding) findings.push(versionFinding);
+
+    // Best-effort check on one album cover preview to warn about JPEG XL.
+    const publishedSet = new Set(config.albums);
+    const previewSampleId =
+      albums.find((a) => publishedSet.has(a.id) && a.albumThumbnailAssetId)
+        ?.albumThumbnailAssetId ??
+      albums.find((a) => a.albumThumbnailAssetId)?.albumThumbnailAssetId ??
+      null;
+    if (previewSampleId) {
+      try {
+        const preview = await immich.streamAsset(previewSampleId, 'preview', true);
+        if (preview) {
+          await (preview.stream as ReadableStream).cancel().catch(() => {});
+          const previewFinding = checkPreviewFormat(preview.contentType, t);
+          if (previewFinding) findings.push(previewFinding);
+        }
+      } catch {
+        // Best-effort: skip rather than raise a false alarm.
+      }
+    }
 
     // Whenever albums are configured, run the check even if Immich answered
     // with an empty list — an API key regenerated under a different account,

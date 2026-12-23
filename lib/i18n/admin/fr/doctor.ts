@@ -279,6 +279,21 @@ export const doctor: AdminDictionary['doctor'] = {
     okTitle: 'Immich répond à chaque appel de Folio',
   },
 
+  immichVersion: {
+    okTitle: (version: string) => `Connecté à Immich v${version}`,
+    okDetail: 'Version d’Immich prise en charge (3.0 ou plus récente).',
+    unsupportedTitle: (version: string) => `Immich v${version} n’est pas pris en charge`,
+    unsupportedDetail:
+      'Immich Folio nécessite Immich 3.0 ou plus récent. Sur les serveurs plus anciens, les albums chargent sans photos et la carte reste vide.',
+  },
+
+  previewFormat: {
+    jxlTitle: 'Immich sert des aperçus JPEG XL',
+    jxlDetail:
+      'Les aperçus JPEG XL ne s’affichent pas dans les navigateurs sans prise en charge JXL et font basculer les cartes de partage de photo en texte seul. ' +
+      'Dans Immich, réglez Administration › Settings › Image Settings › Preview image › Format sur JPEG (qui produit toujours des aperçus Ultra HDR sous Immich 4.0+), puis régénérez les vignettes.',
+  },
+
   contentPages: {
     takenTitle: (n: number) =>
       isOne(n)

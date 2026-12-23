@@ -60,6 +60,7 @@ import {
   checkAuthSecret,
   checkContact,
   checkImmichCalls,
+  checkImmichVersion,
   checkLegal,
   checkPrivacy,
   checkPasswords,
@@ -632,6 +633,9 @@ export async function gatherFindings(cwd: string, env: EnvLike): Promise<CliFind
     const probe = await probeImmich(base, credentials.apiKey, timeout);
     albums = probe.albums;
     findings.push(checkImmichCalls(probe.calls));
+
+    const versionFinding = checkImmichVersion(probe.version);
+    if (versionFinding) findings.push(versionFinding);
 
     // Whenever albums are configured, run the check even if Immich answered
     // with an empty list — an API key regenerated under a different account,

@@ -210,6 +210,21 @@ export const doctor = {
     okTitle: 'Immich は Folio のすべての呼び出しに応答しています',
   },
 
+  immichVersion: {
+    okTitle: (version: string) => `Immich v${version} に接続しています`,
+    okDetail: 'サポート対象の Immich バージョン（3.0 以降）です。',
+    unsupportedTitle: (version: string) => `Immich v${version} はサポート対象外です`,
+    unsupportedDetail:
+      'Immich Folio には Immich 3.0 以降が必要です。古いサーバーではアルバムの写真が表示されず、地図も空のままになります。',
+  },
+
+  previewFormat: {
+    jxlTitle: 'Immich が JPEG XL プレビューを配信しています',
+    jxlDetail:
+      'JPEG XL プレビューは JXL 非対応ブラウザーでは表示されず、写真単体の SNS 共有カードもテキストのみにフォールバックします。' +
+      'Immich の Administration › Settings › Image Settings › Preview image › Format を JPEG（Immich 4.0+ でも Ultra HDR プレビューを生成します）に設定し、サムネイルを再生成してください。',
+  },
+
   contentPages: {
     takenTitle: (n: number) => `${n}件のコンテンツページでスラッグが重複しています`,
     takenDetail: (reasons: string, missing: string) =>

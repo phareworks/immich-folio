@@ -246,6 +246,21 @@ export const doctor: AdminDictionary['doctor'] = {
     okTitle: 'Immich beantwoordt elke aanroep die Folio doet',
   },
 
+  immichVersion: {
+    okTitle: (version: string) => `Verbonden met Immich v${version}`,
+    okDetail: 'Ondersteunde Immich-versie (3.0 of nieuwer).',
+    unsupportedTitle: (version: string) => `Immich v${version} wordt niet ondersteund`,
+    unsupportedDetail:
+      'Immich Folio vereist Immich 3.0 of nieuwer. Op oudere servers laden albums zonder foto’s en blijft de kaart leeg.',
+  },
+
+  previewFormat: {
+    jxlTitle: 'Immich levert JPEG XL-voorbeelden',
+    jxlDetail:
+      'JPEG XL-voorbeelden worden niet weergegeven in browsers zonder JXL-ondersteuning en zorgen dat deelkaarten voor losse foto’s terugvallen op tekst. ' +
+      'Stel in Immich Administration › Settings › Image Settings › Preview image › Format in op JPEG (levert in Immich 4.0+ nog steeds Ultra HDR-voorbeelden) en genereer miniaturen opnieuw.',
+  },
+
   contentPages: {
     takenTitle: (n: number) =>
       `${n} ${n === 1 ? 'inhoudspagina heeft' : 'inhoudspagina’s hebben'} een slug die al in gebruik is`,

@@ -832,6 +832,100 @@ describe('ImmichClient', () => {
       expect(album?.assets.map((a) => a.id)).toEqual(['c', 'b', 'a']); // desc by fileCreatedAt
     });
 
+    it('prefers keyset nextCursor pagination when Immich provides it and stops on repeated cursor', async () => {
+      const json = (body: unknown) => ({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => body,
+      });
+      const bodies: Array<Record<string, unknown>> = [];
+
+      mockFetch.mockImplementation(async (url: string, init?: { body?: string }) => {
+        if (url.includes('/search/metadata')) {
+          const reqBody = JSON.parse(init?.body ?? '{}') as Record<string, unknown>;
+          bodies.push(reqBody);
+          if (!reqBody.cursor) {
+            return json({
+              assets: {
+                items: [asset('a', '2024-01-01T00:00:00Z')],
+                nextCursor: 'cur-2',
+              },
+            });
+          }
+          if (reqBody.cursor === 'cur-2') {
+            return json({
+              assets: {
+                items: [asset('b', '2024-01-02T00:00:00Z')],
+                nextCursor: 'cur-3',
+              },
+            });
+          }
+          return json({
+            assets: {
+              items: [asset('c', '2024-01-03T00:00:00Z')],
+              nextCursor: 'cur-3', // repeated cursor must terminate loop
+            },
+          });
+        }
+        return json({
+          id: 'album-1',
+          albumName: 'Name',
+          description: null,
+          assetCount: 3,
+          assets: [],
+          order: 'desc',
+        });
+      });
+
+      const album = await immich.getAlbum('album-1');
+      expect(album?.assets.map((a) => a.id)).toEqual(['c', 'b', 'a']);
+      expect(bodies).toHaveLength(3);
+      expect(bodies[0]).not.toHaveProperty('cursor');
+      expect(bodies[0]).not.toHaveProperty('page');
+      expect(bodies[1]).toMatchObject({ cursor: 'cur-2' });
+      expect(bodies[1]).not.toHaveProperty('page');
+      expect(bodies[2]).toMatchObject({ cursor: 'cur-3' });
+      expect(bodies[2]).not.toHaveProperty('page');
+    });
+
+    it('normalizes nullable album description from Immich 4.0 to empty string', async () => {
+      const json = (body: unknown) => ({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => body,
+      });
+
+      mockFetch.mockImplementation(async (url: string) => {
+        if (url.includes('/search/metadata')) {
+          return json({ assets: { items: [], nextCursor: null, nextPage: null } });
+        }
+        if (url.endsWith('/albums')) {
+          return json([
+            {
+              id: 'album-1',
+              albumName: 'Name',
+              description: null,
+              assetCount: 0,
+              assets: [],
+              order: 'desc',
+            },
+          ]);
+        }
+        return json({
+          id: 'album-1',
+          albumName: 'Name',
+          description: null,
+          assetCount: 0,
+          assets: [],
+          order: 'desc',
+        });
+      });
+
+      const [album, albums] = await Promise.all([immich.getAlbum('album-1'), immich.getAlbums()]);
+      expect(album?.description).toBe('');
+      expect(albums.find((a) => a.id === 'album-1')?.description).toBe('');
+    });
+
     it('honours the album sort order', async () => {
       const items = [
         asset('old', '2024-01-01T00:00:00Z'),

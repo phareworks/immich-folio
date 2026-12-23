@@ -17,6 +17,7 @@ export const pickers = {
     clear: 'クリア',
     addAlbums: (count: number) => `${count}件のアルバムを追加`,
     selectedBadge: '選択中',
+    pinned: 'ピン留め',
   },
 
   assetPicker: {

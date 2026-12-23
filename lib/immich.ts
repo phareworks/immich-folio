@@ -42,6 +42,9 @@ export interface ImmichAlbum {
   order: 'asc' | 'desc';
 }
 
+/** Raw album shape returned by Immich (v4.0 made empty `description` nullable). */
+type RawImmichAlbum = Omit<ImmichAlbum, 'description'> & { description?: string | null };
+
 export interface ImmichAsset {
   id: string;
   type: 'IMAGE' | 'VIDEO';
@@ -437,8 +440,8 @@ class ImmichClient {
    * in Immich after the list was fetched) refetches the list once per
    * allowlist, instead of 404-ing until the TTL runs out; see listIsCurrent().
    *
-   * `?shared=true` is inert: current Immich ignores it and answers with every
-   * album (#515). The allowlist is the whole protection.
+   * `GET /albums` returns every album; the `gallery.yaml` allowlist is the
+   * whole protection (#515).
    */
   async getAlbums(forceFresh = false): Promise<ImmichAlbum[]> {
     const config = this.config;
@@ -498,8 +501,12 @@ class ImmichClient {
 
     this.pendingAlbumsPromise = (async () => {
       try {
-        const all = await this.request<ImmichAlbum[]>('/albums?shared=true');
-        if (!all) return [];
+        const raw = await this.request<RawImmichAlbum[]>('/albums');
+        if (!raw) return [];
+        const all: ImmichAlbum[] = raw.map((album) => ({
+          ...album,
+          description: album.description ?? '',
+        }));
 
         // Log album summary on first load so admins can see what's published
         if (!this.hasLoggedAlbums) {
@@ -643,29 +650,47 @@ class ImmichClient {
    */
   private async fetchAlbumAssets(albumId: string): Promise<ImmichAsset[]> {
     const PAGE_SIZE = 1000; // Immich rejects size > 1000 with a validation error
-    const MAX_PAGES = 100; // Backstop against a malformed nextPage looping forever
+    const MAX_PAGES = 100; // Backstop against a malformed cursor/nextPage looping forever
     const assets: ImmichAsset[] = [];
+    let cursor: string | undefined;
     let page = 1;
 
     for (let i = 0; i < MAX_PAGES; i++) {
-      const res = await this.request<{
-        assets?: { items?: ImmichAsset[]; nextPage?: string | null };
-      }>('/search/metadata', {
+      const body: Record<string, unknown> = {
         albumIds: [albumId],
         withExif: true,
         size: PAGE_SIZE,
-        page,
-      });
+      };
+      if (cursor) {
+        body.cursor = cursor;
+      } else if (page > 1) {
+        body.page = page;
+      }
+
+      const res = await this.request<{
+        assets?: {
+          items?: ImmichAsset[];
+          nextCursor?: string | null;
+          nextPage?: string | null;
+        };
+      }>('/search/metadata', body);
 
       const items = res?.assets?.items;
       if (!items?.length) break;
       assets.push(...items);
 
-      // nextPage is a string page number, or null on the last page. The
-      // response's `total` only counts the current page, so it cannot bound
-      // this loop.
+      // Immich 3.2+ / 4.0+ support keyset pagination via `nextCursor` (offset
+      // `page` is deprecated). Fall back to `nextPage` for Immich 3.0–3.1.
+      const nextCursor = res?.assets?.nextCursor;
+      if (typeof nextCursor === 'string' && nextCursor.length > 0) {
+        if (nextCursor === cursor) break;
+        cursor = nextCursor;
+        continue;
+      }
+
       const next = Number(res?.assets?.nextPage);
       if (!Number.isFinite(next) || next <= page) break;
+      cursor = undefined;
       page = next;
     }
 
@@ -775,14 +800,18 @@ class ImmichClient {
       try {
         // Metadata and assets come from two different endpoints (see
         // fetchAlbumAssets); they are independent, so fetch them together.
-        const [album, assets] = await Promise.all([
-          this.request<ImmichAlbum>(`/albums/${encodeURIComponent(albumId)}`),
+        const [rawAlbum, assets] = await Promise.all([
+          this.request<RawImmichAlbum>(`/albums/${encodeURIComponent(albumId)}`),
           this.fetchAlbumAssets(albumId),
         ]);
-        if (!album) {
+        if (!rawAlbum) {
           this.cacheSet(cacheKey, MISSING);
           return null;
         }
+        const album: ImmichAlbum = {
+          ...rawAlbum,
+          description: rawAlbum.description ?? '',
+        };
 
         // An album that Immich says has photos but returns none is almost
         // always a server older than 3.0, where metadata search behaves
