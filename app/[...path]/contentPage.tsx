@@ -111,6 +111,8 @@ export async function renderContentPage(
         essay={{ ...essay, frontmatter: { title: frontmatter.title } }}
         assets={images}
         title={frontmatter.title}
+        backLinkHref="/"
+        backLinkLabel={getServerDictionary().common.backToGallery}
         watermark={getConfig().watermark}
       />
     </div>

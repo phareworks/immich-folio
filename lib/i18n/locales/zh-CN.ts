@@ -93,6 +93,8 @@ export const zhCN: Dictionary = {
     tooManyAttempts: (seconds: number | null) =>
       seconds ? `尝试次数过多，请在 ${seconds} 秒后重试。` : '尝试次数过多，请稍后重试。',
     legalNavAria: '法律信息',
+    showPassword: '显示密码',
+    hidePassword: '隐藏密码',
   },
 
   about: {
@@ -115,12 +117,16 @@ export const zhCN: Dictionary = {
     globeToggle: '切换地球仪视图',
     twoFingersHint: '请使用双指移动地图',
     leafletTitle: '交互式地图 JavaScript 库',
+    empty: '暂无带有位置信息的照片。',
   },
 
   subpage: {
     collectionKicker: (index: string) => `${index} — 合集`,
     sectionsNav: '分区',
     coverAria: (albumName: string, count: string) => `${albumName}, ${count}`,
+    prevSubpage: '上一个',
+    prevSubpageAria: (name: string) => `上一个：${name}`,
+    subpageNavAria: '集合导航',
     nextSubpage: '下一个',
     nextSubpageAria: (name: string) => `下一个：${name}`,
   },
@@ -197,6 +203,7 @@ export const zhCN: Dictionary = {
     zoomUnavailable: '此照片无法显示原图分辨率。',
     shortcutZoom: '放大 / 缩小',
     shortcutZoomReset: '适应屏幕',
+    loadFailed: '无法加载此照片。',
   },
 
   proofing: {

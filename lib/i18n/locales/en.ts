@@ -100,6 +100,8 @@ export const en = {
         ? `Too many attempts. Please try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
         : 'Too many attempts. Please try again later.',
     legalNavAria: 'Legal information',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
   },
 
   about: {
@@ -123,12 +125,16 @@ export const en = {
     twoFingersHint: 'Use two fingers to move the map',
     // The title on the Leaflet credit in the map's corner.
     leafletTitle: 'A JavaScript library for interactive maps',
+    empty: 'No geotagged photos found yet.',
   },
 
   subpage: {
     collectionKicker: (index: string) => `${index} — Collection`,
     sectionsNav: 'Sections',
     coverAria: (albumName: string, count: string) => `${albumName}, ${count}`,
+    prevSubpage: 'Previous',
+    prevSubpageAria: (name: string) => `Previous: ${name}`,
+    subpageNavAria: 'Collection navigation',
     nextSubpage: 'Next',
     nextSubpageAria: (name: string) => `Next: ${name}`,
   },
@@ -208,6 +214,7 @@ export const en = {
     zoomUnavailable: 'Full resolution is not available for this photo.',
     shortcutZoom: 'Zoom in / out',
     shortcutZoomReset: 'Fit to screen',
+    loadFailed: 'Could not load this photo.',
   },
 
   proofing: {
