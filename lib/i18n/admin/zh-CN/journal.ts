@@ -369,6 +369,7 @@ export const journal = {
   travelAssistant: {
     title: '旅行游记助手',
     backToJournal: '日志',
+    scrollToTop: '返回顶部',
     stepperAria: '旅行游记步骤',
     steps: {
       1: '1. 路线与站点',

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeSlug, serializeJournalMarkdown } from '@/lib/journal';
 import type { AdminAssetMeta, RhythmStyle } from '@/lib/journalAutoCompose';
 import type { MapTilesConfig } from '@/lib/mapTiles';
@@ -22,6 +22,7 @@ import {
   type TripStop,
 } from '@/lib/travelJournal';
 import AdminLoadState from '../../AdminLoadState';
+import { IconArrowUp } from '../../Icons';
 import { adminGet, adminMutate } from '../../useAdminFetch';
 import { useAdminDictionary } from '../../AdminI18n';
 import { TravelStopsStep, type TravelAlbumSummary } from './TravelStopsStep';
@@ -111,6 +112,33 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
   const [hidden, setHidden] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const scrollFrameRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const measure = () => {
+      scrollFrameRef.current = null;
+      setShowScrollTop(window.scrollY > 300);
+    };
+    const onScroll = () => {
+      if (scrollFrameRef.current === null) {
+        scrollFrameRef.current = window.requestAnimationFrame(measure);
+      }
+    };
+    measure();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (scrollFrameRef.current !== null) window.cancelAnimationFrame(scrollFrameRef.current);
+    };
+  }, []);
+
+  const handleScrollTop = () => {
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  };
 
   const metaById = useMemo(() => {
     const map: Record<string, AdminAssetMeta> = {};
@@ -626,6 +654,18 @@ export function TravelAssistant({ initialAlbumId, mapEnabled, mapTiles }: Travel
           onSubmit={() => void handleCreate()}
         />
       )}
+
+      <button
+        type="button"
+        className={`travel-scroll-top${showScrollTop ? ' is-visible' : ''}`}
+        aria-label={t.scrollToTop}
+        title={t.scrollToTop}
+        tabIndex={showScrollTop ? 0 : -1}
+        aria-hidden={!showScrollTop}
+        onClick={handleScrollTop}
+      >
+        <IconArrowUp size={18} aria-hidden="true" />
+      </button>
     </div>
   );
 }

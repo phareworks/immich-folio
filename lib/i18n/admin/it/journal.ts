@@ -410,6 +410,7 @@ export const journal: AdminDictionary['journal'] = {
   travelAssistant: {
     title: 'Assistente diario di viaggio',
     backToJournal: 'Diario',
+    scrollToTop: 'Torna in alto',
     stepperAria: 'Passaggi assistente viaggio',
     steps: {
       1: '1. Percorso e tappe',

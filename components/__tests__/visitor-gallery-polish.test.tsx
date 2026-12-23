@@ -24,11 +24,29 @@ vi.mock('@/components/ProofingLazy', async () => {
 
 vi.mock('next/dynamic', () => ({
   default: () =>
-    function MockDynamic({ currentIndex }: { currentIndex?: number }) {
+    function MockDynamic({
+      currentIndex,
+      onNext,
+      onClose,
+    }: {
+      currentIndex?: number;
+      onNext?: () => void;
+      onClose?: () => void;
+    }) {
       if (typeof currentIndex === 'number') {
         return (
           <div role="dialog" data-testid="essay-lightbox">
             Index {currentIndex}
+            {onNext && (
+              <button type="button" onClick={onNext}>
+                Next photo
+              </button>
+            )}
+            {onClose && (
+              <button type="button" onClick={onClose}>
+                Close lightbox
+              </button>
+            )}
           </div>
         );
       }
@@ -108,6 +126,39 @@ describe('EssayView (#933)', () => {
     const favBtn = screen.getAllByRole('button', { name: /favorite/i })[0];
     fireEvent.keyDown(favBtn, { key: 'Enter' });
     expect(screen.queryByTestId('essay-lightbox')).toBeNull();
+  });
+
+  it('syncs ?photo=<token> when opening, stepping next, and closing the Lightbox', async () => {
+    window.history.replaceState(null, '', '/journal/may-2018-dubai');
+    const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {
+      window.history.replaceState(null, '', '/journal/may-2018-dubai');
+    });
+
+    render(<EssayView essay={essay} assets={[photo('p1'), photo('v1', 'video')]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'View photo 1' }));
+
+    await waitFor(() => {
+      expect(window.location.search).toBe('?photo=p1');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
+    await waitFor(() => {
+      expect(window.location.search).toBe('?photo=v1');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close lightbox' }));
+    expect(backSpy).toHaveBeenCalledTimes(1);
+    backSpy.mockRestore();
+  });
+
+  it('does not mutate the URL when syncPhotoUrl is false (admin preview)', async () => {
+    window.history.replaceState(null, '', '/admin/journal/travel');
+    render(
+      <EssayView essay={essay} assets={[photo('p1'), photo('v1', 'video')]} syncPhotoUrl={false} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'View photo 1' }));
+    expect(await screen.findByTestId('essay-lightbox')).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe('/admin/journal/travel');
   });
 });
 

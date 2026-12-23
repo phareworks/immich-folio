@@ -400,6 +400,7 @@ export const journal = {
   travelAssistant: {
     title: 'Travel Journal Assistant',
     backToJournal: 'Journal',
+    scrollToTop: 'Back to top',
     stepperAria: 'Travel journal steps',
     steps: {
       1: '1. Route & stops',

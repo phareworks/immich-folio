@@ -10,6 +10,8 @@ import { journalNeighbours } from '@/lib/journalNav';
 import { getConfig } from '@/lib/config';
 import { normalizeSlug } from '@/lib/config/schema';
 import { imageUrl } from '@/lib/urls';
+import { decodeAssetId, encodeAssetId } from '@/lib/tokens';
+import { ogPhotoImageUrl } from '@/lib/ogImage';
 import { immich } from '@/lib/immich';
 import { EssayView } from '@/app/[...path]/EssayView';
 import { JournalNav } from '@/components/JournalNav';
@@ -23,9 +25,13 @@ export const dynamic = 'force-dynamic';
 
 interface JournalDetailPageProps {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ photo?: string | string[] }>;
 }
 
-export async function generateMetadata({ params }: JournalDetailPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: JournalDetailPageProps): Promise<Metadata> {
   const { slug: rawSlug } = await params;
   const slug = normalizeSlug(rawSlug);
   const entry = await readJournalEntryForRequest(slug);
@@ -55,9 +61,48 @@ export async function generateMetadata({ params }: JournalDetailPageProps): Prom
     );
 
   const title = blocked ? t.journal.title : frontmatter.title || slug;
-  const description = blocked
+  let description = blocked
     ? t.journal.subtitle
     : frontmatter.subtitle || t.journal.entryDescription;
+
+  // When a visitor shares a direct `?photo=<token>` link to a photo in this
+  // entry, build a social share card featuring that exact photo (#588).
+  const sp = searchParams ? await searchParams : undefined;
+  const rawPhoto = Array.isArray(sp?.photo) ? sp.photo[0] : sp?.photo;
+  const photoToken =
+    typeof rawPhoto === 'string' ? rawPhoto.trim().split(/\s+/)[0] || undefined : undefined;
+  const decodedPhotoId = !blocked && photoToken ? decodeAssetId(photoToken) : null;
+  const referencedIds = entry.parsed.referencedAssetIds ?? [];
+  const validSharedPhotoId =
+    decodedPhotoId && referencedIds.includes(decodedPhotoId) ? decodedPhotoId : null;
+
+  if (validSharedPhotoId) {
+    const sharedAsset = await immich.getAssetInfo(validSharedPhotoId).catch(() => null);
+    if (sharedAsset?.exifInfo?.description?.trim()) {
+      description = sharedAsset.exifInfo.description.trim();
+    }
+    const siteTitle = getConfig().siteTitle;
+    return {
+      title,
+      description,
+      ...(frontmatter.hidden
+        ? { robots: { index: false, follow: !getConfig().seo?.noFollow } }
+        : {}),
+      openGraph: {
+        title,
+        description,
+        images: [
+          {
+            url: ogPhotoImageUrl(
+              encodeAssetId(sharedAsset?.id ?? validSharedPhotoId),
+              title,
+              siteTitle || description,
+            ),
+          },
+        ],
+      },
+    };
+  }
 
   let coverId = !blocked ? frontmatter.coverAssetId : undefined;
   if (!blocked && !coverId) {

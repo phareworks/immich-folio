@@ -375,6 +375,7 @@ export const journal = {
   travelAssistant: {
     title: '旅行記アシスタント',
     backToJournal: 'ジャーナル',
+    scrollToTop: 'トップへ戻る',
     stepperAria: '旅行記作成ステップ',
     steps: {
       1: '1. ルートと立ち寄り先',

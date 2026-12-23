@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import type { LightboxWatermark } from '@/components/Lightbox';
@@ -61,6 +61,12 @@ interface EssayViewProps {
   backLinkLabel?: string;
   /** Optional footer slot (e.g., SubpageFootNav) rendered at the bottom (#933). */
   footer?: React.ReactNode;
+  /**
+   * Sync the open Lightbox photo with `?photo=<token>` in the address bar so
+   * visitors can share direct links to any image. Disable inside admin live
+   * previews so clicks there never mutate `/admin/...` URLs.
+   */
+  syncPhotoUrl?: boolean;
 }
 
 function VideoPlayBadge() {
@@ -85,10 +91,12 @@ function EssayViewContent({
   backLinkHref,
   backLinkLabel,
   footer,
+  syncPhotoUrl = true,
 }: EssayViewProps) {
   const t = useDictionary();
   const proofing = useProofing();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const pushedHistoryRef = useRef(false);
 
   // Map assetId / index to PhotoItem and its index in `assets`
   const assetMap = useMemo(() => {
@@ -120,13 +128,42 @@ function EssayViewContent({
       ),
     [essay.blocks, essay.frontmatter.coverAssetId, assetMap],
   );
-  const openPhoto = (item: PhotoItem) => {
-    const at = sequence.findIndex((p) => p.id === item.id);
-    if (at !== -1) setLightboxIndex(at);
-  };
+  const openPhoto = useCallback(
+    (item: PhotoItem) => {
+      const at = sequence.findIndex((p) => p.id === item.id);
+      if (at === -1) return;
+      setLightboxIndex(at);
+      if (syncPhotoUrl) {
+        const url = window.location.pathname + buildPhotoQuery(window.location.search, item.id);
+        if (pushedHistoryRef.current) {
+          window.history.replaceState(null, '', url);
+        } else {
+          pushedHistoryRef.current = true;
+          window.history.pushState(null, '', url);
+        }
+      }
+    },
+    [sequence, syncPhotoUrl],
+  );
+
+  const closeLightbox = useCallback(() => {
+    setLightboxIndex(null);
+    if (!syncPhotoUrl) return;
+    if (pushedHistoryRef.current) {
+      pushedHistoryRef.current = false;
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + buildPhotoQuery(window.location.search, null),
+    );
+  }, [syncPhotoUrl]);
 
   // Initial `?photo=<token>` deep-link check, matching PhotoGrid (#588, #933).
   useEffect(() => {
+    if (!syncPhotoUrl) return;
     const token = parsePhotoQuery(window.location.search);
     if (token === null) return;
     const at = sequence.findIndex((p) => p.id === token);
@@ -142,7 +179,32 @@ function EssayViewContent({
         buildPhotoQuery(window.location.search, null) +
         window.location.hash,
     );
-  }, [sequence]);
+  }, [sequence, syncPhotoUrl]);
+
+  // Keep `?photo=<token>` synced when stepping Next/Prev/Jump inside Lightbox.
+  useEffect(() => {
+    if (!syncPhotoUrl || lightboxIndex === null) return;
+    const current = sequence[lightboxIndex];
+    if (!current) return;
+    const query = buildPhotoQuery(window.location.search, current.id);
+    const url = window.location.pathname + query;
+    if (window.location.pathname + window.location.search !== url || window.location.hash) {
+      window.history.replaceState(null, '', url);
+    }
+  }, [lightboxIndex, sequence, syncPhotoUrl]);
+
+  // Listen for browser back/forward so Back closes the Lightbox cleanly.
+  useEffect(() => {
+    if (!syncPhotoUrl) return;
+    const handlePopState = () => {
+      const token = parsePhotoQuery(window.location.search);
+      const at = token ? sequence.findIndex((p) => p.id === token) : -1;
+      if (at < 0) pushedHistoryRef.current = false;
+      setLightboxIndex(at >= 0 ? at : null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [sequence, syncPhotoUrl]);
 
   const photoTriggerProps = (item: PhotoItem) => {
     const seqIdx = sequence.findIndex((p) => p.id === item.id);
@@ -548,7 +610,7 @@ function EssayViewContent({
         <Lightbox
           assets={sequence}
           currentIndex={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
+          onClose={closeLightbox}
           onNext={() =>
             setLightboxIndex((prev) => (prev !== null ? (prev + 1) % sequence.length : null))
           }
@@ -557,6 +619,8 @@ function EssayViewContent({
               prev !== null ? (prev - 1 + sequence.length) % sequence.length : null,
             )
           }
+          onJumpTo={setLightboxIndex}
+          albumName={displayTitle}
           watermark={watermark}
           showExifToggle={false}
         />

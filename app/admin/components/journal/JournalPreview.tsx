@@ -134,6 +134,7 @@ export function JournalPreview({ parsed, albumAssets, assetMeta, mapTiles }: Jou
           title={parsed.frontmatter.title}
           subtitle={parsed.frontmatter.subtitle}
           mapTiles={mapTiles}
+          syncPhotoUrl={false}
         />
       </div>
     </div>
