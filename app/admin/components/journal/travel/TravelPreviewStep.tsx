@@ -136,7 +136,9 @@ export function TravelPreviewStep({
                   <img
                     src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
                     alt=""
-                    loading="lazy"
+                    width={200}
+                    height={150}
+                    decoding="async"
                   />
                 </button>
               ))}

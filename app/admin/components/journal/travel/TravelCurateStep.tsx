@@ -208,7 +208,13 @@ export function TravelCurateStep({
                 onClick={() => onTogglePick(id)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/admin/thumbnail/${encodeURIComponent(id)}`} alt="" loading="lazy" />
+                <img
+                  src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                  alt=""
+                  width={240}
+                  height={180}
+                  decoding="async"
+                />
               </button>
               {picked && (
                 <span className="travel-badge travel-badge--check" aria-hidden="true">
@@ -393,7 +399,10 @@ export function TravelCurateStep({
                       <img
                         src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
                         alt=""
-                        loading="lazy"
+                        width={320}
+                        height={240}
+                        decoding="async"
+                        loading={itemIdx < 24 ? 'eager' : 'lazy'}
                       />
                     </button>
 

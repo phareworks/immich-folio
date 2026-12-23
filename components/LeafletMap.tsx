@@ -125,6 +125,7 @@ export function LeafletMap({
 
   useEffect(() => {
     let cancelled = false;
+    let invalidateTimer: ReturnType<typeof setTimeout> | null = null;
 
     async function init() {
       const L = (await import('leaflet')).default;
@@ -204,7 +205,11 @@ export function LeafletMap({
       }
 
       // Force Leaflet to recalculate the tile grid once laid out
-      setTimeout(() => map.invalidateSize(), 100);
+      invalidateTimer = setTimeout(() => {
+        if (!cancelled && mapRef.current === map) {
+          map.invalidateSize();
+        }
+      }, 100);
       map.on('click', (e: L.LeafletMouseEvent) => {
         onMapClickRef.current?.(Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5)));
       });
@@ -218,7 +223,12 @@ export function LeafletMap({
 
     return () => {
       cancelled = true;
+      if (invalidateTimer) {
+        clearTimeout(invalidateTimer);
+        invalidateTimer = null;
+      }
       if (mapRef.current) {
+        mapRef.current.stop();
         mapRef.current.remove();
         mapRef.current = null;
       }

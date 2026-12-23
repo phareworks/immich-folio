@@ -116,9 +116,17 @@ describe('TravelAssistant 3-step workflow', () => {
     expect(await screen.findByDisplayValue('Day 1 · Tokyo')).toBeTruthy();
     expect(screen.getByDisplayValue('Day 2 · Tokyo')).toBeTruthy();
 
-    // Open Step 2 on first stop, expand burst, open Loupe, press Escape
+    // Open Step 2 on first stop, verify eager thumbnail sizing attributes, expand burst, open Loupe, press Escape
     fireEvent.click(screen.getAllByRole('button', { name: 'Pick photos' })[0]);
     expect(await screen.findByRole('button', { name: /Compare 2 shots/i })).toBeTruthy();
+    const gridImgs = document.querySelectorAll('.travel-photo-grid img');
+    expect(gridImgs.length).toBeGreaterThan(0);
+    for (const img of gridImgs) {
+      expect(img.getAttribute('width')).toBe('320');
+      expect(img.getAttribute('height')).toBe('240');
+      expect(img.getAttribute('decoding')).toBe('async');
+      expect(img.getAttribute('loading')).toBe('eager');
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Open quick preview' }));
     expect(await screen.findByRole('dialog', { name: 'Photo quick preview' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });

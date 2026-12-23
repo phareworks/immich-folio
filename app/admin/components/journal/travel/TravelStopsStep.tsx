@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AdminAssetMeta } from '@/lib/journalAutoCompose';
 import type { MapTilesConfig } from '@/lib/mapTiles';
 import {
@@ -20,6 +20,8 @@ const LeafletMap = dynamic(() => import('@/components/LeafletMap').then((m) => m
   ssr: false,
   loading: () => <div className="travel-map-frame" />,
 });
+
+const ALBUM_CHUNK_SIZE = 48;
 
 export interface TravelAlbumSummary {
   id: string;
@@ -83,6 +85,8 @@ export function TravelStopsStep({
   const t = dict.journal.travelAssistant;
   const ts = t.stops;
   const [albumQuery, setAlbumQuery] = useState('');
+  const [visibleAlbumCount, setVisibleAlbumCount] = useState(ALBUM_CHUNK_SIZE);
+  const albumSentinelRef = useRef<HTMLDivElement | null>(null);
 
   const filteredAlbums = useMemo(() => {
     const q = albumQuery.trim().toLowerCase();
@@ -90,6 +94,30 @@ export function TravelStopsStep({
     if (!q) return sorted;
     return sorted.filter((a) => a.albumName.toLowerCase().includes(q));
   }, [albums, albumQuery]);
+
+  const visibleAlbums = filteredAlbums.slice(0, visibleAlbumCount);
+  const hasMoreAlbums = visibleAlbumCount < filteredAlbums.length;
+
+  useEffect(() => {
+    if (
+      albumId ||
+      !hasMoreAlbums ||
+      !albumSentinelRef.current ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleAlbumCount((c) => c + ALBUM_CHUNK_SIZE);
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    obs.observe(albumSentinelRef.current);
+    return () => obs.disconnect();
+  }, [albumId, hasMoreAlbums, visibleAlbums.length]);
 
   const stats = useMemo(() => computeTripStats(assets, stops), [assets, stops]);
 
@@ -137,7 +165,10 @@ export function TravelStopsStep({
             <input
               type="search"
               value={albumQuery}
-              onChange={(e) => setAlbumQuery(e.target.value)}
+              onChange={(e) => {
+                setAlbumQuery(e.target.value);
+                setVisibleAlbumCount(ALBUM_CHUNK_SIZE);
+              }}
               placeholder={ts.albumSearchPlaceholder}
               aria-label={ts.albumSearchPlaceholder}
             />
@@ -146,31 +177,47 @@ export function TravelStopsStep({
         {albumsLoading ? (
           <div className="admin-spinner" style={{ margin: '3rem auto' }} />
         ) : (
-          <div className="travel-album-grid">
-            {filteredAlbums.map((album) => (
-              <button
-                key={album.id}
-                type="button"
-                className="travel-album-card"
-                onClick={() => onSelectAlbum(album.id)}
-              >
-                <div className="travel-album-card__thumb">
-                  {album.thumbnailAssetId && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/admin/thumbnail/${encodeURIComponent(album.thumbnailAssetId)}`}
-                      alt=""
-                      loading="lazy"
-                    />
-                  )}
-                </div>
-                <div className="travel-album-card__body">
-                  <div className="travel-album-card__name">{album.albumName}</div>
-                  <div className="travel-album-card__meta">{ts.albumCount(album.assetCount)}</div>
-                </div>
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="travel-album-grid">
+              {visibleAlbums.map((album, albumIdx) => (
+                <button
+                  key={album.id}
+                  type="button"
+                  className="travel-album-card"
+                  onClick={() => onSelectAlbum(album.id)}
+                >
+                  <div className="travel-album-card__thumb">
+                    {album.thumbnailAssetId && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/api/admin/thumbnail/${encodeURIComponent(album.thumbnailAssetId)}`}
+                        alt=""
+                        width={360}
+                        height={240}
+                        decoding="async"
+                        loading={albumIdx < 12 ? 'eager' : 'lazy'}
+                      />
+                    )}
+                  </div>
+                  <div className="travel-album-card__body">
+                    <div className="travel-album-card__name">{album.albumName}</div>
+                    <div className="travel-album-card__meta">{ts.albumCount(album.assetCount)}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+            {hasMoreAlbums && (
+              <div ref={albumSentinelRef} className="travel-sentinel">
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-sm admin-btn-secondary"
+                  onClick={() => setVisibleAlbumCount((c) => c + ALBUM_CHUNK_SIZE)}
+                >
+                  {t.curate.loadMore(filteredAlbums.length - visibleAlbumCount)}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     );
@@ -288,7 +335,10 @@ export function TravelStopsStep({
                         key={id}
                         src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
                         alt=""
-                        loading="lazy"
+                        width={240}
+                        height={160}
+                        decoding="async"
+                        loading={idx < 6 ? 'eager' : 'lazy'}
                       />
                     ))}
                   </div>
