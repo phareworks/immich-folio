@@ -216,6 +216,31 @@ describe('EssayView (#933)', () => {
     expect(window.location.hash).toBe('');
     expect(chips[2].className).toContain('is-active');
   });
+
+  it('merges consecutive same-place days into a single chapter chip while keeping heading IDs', () => {
+    const dubai = {
+      frontmatter: { title: 'Dubai 2018' },
+      blocks: [
+        { type: 'heading' as const, level: 2, text: 'Day 1 · Bönningstedt' },
+        { type: 'heading' as const, level: 2, text: 'Day 2 · The Palm Jumeirah' },
+        { type: 'heading' as const, level: 2, text: 'Day 3 · The Palm Jumeirah' },
+        { type: 'heading' as const, level: 2, text: 'Day 3 · Bur Dubai' },
+      ],
+      referencedAssetIds: [],
+    };
+    render(<EssayView essay={dubai} assets={[]} />);
+
+    const chips = within(screen.getByRole('navigation', { name: 'Jump to chapter' })).getAllByRole(
+      'link',
+    );
+    expect(chips.map((c) => c.textContent)).toEqual([
+      'Day 1 · Bönningstedt',
+      'Day 2–3 · The Palm Jumeirah',
+      'Day 3 · Bur Dubai',
+    ]);
+    expect(document.getElementById('day-2-the-palm-jumeirah')).toBeTruthy();
+    expect(document.getElementById('day-3-the-palm-jumeirah')).toBeTruthy();
+  });
 });
 
 describe('Lightbox (#933)', () => {

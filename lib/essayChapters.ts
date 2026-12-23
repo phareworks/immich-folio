@@ -46,3 +46,79 @@ export function extractEssayChapters(blocks: readonly EssayBlock[]): EssayChapte
 
   return chapters;
 }
+
+export interface EssayChapterChip {
+  /** Anchor ID of the first heading in this chip group (scroll target). */
+  id: string;
+  /** All heading IDs covered by this chip (used by scroll-spy). */
+  memberIds: string[];
+  /** Display label, e.g. `"Day 2–3 · The Palm Jumeirah"`. */
+  label: string;
+}
+
+const DAY_HEADING_RE = /^([\p{L}]+)\s+(\d+)(?:\s*[–-]\s*(\d+))?\s*·\s*(.+)$/u;
+
+function parseDayHeading(
+  title: string,
+): { prefix: string; start: number; end: number; place: string } | null {
+  const match = title.trim().match(DAY_HEADING_RE);
+  if (!match) return null;
+  const start = Number(match[2]);
+  const end = match[3] ? Number(match[3]) : start;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  return { prefix: match[1], start, end, place: match[4].trim() };
+}
+
+/**
+ * Collapse consecutive same-place chapter chips into compact day ranges
+ * (e.g. `Day 2 · The Palm Jumeirah` + `Day 3 · The Palm Jumeirah` →
+ * `Day 2–3 · The Palm Jumeirah`) while keeping every individual heading anchor
+ * intact for scroll-spy and deep links.
+ */
+export function groupChapterChips(chapters: readonly EssayChapter[]): EssayChapterChip[] {
+  const chips: Array<
+    EssayChapterChip & {
+      parsed: { prefix: string; start: number; end: number; place: string } | null;
+      firstTitle: string;
+    }
+  > = [];
+
+  for (const ch of chapters) {
+    const parsed = parseDayHeading(ch.title);
+    const prev = chips[chips.length - 1];
+
+    if (prev) {
+      if (
+        prev.parsed &&
+        parsed &&
+        prev.parsed.prefix.toLowerCase() === parsed.prefix.toLowerCase() &&
+        prev.parsed.place.toLowerCase() === parsed.place.toLowerCase() &&
+        parsed.start >= prev.parsed.end
+      ) {
+        const mergedEnd = Math.max(prev.parsed.end, parsed.end);
+        prev.parsed.end = mergedEnd;
+        prev.memberIds.push(ch.id);
+        prev.label =
+          prev.parsed.start === mergedEnd
+            ? `${prev.parsed.prefix} ${prev.parsed.start} · ${prev.parsed.place}`
+            : `${prev.parsed.prefix} ${prev.parsed.start}–${mergedEnd} · ${prev.parsed.place}`;
+        continue;
+      }
+
+      if (!parsed && !prev.parsed && prev.firstTitle.toLowerCase() === ch.title.toLowerCase()) {
+        prev.memberIds.push(ch.id);
+        continue;
+      }
+    }
+
+    chips.push({
+      id: ch.id,
+      memberIds: [ch.id],
+      label: ch.title,
+      parsed,
+      firstTitle: ch.title,
+    });
+  }
+
+  return chips.map(({ id, memberIds, label }) => ({ id, memberIds, label }));
+}

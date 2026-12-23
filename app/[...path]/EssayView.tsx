@@ -19,7 +19,7 @@ import { escapeHtml } from '@/lib/escapeHtml';
 import type { ParsedEssay, EssayBlock } from '@/lib/essay';
 import { renderInlineMarkdown } from '@/lib/essay';
 import { essayPhotoSequence } from '@/lib/essaySequence';
-import { extractEssayChapters } from '@/lib/essayChapters';
+import { extractEssayChapters, groupChapterChips } from '@/lib/essayChapters';
 import type { PhotoItem } from './PhotoGrid';
 import './essay.css';
 import { useDictionary } from '@/components/I18nProvider';
@@ -99,13 +99,21 @@ function EssayViewContent({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const pushedHistoryRef = useRef(false);
   const chapters = useMemo(() => extractEssayChapters(essay.blocks), [essay.blocks]);
+  const chapterChips = useMemo(() => groupChapterChips(chapters), [chapters]);
   const chapterIdByBlock = useMemo(
     () => new Map(chapters.map((c) => [c.blockIndex, c.id])),
     [chapters],
   );
-  const showChapterNav = chapters.length >= 3;
+  const showChapterNav = chapterChips.length >= 3;
   const [activeChapterId, setActiveChapterId] = useState<string | null>(
     () => chapters[0]?.id ?? null,
+  );
+  const activeChipId = useMemo(
+    () =>
+      chapterChips.find((chip) => chip.memberIds.includes(activeChapterId ?? ''))?.id ??
+      chapterChips[0]?.id ??
+      null,
+    [chapterChips, activeChapterId],
   );
   const chaptersListRef = useRef<HTMLDivElement | null>(null);
   const chipRefs = useRef<Map<string, HTMLAnchorElement>>(new Map());
@@ -266,16 +274,16 @@ function EssayViewContent({
 
   // Gently center the active chip horizontally inside the strip (never scroll page vertically).
   useEffect(() => {
-    if (!showChapterNav || !activeChapterId) return;
+    if (!showChapterNav || !activeChipId) return;
     const list = chaptersListRef.current;
-    const chip = chipRefs.current.get(activeChapterId);
+    const chip = chipRefs.current.get(activeChipId);
     if (!list || !chip || typeof list.scrollTo !== 'function') return;
     const targetLeft = chip.offsetLeft - list.clientWidth / 2 + chip.offsetWidth / 2;
     const reduced =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     list.scrollTo({ left: Math.max(0, targetLeft), behavior: reduced ? 'auto' : 'smooth' });
-  }, [activeChapterId, showChapterNav]);
+  }, [activeChipId, showChapterNav]);
 
   const photoTriggerProps = (item: PhotoItem) => {
     const seqIdx = sequence.findIndex((p) => p.id === item.id);
@@ -657,22 +665,22 @@ function EssayViewContent({
       {showChapterNav && (
         <nav className="essay-chapters" aria-label={t.journal.chaptersAria}>
           <div className="essay-chapters__list" ref={chaptersListRef}>
-            {chapters.map((ch) => {
-              const active = (activeChapterId ?? chapters[0]?.id) === ch.id;
+            {chapterChips.map((chip) => {
+              const active = activeChipId === chip.id;
               return (
                 <a
-                  key={ch.id}
-                  href={`#${ch.id}`}
+                  key={chip.id}
+                  href={`#${chip.id}`}
                   ref={(el) => {
-                    if (el) chipRefs.current.set(ch.id, el);
-                    else chipRefs.current.delete(ch.id);
+                    if (el) chipRefs.current.set(chip.id, el);
+                    else chipRefs.current.delete(chip.id);
                   }}
                   className={`essay-chapters__chip${active ? ' is-active' : ''}`}
                   aria-current={active ? 'location' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    setActiveChapterId(ch.id);
-                    const target = document.getElementById(ch.id);
+                    setActiveChapterId(chip.id);
+                    const target = document.getElementById(chip.id);
                     if (target && typeof target.scrollIntoView === 'function') {
                       const reduced =
                         typeof window.matchMedia === 'function' &&
@@ -686,12 +694,12 @@ function EssayViewContent({
                       window.history.replaceState(
                         null,
                         '',
-                        `${window.location.pathname}${window.location.search}#${ch.id}`,
+                        `${window.location.pathname}${window.location.search}#${chip.id}`,
                       );
                     }
                   }}
                 >
-                  {ch.title}
+                  {chip.label}
                 </a>
               );
             })}

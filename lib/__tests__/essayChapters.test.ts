@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { extractEssayChapters, slugifyChapterHeading } from '@/lib/essayChapters';
+import {
+  extractEssayChapters,
+  groupChapterChips,
+  slugifyChapterHeading,
+} from '@/lib/essayChapters';
 import type { EssayBlock } from '@/lib/essay';
 
 describe('slugifyChapterHeading', () => {
@@ -44,6 +48,64 @@ describe('extractEssayChapters', () => {
       'day-3-doha',
       'day-3-doha-2',
       'day-3-doha-3',
+    ]);
+  });
+});
+
+describe('groupChapterChips', () => {
+  it('merges consecutive same-place days into ranges and leaves non-adjacent repeats separate', () => {
+    const chapters = extractEssayChapters([
+      { type: 'heading', level: 2, text: 'Day 1 · Bönningstedt' },
+      { type: 'heading', level: 2, text: 'Day 2 · Bönningstedt' },
+      { type: 'heading', level: 2, text: 'Day 2 · The Palm Jumeirah' },
+      { type: 'heading', level: 2, text: 'Day 3 · The Palm Jumeirah' },
+      { type: 'heading', level: 2, text: 'Day 3 · Bur Dubai' },
+      { type: 'heading', level: 2, text: 'Day 4 · The Palm Jumeirah' },
+    ]);
+
+    expect(groupChapterChips(chapters)).toEqual([
+      {
+        id: 'day-1-bonningstedt',
+        memberIds: ['day-1-bonningstedt', 'day-2-bonningstedt'],
+        label: 'Day 1–2 · Bönningstedt',
+      },
+      {
+        id: 'day-2-the-palm-jumeirah',
+        memberIds: ['day-2-the-palm-jumeirah', 'day-3-the-palm-jumeirah'],
+        label: 'Day 2–3 · The Palm Jumeirah',
+      },
+      {
+        id: 'day-3-bur-dubai',
+        memberIds: ['day-3-bur-dubai'],
+        label: 'Day 3 · Bur Dubai',
+      },
+      {
+        id: 'day-4-the-palm-jumeirah',
+        memberIds: ['day-4-the-palm-jumeirah'],
+        label: 'Day 4 · The Palm Jumeirah',
+      },
+    ]);
+  });
+
+  it('merges localized German day ranges and identical plain headings', () => {
+    const german = extractEssayChapters([
+      { type: 'heading', level: 2, text: 'Tag 1 · München' },
+      { type: 'heading', level: 2, text: 'Tag 2–3 · München' },
+      { type: 'heading', level: 2, text: 'Highlights' },
+      { type: 'heading', level: 2, text: 'Highlights' },
+    ]);
+
+    expect(groupChapterChips(german)).toEqual([
+      {
+        id: 'tag-1-munchen',
+        memberIds: ['tag-1-munchen', 'tag-2-3-munchen'],
+        label: 'Tag 1–3 · München',
+      },
+      {
+        id: 'highlights',
+        memberIds: ['highlights', 'highlights-2'],
+        label: 'Highlights',
+      },
     ]);
   });
 });
