@@ -72,6 +72,7 @@ export const ja: Dictionary = {
     immichUnavailable: '現在フォトライブラリに接続できません。しばらくしてから再度お試しください。',
     back: 'ギャラリーに戻る',
     limitReached: 'このリンクのダウンロード上限に達しました。',
+    preparing: 'ZIP を準備中…',
   },
 
   theme: {
@@ -238,6 +239,9 @@ export const ja: Dictionary = {
     downloadSelected: '選択した写真をダウンロード (.zip)',
     clearSelection: '選択をクリア',
     confirmClear: 'お気に入りの選択をすべてクリアしますか？',
+    confirmClearAction: 'クリアする',
+    cancelClear: 'キャンセル',
+    sharedSelectionMerged: (n: number) => `共有リンクから ${n} 枚の写真を追加しました。`,
     listEmpty: (albumName: string) => `${albumName}: 選択された写真はありません。`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — 選択された写真 (${count}枚): ${indices}`,
@@ -267,6 +271,8 @@ export const ja: Dictionary = {
     downloadSelection: '選択した写真をダウンロード (.zip)',
     downloadAll: 'すべての写真をダウンロード (.zip)',
     downloadsLeft: (n: number) => `残りダウンロード回数: ${n}回`,
+    retrySave: 'もう一度保存',
+    savingBeforeDownload: 'ダウンロード前に選択内容を保存しています…',
   },
 
   legal: {

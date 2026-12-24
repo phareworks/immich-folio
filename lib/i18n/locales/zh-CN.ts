@@ -71,6 +71,7 @@ export const zhCN: Dictionary = {
     immichUnavailable: '当前无法连接到图库，请稍后重试。',
     back: '返回画廊',
     limitReached: '此链接的下载次数已达上限。',
+    preparing: '正在准备 ZIP…',
   },
 
   theme: {
@@ -234,6 +235,9 @@ export const zhCN: Dictionary = {
     downloadSelected: '下载已选照片 (.zip)',
     clearSelection: '清空选择',
     confirmClear: '确定要清空所有已收藏的照片吗？',
+    confirmClearAction: '确定清空',
+    cancelClear: '取消',
+    sharedSelectionMerged: (n: number) => `已从分享链接添加 ${n} 张照片。`,
     listEmpty: (albumName: string) => `${albumName}：未选择任何照片。`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — 已选照片 (${count} 张)：${indices}`,
@@ -262,6 +266,8 @@ export const zhCN: Dictionary = {
     downloadSelection: '下载已选照片 (.zip)',
     downloadAll: '下载全部照片 (.zip)',
     downloadsLeft: (n: number) => `剩余下载次数：${n}`,
+    retrySave: '重试保存',
+    savingBeforeDownload: '正在保存所选内容，请稍候下载…',
   },
 
   legal: {

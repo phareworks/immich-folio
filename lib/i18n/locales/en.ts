@@ -76,6 +76,7 @@ export const en = {
     immichUnavailable: 'The photo library is unavailable right now. Please try again shortly.',
     back: 'Back to gallery',
     limitReached: 'The download limit for this link has been reached.',
+    preparing: 'Preparing ZIP…',
   },
 
   theme: {
@@ -248,6 +249,9 @@ export const en = {
     downloadSelected: 'Download selected (.zip)',
     clearSelection: 'Clear selection',
     confirmClear: 'Clear all selected favorites?',
+    confirmClearAction: 'Yes, clear',
+    cancelClear: 'Cancel',
+    sharedSelectionMerged: (n: number) => `Added ${plural(n, 'photo', 'photos')} from shared link.`,
     listEmpty: (albumName: string) => `${albumName}: No photos selected.`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — Selected photos (${count}): ${indices}`,
@@ -279,6 +283,8 @@ export const en = {
     downloadSelection: 'Download selection (.zip)',
     downloadAll: 'Download all photos (.zip)',
     downloadsLeft: (n: number) => `${plural(n, 'download', 'downloads')} left`,
+    retrySave: 'Retry save',
+    savingBeforeDownload: 'Saving selection before download…',
   },
 
   legal: {

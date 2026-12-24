@@ -75,6 +75,7 @@ export const de: Dictionary = {
       'Die Fotobibliothek ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.',
     back: 'Zurück zur Galerie',
     limitReached: 'Das Download-Limit für diesen Link ist erreicht.',
+    preparing: 'ZIP wird vorbereitet…',
   },
 
   theme: {
@@ -241,6 +242,10 @@ export const de: Dictionary = {
     downloadSelected: 'Auswahl herunterladen (.zip)',
     clearSelection: 'Auswahl löschen',
     confirmClear: 'Die gesamte Auswahl löschen?',
+    confirmClearAction: 'Ja, löschen',
+    cancelClear: 'Abbrechen',
+    sharedSelectionMerged: (n: number) =>
+      `${plural(n, 'Foto', 'Fotos')} aus dem geteilten Link hinzugefügt.`,
     listEmpty: (albumName: string) => `${albumName}: Keine Fotos ausgewählt.`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — Ausgewählte Fotos (${count}): ${indices}`,
@@ -272,6 +277,8 @@ export const de: Dictionary = {
     downloadSelection: 'Auswahl herunterladen (.zip)',
     downloadAll: 'Alle Fotos herunterladen (.zip)',
     downloadsLeft: (n: number) => `Noch ${plural(n, 'Download', 'Downloads')}`,
+    retrySave: 'Erneut speichern',
+    savingBeforeDownload: 'Auswahl wird vor dem Download gespeichert…',
   },
 
   legal: {

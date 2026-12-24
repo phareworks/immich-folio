@@ -39,8 +39,7 @@ import { getConfig } from '@/lib/config';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 import { isAlbumZoomReachable, siteLockResponse } from '@/lib/auth';
 import { isPublishedAsset } from '@/lib/publishedAssets';
-import { scrubLocationStream } from '@/lib/locationScrub';
-import { ZOOM_CONTENT_TYPES, zoomSourceFor } from '@/lib/zoomSource';
+import { serveZoomAsset } from '@/lib/zoomResponse';
 
 export const dynamic = 'force-dynamic';
 
@@ -117,65 +116,5 @@ export async function GET(
   const asset = album.assets.find((candidate) => candidate.id === assetId);
   if (!asset) return notFound();
 
-  const source = zoomSourceFor(asset);
-  if (!source) return notFound();
-
-  let result;
-  try {
-    // An edited photo (#831) is zoomed into Immich's edited full-size
-    // rendition, never its original, which is the unedited file. Redirects
-    // are not followed here either: should Immich send one, it would be to a
-    // smaller rendition, which must not pass for full resolution.
-    result =
-      source === 'original'
-        ? await immich.streamAsset(assetId, 'original')
-        : await immich.streamFullsize(assetId, source === 'edited');
-  } catch (error) {
-    if (error instanceof ImmichUnavailableError) return unavailable();
-    throw error;
-  }
-  // For `fullsize` this is the common "Immich has no rendition" case.
-  if (!result) return notFound();
-
-  const contentType = result.contentType.toLowerCase().split(';')[0].trim();
-  if (!ZOOM_CONTENT_TYPES.has(contentType)) {
-    await (result.stream as ReadableStream).cancel().catch(() => {});
-    console.warn(`[Zoom] Refused ${assetId}: Immich sent ${contentType || 'no type'}.`);
-    return notFound();
-  }
-
-  let scrubbed;
-  try {
-    scrubbed = await scrubLocationStream(result.stream as ReadableStream<Uint8Array>);
-  } catch (error) {
-    console.error(`[Zoom] Reading ${source} ${assetId} failed:`, error);
-    return unavailable();
-  }
-  if (!scrubbed.ok) {
-    console.warn(
-      `[Zoom] Refused ${assetId}: its location metadata could not be removed (${scrubbed.reason}).`,
-    );
-    return notFound();
-  }
-  if (scrubbed.format !== 'jpeg' && scrubbed.format !== 'heif') {
-    // Labelled JPEG/AVIF, but not a JPEG or HEIF-family file.
-    await scrubbed.stream.cancel().catch(() => {});
-    console.warn(`[Zoom] Refused ${assetId}: not a JPEG or HEIF-family file.`);
-    return notFound();
-  }
-
-  const headers: Record<string, string> = {
-    'Content-Type': contentType,
-    // Shown in the page, never saved by a click.
-    'Content-Disposition': 'inline',
-    // Private: the answer depends on this visitor's cookies, so a shared cache
-    // (a CDN, a proxy) must not hand it to the next one. An hour in the
-    // visitor's own cache makes a second zoom into the same photo free.
-    'Cache-Control': 'private, max-age=3600',
-    'X-Content-Type-Options': 'nosniff',
-  };
-  // Scrubbing overwrites in place, so the upstream length still holds.
-  if (result.contentLength) headers['Content-Length'] = result.contentLength;
-
-  return new NextResponse(scrubbed.stream, { headers });
+  return serveZoomAsset(asset);
 }

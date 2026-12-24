@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { ProofingModal } from '../ProofingModal';
 import { encodeEmail } from '@/lib/emailObfuscation';
 
@@ -119,5 +119,51 @@ describe('ProofingModal email to photographer (#736)', () => {
     setContext({ allowMailto: true, encodedMailto: encodeEmail(RECIPIENT) });
     const { container } = render(<ProofingModal />);
     expect(container.innerHTML).not.toContain(RECIPIENT);
+  });
+});
+
+describe('ProofingModal UX (#932)', () => {
+  it('uses inline two-step confirmation for clearing favorites instead of window.confirm', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const clearFavorites = vi.fn();
+    const setIsModalOpen = vi.fn();
+    setContext({ clearFavorites, setIsModalOpen });
+
+    render(<ProofingModal />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(screen.getByText('Clear all selected favorites?')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(clearFavorites).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Clear selection' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, clear' }));
+    expect(clearFavorites).toHaveBeenCalledTimes(1);
+    expect(setIsModalOpen).toHaveBeenCalledWith(false);
+    confirmSpy.mockRestore();
+  });
+
+  it('shows preparing state and blocks double-clicks when downloading selection ZIP', () => {
+    vi.useFakeTimers();
+    const submitSpy = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    setContext({ downloadArchiveUrl: '/api/download/alb/archive' });
+
+    render(<ProofingModal />);
+    const btn = screen.getByRole('button', { name: 'Download selected (.zip)' });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    expect((btn as HTMLButtonElement).disabled).toBe(true);
+    expect(btn.textContent).toBe('Preparing ZIP…');
+
+    act(() => {
+      vi.advanceTimersByTime(4600);
+    });
+    expect((btn as HTMLButtonElement).disabled).toBe(false);
+    submitSpy.mockRestore();
+    vi.useRealTimers();
   });
 });

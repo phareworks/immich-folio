@@ -8,11 +8,14 @@
  * and the one action that matters is submitting it to the photographer.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useProofing } from './ProofingContext';
 import { useDictionary } from './I18nProvider';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { IconHeart } from './Icons';
+
+const DOWNLOAD_COOLDOWN_MS = 4500;
+const DOWNLOAD_STATUS_POLL_MS = 1500;
 
 const barStyle: React.CSSProperties = {
   position: 'fixed',
@@ -67,8 +70,18 @@ export function ProofSessionControls() {
   const proofing = useProofing();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [downloadingScope, setDownloadingScope] = useState<'selection' | 'album' | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+  const cooldownTimerRef = useRef<number | null>(null);
   const close = useCallback(() => setOpen(false), []);
   const cardRef = useModalDialog(close, open);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+      if (cooldownTimerRef.current !== null) window.clearTimeout(cooldownTimerRef.current);
+    };
+  }, []);
 
   if (!proofing?.session) return null;
   const { session, isFilterActive, setIsFilterActive, getSelectedTokens } = proofing;
@@ -91,6 +104,32 @@ export function ProofSessionControls() {
   };
 
   const downloadHref = (scope: 'selection' | 'album') => `${session.archiveUrl}?scope=${scope}`;
+  const startDownload = (scope: 'selection' | 'album') => {
+    if (downloadingScope !== null) return;
+    setDownloadingScope(scope);
+
+    // Trigger native streaming download without buffering the ZIP in memory.
+    const link = document.createElement('a');
+    link.href = downloadHref(scope);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    // Update `downloadsRemaining` from the server instead of decrementing optimistically.
+    if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    if (cooldownTimerRef.current !== null) window.clearTimeout(cooldownTimerRef.current);
+    statusTimerRef.current = window.setTimeout(() => {
+      statusTimerRef.current = null;
+      void session.refreshSession();
+    }, DOWNLOAD_STATUS_POLL_MS);
+    cooldownTimerRef.current = window.setTimeout(() => {
+      cooldownTimerRef.current = null;
+      setDownloadingScope(null);
+      void session.refreshSession();
+    }, DOWNLOAD_COOLDOWN_MS);
+  };
+
   const downloadsLeft = session.downloadsRemaining;
   const canDownload = session.download !== 'none' && (downloadsLeft === null || downloadsLeft > 0);
   // The selection ZIP is built from what the server has saved, so it is only
@@ -98,6 +137,7 @@ export function ProofSessionControls() {
   // autosave debounce counts, or the ZIP would hold the previous selection.
   const selectionSaved =
     !session.unsaved && session.saveState !== 'saving' && session.saveState !== 'error';
+  const isDownloading = downloadingScope !== null;
 
   return (
     <>
@@ -145,6 +185,24 @@ export function ProofSessionControls() {
         >
           {session.submitted ? p.locked : status}
         </span>
+        {!session.submitted && session.saveState === 'error' && (
+          <button
+            type="button"
+            onClick={() => void session.retrySave()}
+            style={{
+              background: 'none',
+              border: '1px solid var(--error)',
+              color: 'var(--error)',
+              borderRadius: 'var(--radius-sm, 6px)',
+              padding: '4px 10px',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {p.retrySave}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -249,22 +307,42 @@ export function ProofSessionControls() {
               )}
 
               {canDownload && count > 0 && selectionSaved && (
-                <a
-                  href={downloadHref('selection')}
-                  onClick={session.countDownload}
-                  style={secondaryButton}
+                <button
+                  type="button"
+                  onClick={() => startDownload('selection')}
+                  disabled={isDownloading}
+                  aria-busy={downloadingScope === 'selection' || undefined}
+                  style={{
+                    ...secondaryButton,
+                    cursor: isDownloading ? 'wait' : 'pointer',
+                    opacity: isDownloading ? 0.65 : 1,
+                  }}
                 >
-                  {p.downloadSelection}
-                </a>
+                  {downloadingScope === 'selection' ? t.download.preparing : p.downloadSelection}
+                </button>
+              )}
+              {canDownload && count > 0 && !selectionSaved && session.saveState !== 'error' && (
+                <p
+                  role="status"
+                  style={{ fontSize: '0.8rem', opacity: 0.75, margin: 0, textAlign: 'center' }}
+                >
+                  {p.savingBeforeDownload}
+                </p>
               )}
               {canDownload && session.download === 'album' && (
-                <a
-                  href={downloadHref('album')}
-                  onClick={session.countDownload}
-                  style={secondaryButton}
+                <button
+                  type="button"
+                  onClick={() => startDownload('album')}
+                  disabled={isDownloading}
+                  aria-busy={downloadingScope === 'album' || undefined}
+                  style={{
+                    ...secondaryButton,
+                    cursor: isDownloading ? 'wait' : 'pointer',
+                    opacity: isDownloading ? 0.65 : 1,
+                  }}
                 >
-                  {p.downloadAll}
-                </a>
+                  {downloadingScope === 'album' ? t.download.preparing : p.downloadAll}
+                </button>
               )}
               {session.download !== 'none' && downloadsLeft !== null && (
                 <p style={{ fontSize: '0.8rem', opacity: 0.7, margin: 0, textAlign: 'center' }}>
@@ -272,9 +350,30 @@ export function ProofSessionControls() {
                 </p>
               )}
               {session.saveState === 'error' && (
-                <p role="alert" style={{ fontSize: '0.85rem', margin: 0 }}>
-                  {p.saveFailed}
-                </p>
+                <div
+                  role="alert"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <p style={{ fontSize: '0.85rem', margin: 0, color: 'var(--error)' }}>
+                    {p.saveFailed}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void session.retrySave()}
+                    style={{
+                      ...secondaryButton,
+                      padding: '0.45rem 0.9rem',
+                      fontSize: '0.85rem',
+                    }}
+                  >
+                    {p.retrySave}
+                  </button>
+                </div>
               )}
             </div>
           </div>

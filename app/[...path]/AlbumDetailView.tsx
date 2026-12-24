@@ -3,6 +3,7 @@ import type { ImmichAlbum } from '@/lib/immich';
 import type { PhotoItem } from './PhotoGrid';
 import { PhotoGrid } from './PhotoGrid';
 import { SlideshowStartButton } from './SlideshowStartButton';
+import { ArchiveDownloadButton } from '@/components/ArchiveDownloadButton';
 import { BackLink } from '@/components/BackLink';
 import type { GridConfig } from '@/lib/config';
 import type { LightboxWatermark } from '@/components/Lightbox';
@@ -120,22 +121,12 @@ export function AlbumDetailView({
             <div className="album-header__actions">
               {images.length > 1 && <SlideshowStartButton label={t.lightbox.slideshowStart} />}
               {downloadArchiveUrl && (
-                <a className="album-header__download" href={downloadArchiveUrl}>
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="7 10 12 15 17 10" />
-                    <line x1="12" y1="15" x2="12" y2="3" />
-                  </svg>
-                  {t.common.downloadAlbum}
-                </a>
+                <ArchiveDownloadButton
+                  className="album-header__download"
+                  href={downloadArchiveUrl}
+                  label={t.common.downloadAlbum}
+                  preparingLabel={t.download.preparing}
+                />
               )}
             </div>
           )}
@@ -157,6 +148,7 @@ export function AlbumDetailView({
         encodedMailto={encodedMailto}
         downloadArchiveUrl={downloadArchiveUrl}
         albumName={album.albumName}
+        albumId={album.id}
         proofSession={proofSession}
       />
       {nav && <AlbumNav {...nav} />}

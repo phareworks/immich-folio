@@ -234,6 +234,11 @@
   color: var(--text-primary);
 }
 
+.album-header__download:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .album-header__download svg,
 .album-header__slideshow svg {
   width: 15px;

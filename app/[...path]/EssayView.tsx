@@ -68,6 +68,8 @@ interface EssayViewProps {
    * previews so clicks there never mutate `/admin/...` URLs.
    */
   syncPhotoUrl?: boolean;
+  /** Stable identifier scoping anonymous proofing favorites (#932). */
+  storageId?: string;
 }
 
 function VideoPlayBadge() {
@@ -337,11 +339,19 @@ function EssayViewContent({
           <button
             type="button"
             className="photo-grid__fav-btn"
+            disabled={Boolean(proofing.session?.submitted)}
+            aria-pressed={isFav}
             onClick={(e) => {
               e.stopPropagation();
               proofing.toggleFavorite(item.id);
             }}
-            aria-label={isFav ? t.proofing.removeFavorite : t.proofing.addFavorite}
+            aria-label={
+              proofing.session?.submitted
+                ? t.proofSession.locked
+                : isFav
+                  ? t.proofing.removeFavorite
+                  : t.proofing.addFavorite
+            }
             style={{
               position: 'absolute',
               top: '12px',
@@ -354,7 +364,8 @@ function EssayViewContent({
               justifyContent: 'center',
               background: 'none',
               border: 'none',
-              cursor: 'pointer',
+              cursor: proofing.session?.submitted ? 'default' : 'pointer',
+              opacity: proofing.session?.submitted ? (isFav ? 0.85 : 0.35) : 1,
               color: isFav ? 'var(--lightbox-fav)' : 'rgba(255,255,255,0.85)',
               filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.6))',
             }}
@@ -443,11 +454,19 @@ function EssayViewContent({
                   <button
                     type="button"
                     className="photo-grid__fav-btn"
+                    disabled={Boolean(proofing.session?.submitted)}
+                    aria-pressed={isFav}
                     onClick={(e) => {
                       e.stopPropagation();
                       proofing.toggleFavorite(item.id);
                     }}
-                    aria-label={isFav ? t.proofing.removeFavorite : t.proofing.addFavorite}
+                    aria-label={
+                      proofing.session?.submitted
+                        ? t.proofSession.locked
+                        : isFav
+                          ? t.proofing.removeFavorite
+                          : t.proofing.addFavorite
+                    }
                     style={{
                       position: 'absolute',
                       top: '12px',
@@ -460,7 +479,8 @@ function EssayViewContent({
                       justifyContent: 'center',
                       background: 'none',
                       border: 'none',
-                      cursor: 'pointer',
+                      cursor: proofing.session?.submitted ? 'default' : 'pointer',
+                      opacity: proofing.session?.submitted ? (isFav ? 0.85 : 0.35) : 1,
                       color: isFav ? 'var(--lightbox-fav)' : 'rgba(255,255,255,0.85)',
                       filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.6))',
                     }}
@@ -709,6 +729,20 @@ function EssayViewContent({
 
       <div>{essay.blocks.map(renderBlock)}</div>
 
+      {proofing && !proofing.session && proofing.mergedProofCount > 0 && (
+        <div className="proofing-merge-notice" role="status" aria-live="polite">
+          <span>{t.proofing.sharedSelectionMerged(proofing.mergedProofCount)}</span>
+          <button
+            type="button"
+            className="proofing-merge-notice__dismiss"
+            onClick={proofing.dismissMergedNotice}
+            aria-label={t.proofing.closeModal}
+          >
+            &times;
+          </button>
+        </div>
+      )}
+
       {proofing && selectedCount > 0 && (
         <div className="proofing-sticky-bar">
           {/* A count, not the album grid's filter toggle: a story's layout is
@@ -769,6 +803,7 @@ export function EssayView(props: EssayViewProps) {
       // The essay's own title, so its favourites do not share the provider's
       // default key with every album (and story) on the site.
       albumName={props.title || props.essay.frontmatter.title}
+      storageId={props.storageId}
       allowMailto={props.allowMailto ?? true}
       encodedMailto={props.encodedMailto}
     >

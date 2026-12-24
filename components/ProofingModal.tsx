@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useProofing } from './ProofingContext';
 import { IconCheck, IconCopy, IconHeart, IconLink, IconMail } from './Icons';
 import { useDictionary } from './I18nProvider';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { decodeEmail } from '@/lib/emailObfuscation';
+
+const DOWNLOAD_COOLDOWN_MS = 4500;
 
 export function ProofingModal() {
   const t = useDictionary();
@@ -18,11 +20,23 @@ export function ProofingModal() {
    * lightbox's permalink falls back the same way.
    */
   const [manualCopy, setManualCopy] = useState<'link' | 'list' | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [preparingDownload, setPreparingDownload] = useState(false);
+  const downloadTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (downloadTimerRef.current !== null) window.clearTimeout(downloadTimerRef.current);
+    };
+  }, []);
 
   /* Before the early `return null`: hooks must not run conditionally.
      `proofing` can be null, hence the optional calls. */
   const isOpen = Boolean(proofing?.isModalOpen);
-  const close = useCallback(() => proofing?.setIsModalOpen(false), [proofing]);
+  const close = useCallback(() => {
+    setConfirmingClear(false);
+    proofing?.setIsModalOpen(false);
+  }, [proofing]);
   const cardRef = useModalDialog(close, isOpen);
 
   if (!proofing || !proofing.isModalOpen) return null;
@@ -80,10 +94,11 @@ export function ProofingModal() {
   };
 
   const handleDownloadSelection = () => {
-    if (!downloadArchiveUrl) return;
+    if (!downloadArchiveUrl || preparingDownload) return;
     const tokens = getSelectedTokens();
     if (tokens.length === 0) return;
 
+    setPreparingDownload(true);
     // A form POST, not a fetch: the browser streams the response straight to
     // disk, so a large selection never has to fit in memory — a phone cannot
     // hold a whole ZIP in a blob. The route answers with
@@ -102,12 +117,18 @@ export function ProofingModal() {
     document.body.appendChild(form);
     form.submit();
     form.remove();
+
+    if (downloadTimerRef.current !== null) window.clearTimeout(downloadTimerRef.current);
+    downloadTimerRef.current = window.setTimeout(() => {
+      downloadTimerRef.current = null;
+      setPreparingDownload(false);
+    }, DOWNLOAD_COOLDOWN_MS);
   };
 
   return (
     <div
       className="proofing-modal-overlay"
-      onClick={() => setIsModalOpen(false)}
+      onClick={close}
       style={{
         position: 'fixed',
         inset: 0,
@@ -163,7 +184,7 @@ export function ProofingModal() {
           </h3>
           <button
             type="button"
-            onClick={() => setIsModalOpen(false)}
+            onClick={close}
             aria-label={t.proofing.closeModal}
             style={{
               background: 'none',
@@ -188,7 +209,8 @@ export function ProofingModal() {
             <button
               type="button"
               onClick={handleDownloadSelection}
-              disabled={selectedCount === 0}
+              disabled={selectedCount === 0 || preparingDownload}
+              aria-busy={preparingDownload || undefined}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -200,8 +222,9 @@ export function ProofingModal() {
                 color: 'var(--on-accent, #fff)',
                 border: 'none',
                 fontWeight: 500,
-                cursor: selectedCount === 0 ? 'not-allowed' : 'pointer',
-                opacity: selectedCount === 0 ? 0.6 : 1,
+                cursor:
+                  selectedCount === 0 ? 'not-allowed' : preparingDownload ? 'wait' : 'pointer',
+                opacity: selectedCount === 0 || preparingDownload ? 0.6 : 1,
               }}
             >
               <svg
@@ -219,7 +242,7 @@ export function ProofingModal() {
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              {t.proofing.downloadSelected}
+              {preparingDownload ? t.download.preparing : t.proofing.downloadSelected}
             </button>
           )}
 
@@ -343,28 +366,81 @@ export function ProofingModal() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              if (confirm(t.proofing.confirmClear)) {
-                clearFavorites();
-                setIsModalOpen(false);
-              }
-            }}
-            style={{
-              marginTop: '0.5rem',
-              background: 'none',
-              border: 'none',
-              // Per-mode token, at full strength: the fixed red at 80% opacity it
-              // replaces measured 2.7:1 on the light card and under 4:1 on the
-              // dark ones.
-              color: 'var(--error)',
-              fontSize: '0.85rem',
-              cursor: 'pointer',
-            }}
-          >
-            {t.proofing.clearSelection}
-          </button>
+          {confirmingClear ? (
+            <div
+              role="group"
+              aria-label={t.proofing.confirmClear}
+              style={{
+                marginTop: '0.5rem',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+                padding: '0.65rem 0.75rem',
+                borderRadius: 'var(--radius-sm, 6px)',
+                border: '1px solid var(--border-subtle)',
+                background: 'var(--bg-card-hover)',
+              }}
+            >
+              <span style={{ fontSize: '0.85rem' }}>{t.proofing.confirmClear}</span>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingClear(false)}
+                  style={{
+                    background: 'none',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--radius-sm, 6px)',
+                    color: 'inherit',
+                    padding: '0.35rem 0.7rem',
+                    fontSize: '0.8rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t.proofing.cancelClear}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearFavorites();
+                    setConfirmingClear(false);
+                    setIsModalOpen(false);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: '1px solid var(--error)',
+                    borderRadius: 'var(--radius-sm, 6px)',
+                    color: 'var(--error)',
+                    padding: '0.35rem 0.7rem',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t.proofing.confirmClearAction}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingClear(true)}
+              style={{
+                marginTop: '0.5rem',
+                background: 'none',
+                border: 'none',
+                // Per-mode token, at full strength: the fixed red at 80% opacity it
+                // replaces measured 2.7:1 on the light card and under 4:1 on the
+                // dark ones.
+                color: 'var(--error)',
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+              }}
+            >
+              {t.proofing.clearSelection}
+            </button>
+          )}
         </div>
       </div>
     </div>

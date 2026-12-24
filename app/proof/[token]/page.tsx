@@ -70,6 +70,9 @@ export default async function ProofPage({ params }: ProofPageProps) {
     album.assets,
     config.exif.onHover && config.exif.camera,
     config.exif.caption,
+    undefined,
+    undefined,
+    session.token,
   );
 
   // Only what is still in the album: a photo removed in Immich after it was
