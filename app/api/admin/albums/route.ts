@@ -7,14 +7,16 @@ interface ImmichAlbumSummary {
   albumName: string;
   /** Immich's own flag. Absent on older versions, which is not the same as false. */
   shared?: boolean;
-  description: string;
+  /** Immich 4.0+ album pin flag. Absent on older versions. */
+  isPinned?: boolean;
+  description?: string | null;
   albumThumbnailAssetId: string | null;
   assetCount: number;
   createdAt: string;
   updatedAt: string;
 }
 
-/** GET: List ALL shared Immich albums (not just allowlisted ones). */
+/** GET: List all Immich albums (not just allowlisted ones). */
 export const GET = withAdmin(async () => {
   const config = getConfig();
   // Credentials, not `needsSetup`: this route is how the operator picks the
@@ -25,7 +27,7 @@ export const GET = withAdmin(async () => {
   }
 
   try {
-    const res = await fetch(`${config.immich.apiUrl}/albums?shared=true`, {
+    const res = await fetch(`${config.immich.apiUrl}/albums`, {
       headers: {
         'x-api-key': config.immich.apiKey,
         Accept: 'application/json',
@@ -49,17 +51,18 @@ export const GET = withAdmin(async () => {
       createdAt: album.createdAt,
       updatedAt: album.updatedAt,
       isConfigured: configuredIds.has(album.id),
-      // Immich ignores ?shared=true and returns everything, so this list is the
-      // whole library rather than the shared part of it (#515). Passing the flag
-      // through lets the picker say which albums Immich still considers private
-      // — the accident-prevention the filter was supposed to give, without
-      // taking away the ability to publish them.
+      // `GET /albums` returns the whole library rather than only shared albums
+      // (#515). Passing `shared` through lets the picker say which albums
+      // Immich still considers private, without taking away the ability to
+      // publish them.
       shared: album.shared,
+      ...(typeof album.isPinned === 'boolean' ? { isPinned: album.isPinned } : {}),
     }));
 
-    // Sort: configured first, then by name
+    // Sort: configured first, then pinned (Immich 4.0+), then by name
     enriched.sort((a, b) => {
       if (a.isConfigured !== b.isConfigured) return a.isConfigured ? -1 : 1;
+      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
       return a.albumName.localeCompare(b.albumName);
     });
 

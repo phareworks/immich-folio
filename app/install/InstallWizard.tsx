@@ -334,6 +334,8 @@ export function InstallWizard({
                     required
                     autoFocus
                     disabled={testing}
+                    aria-invalid={Boolean(testError)}
+                    aria-describedby={testError ? 'install-test-error' : undefined}
                   />
                   <p className="admin-hint">
                     The base URL of your Immich instance (no /api). Example:{' '}
@@ -355,6 +357,8 @@ export function InstallWizard({
                     }
                     required={!canReuseConfiguredCredentials}
                     disabled={testing}
+                    aria-invalid={Boolean(testError)}
+                    aria-describedby={testError ? 'install-test-error' : undefined}
                   />
                   <p className="admin-hint">
                     {canReuseConfiguredCredentials ? (
@@ -378,7 +382,11 @@ export function InstallWizard({
                     : 'Enter both the Immich server URL and API key to enable the continue button.'}
                 </p>
 
-                {testError && <div className="admin-error">{testError}</div>}
+                {testError && (
+                  <div id="install-test-error" className="admin-error" role="alert">
+                    {testError}
+                  </div>
+                )}
 
                 <div className="install-actions">
                   <button
@@ -586,6 +594,8 @@ export function InstallWizard({
                         ? 'Using ADMIN_PASSWORD from environment'
                         : 'Leave empty to disable the admin panel'
                     }
+                    aria-invalid={Boolean(passwordError)}
+                    aria-describedby={passwordError ? 'install-password-error' : undefined}
                   />
                 </div>
 
@@ -598,11 +608,17 @@ export function InstallWizard({
                       value={adminConfirm}
                       onChange={(e) => setAdminConfirm(e.target.value)}
                       placeholder="Repeat the password"
+                      aria-invalid={Boolean(passwordError)}
+                      aria-describedby={passwordError ? 'install-password-error' : undefined}
                     />
                   </div>
                 )}
 
-                {passwordError && <div className="admin-error">{passwordError}</div>}
+                {passwordError && (
+                  <div id="install-password-error" className="admin-error" role="alert">
+                    {passwordError}
+                  </div>
+                )}
 
                 <div className="install-actions">
                   <button
@@ -655,7 +671,11 @@ export function InstallWizard({
                   </div>
                 </dl>
 
-                {installError && <div className="admin-error">{installError}</div>}
+                {installError && (
+                  <div id="install-error" className="admin-error" role="alert">
+                    {installError}
+                  </div>
+                )}
 
                 <div className="install-actions">
                   <button className="admin-btn" onClick={() => setStep(2)} disabled={installing}>

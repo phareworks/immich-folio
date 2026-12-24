@@ -35,6 +35,10 @@ export interface ProofSessionState {
   submitted: boolean;
   /** Save anything pending, then lock the selection. Resolves to success. */
   submit: () => Promise<boolean>;
+  /** Retry saving the current selection after a save error (#932). */
+  retrySave: () => Promise<boolean>;
+  /** Re-read submitted & downloadsRemaining from the server (#932). */
+  refreshSession: () => Promise<void>;
   download: ProofSessionInit['download'];
   downloadsRemaining: number | null;
   /** Count a download that was just started against `downloadsRemaining`. */
@@ -68,6 +72,10 @@ export interface ProofingContextType {
   encodedMailto?: string;
   /** The ZIP endpoint when the album offers downloads; undefined otherwise. */
   downloadArchiveUrl?: string;
+  /** Number of valid photos merged from a `?proof=` share link on load (#932). */
+  mergedProofCount: number;
+  /** Dismiss the `?proof=` merge confirmation notice (#932). */
+  dismissMergedNotice: () => void;
   /** Present on a client proofing link only. */
   session?: ProofSessionState;
 }
@@ -76,6 +84,7 @@ export function ProofingProvider({
   children,
   albumTokens = [],
   albumName = 'Gallery',
+  storageId,
   allowMailto = true,
   encodedMailto,
   downloadArchiveUrl,
@@ -84,6 +93,8 @@ export function ProofingProvider({
   children: React.ReactNode;
   albumTokens?: string[];
   albumName?: string;
+  /** Stable album/essay identifier used to scope anonymous localStorage (#932). */
+  storageId?: string;
   allowMailto?: boolean;
   encodedMailto?: string;
   downloadArchiveUrl?: string;
@@ -124,8 +135,19 @@ export function ProofingProvider({
   }, [favorites]);
   const [isFilterActive, setIsFilterActive] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [mergedProofCount, setMergedProofCount] = useState(0);
+  const dismissMergedNotice = useCallback(() => setMergedProofCount(0), []);
 
-  const storageKey = `folio_fav_${albumName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const legacyStorageKey = `folio_fav_${albumName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const storageKey = storageId
+    ? `folio_fav_id_${storageId.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`
+    : legacyStorageKey;
+
+  useEffect(() => {
+    if (mergedProofCount <= 0) return;
+    const timer = window.setTimeout(() => setMergedProofCount(0), 6000);
+    return () => window.clearTimeout(timer);
+  }, [mergedProofCount]);
 
   // Hydrate from localStorage and URL query params on mount. This has to stay in
   // an effect: both sources are browser-only, so reading them during render would
@@ -135,23 +157,49 @@ export function ProofingProvider({
     try {
       const saved = localStorage.getItem(storageKey);
       const initialSet = new Set<string>();
+      const inAlbum = new Set(albumTokens);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           parsed.forEach((t) => initialSet.add(t));
+        }
+      } else if (storageId) {
+        // One-time migration from the name-based legacy key: only carry over
+        // tokens that belong to this album so foreign favorites never leak in.
+        const legacySaved = localStorage.getItem(legacyStorageKey);
+        if (legacySaved) {
+          const parsed = JSON.parse(legacySaved);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((t) => {
+              if (typeof t === 'string' && inAlbum.has(t)) {
+                initialSet.add(t);
+              }
+            });
+            if (initialSet.size > 0) {
+              localStorage.setItem(storageKey, JSON.stringify(Array.from(initialSet)));
+            }
+          }
         }
       }
 
       // Check URL query param ?proof=...
       const urlParams = new URLSearchParams(window.location.search);
       const proofCode = urlParams.get('proof');
+      let mergedCount = 0;
       if (proofCode && albumTokens.length > 0) {
         const decodedIndices = decodeProofBitmask(proofCode, albumTokens.length);
+        const fromLink = new Set<string>();
         decodedIndices.forEach((idx) => {
-          if (albumTokens[idx]) {
-            initialSet.add(albumTokens[idx]);
+          const token = albumTokens[idx];
+          if (token) {
+            fromLink.add(token);
+            initialSet.add(token);
           }
         });
+        mergedCount = fromLink.size;
+        if (mergedCount > 0) {
+          localStorage.setItem(storageKey, JSON.stringify(Array.from(initialSet)));
+        }
       }
 
       // Mount-time hydration from an external store, not a render cascade:
@@ -160,10 +208,13 @@ export function ProofingProvider({
       // read during render without a hydration mismatch.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
       setFavorites(initialSet);
+      if (mergedCount > 0) {
+        setMergedProofCount(mergedCount);
+      }
     } catch (e) {
       console.error('Failed to load favorites', e);
     }
-  }, [storageKey, albumTokens, sessionInit]);
+  }, [storageKey, legacyStorageKey, storageId, albumTokens, sessionInit]);
 
   const sessionToken = sessionInit?.token;
 
@@ -237,6 +288,29 @@ export function ProofingProvider({
       return false;
     }
   }, [sessionToken, saveNow]);
+
+  const refreshSession = useCallback(async (): Promise<void> => {
+    if (!sessionToken) return;
+    try {
+      const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/status`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = (await res.json().catch(() => null)) as {
+        submitted?: unknown;
+        downloadsRemaining?: unknown;
+      } | null;
+      if (!data) return;
+      if (typeof data.submitted === 'boolean') {
+        setSubmitted(data.submitted);
+      }
+      if (data.downloadsRemaining === null || typeof data.downloadsRemaining === 'number') {
+        setDownloadsRemaining(data.downloadsRemaining);
+      }
+    } catch {
+      // Transient status check failure leaves the last server-confirmed count intact.
+    }
+  }, [sessionToken]);
 
   /** A session edit: counted for autosave, refused once submitted. */
   const editSelection = (update: (prev: Set<string>) => Set<string>) => {
@@ -341,12 +415,16 @@ export function ProofingProvider({
         allowMailto,
         encodedMailto,
         downloadArchiveUrl,
+        mergedProofCount,
+        dismissMergedNotice,
         session: sessionInit
           ? {
               saveState,
               unsaved: edits > savedEditsShown,
               submitted,
               submit,
+              retrySave: saveNow,
+              refreshSession,
               download: sessionInit.download,
               downloadsRemaining,
               countDownload: () =>

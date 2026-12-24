@@ -32,6 +32,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { IconGripVertical } from './Icons';
 import { useAdminDictionary } from './AdminI18n';
+import { dndAnnouncements } from './dndAnnouncements';
 
 const idAt = (index: number) => `block-${index}`;
 
@@ -43,6 +44,7 @@ interface SortableBlockListProps {
 }
 
 export function SortableBlockList({ count, ids, onReorder, children }: SortableBlockListProps) {
+  const dict = useAdminDictionary();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -61,7 +63,17 @@ export function SortableBlockList({ count, ids, onReorder, children }: SortableB
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      accessibility={{
+        announcements: dndAnnouncements((id) => {
+          const idx = resolvedIds.indexOf(String(id));
+          return idx >= 0 ? `#${idx + 1}` : String(id);
+        }, dict.pickers.dnd),
+      }}
+      onDragEnd={handleDragEnd}
+    >
       <SortableContext items={resolvedIds} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>

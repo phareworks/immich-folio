@@ -78,6 +78,10 @@
   line-height: 1.25;
 }
 
+.essay-heading[id] {
+  scroll-margin-top: calc(var(--header-height, 64px) + 64px);
+}
+
 .essay-heading--1 {
   font-size: clamp(1.8rem, 3.5vw, 2.5rem);
 }
@@ -317,5 +321,80 @@
 
   .essay-grid-row > .essay-image-wrapper {
     flex: none;
+  }
+}
+
+/* Sticky chapter jump chips for multi-chapter journals & essays */
+.essay-chapters {
+  position: sticky;
+  top: calc(var(--header-height, 64px) + 3px);
+  z-index: 40;
+  max-width: var(--essay-wide);
+  margin: 0 auto 2.5rem auto;
+  padding: 0.5rem 0;
+  background: color-mix(in srgb, var(--bg-primary, #111) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.2));
+}
+
+.journal-preview-frame .essay-chapters {
+  position: static;
+  backdrop-filter: none;
+}
+
+.essay-chapters__list {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.25rem;
+}
+
+.essay-chapters__list::-webkit-scrollbar {
+  display: none;
+}
+
+.essay-chapters__chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.28));
+  background: var(--bg-card, transparent);
+  color: var(--text-secondary);
+  font-family: var(--font-sans, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background 150ms ease;
+}
+
+.essay-chapters__chip:hover {
+  border-color: var(--accent, #e60012);
+  color: var(--text-primary);
+}
+
+.essay-chapters__chip.is-active {
+  border-color: var(--accent, #e60012);
+  background: color-mix(in srgb, var(--accent, #e60012) 12%, transparent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.essay-chapters__chip:focus-visible {
+  outline: 2px solid var(--accent, #e60012);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .essay-chapters__chip {
+    transition: none;
   }
 }

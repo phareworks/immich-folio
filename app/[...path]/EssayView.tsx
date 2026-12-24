@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import type { LightboxWatermark } from '@/components/Lightbox';
 import { IconHeart } from '@/components/Icons';
+import { BackLink } from '@/components/BackLink';
+import { parsePhotoQuery, buildPhotoQuery } from '@/lib/photoHash';
 
 const Lightbox = dynamic(
   () => import('@/components/Lightbox').then((m) => ({ default: m.Lightbox })),
@@ -17,6 +19,7 @@ import { escapeHtml } from '@/lib/escapeHtml';
 import type { ParsedEssay, EssayBlock } from '@/lib/essay';
 import { renderInlineMarkdown } from '@/lib/essay';
 import { essayPhotoSequence } from '@/lib/essaySequence';
+import { extractEssayChapters, groupChapterChips } from '@/lib/essayChapters';
 import type { PhotoItem } from './PhotoGrid';
 import './essay.css';
 import { useDictionary } from '@/components/I18nProvider';
@@ -54,6 +57,30 @@ interface EssayViewProps {
   encodedMailto?: string;
   /** Runtime tile-provider config for map blocks (#853). */
   mapTiles?: MapTilesConfig;
+  /** Optional back link rendered above the header (#933). */
+  backLinkHref?: string;
+  backLinkLabel?: string;
+  /** Optional footer slot (e.g., SubpageFootNav) rendered at the bottom (#933). */
+  footer?: React.ReactNode;
+  /**
+   * Sync the open Lightbox photo with `?photo=<token>` in the address bar so
+   * visitors can share direct links to any image. Disable inside admin live
+   * previews so clicks there never mutate `/admin/...` URLs.
+   */
+  syncPhotoUrl?: boolean;
+  /** Stable identifier scoping anonymous proofing favorites (#932). */
+  storageId?: string;
+}
+
+function VideoPlayBadge() {
+  return (
+    <div className="photo-grid__item-play" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="12" cy="12" r="12" fillOpacity="0.55" />
+        <polygon points="10,8 10,16 17,12" fill="white" />
+      </svg>
+    </div>
+  );
 }
 
 function EssayViewContent({
@@ -64,10 +91,34 @@ function EssayViewContent({
   watermark,
   proofing: proofingEnabled = false,
   mapTiles,
+  backLinkHref,
+  backLinkLabel,
+  footer,
+  syncPhotoUrl = true,
 }: EssayViewProps) {
   const t = useDictionary();
   const proofing = useProofing();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const pushedHistoryRef = useRef(false);
+  const chapters = useMemo(() => extractEssayChapters(essay.blocks), [essay.blocks]);
+  const chapterChips = useMemo(() => groupChapterChips(chapters), [chapters]);
+  const chapterIdByBlock = useMemo(
+    () => new Map(chapters.map((c) => [c.blockIndex, c.id])),
+    [chapters],
+  );
+  const showChapterNav = chapterChips.length >= 3;
+  const [activeChapterId, setActiveChapterId] = useState<string | null>(
+    () => chapters[0]?.id ?? null,
+  );
+  const activeChipId = useMemo(
+    () =>
+      chapterChips.find((chip) => chip.memberIds.includes(activeChapterId ?? ''))?.id ??
+      chapterChips[0]?.id ??
+      null,
+    [chapterChips, activeChapterId],
+  );
+  const chaptersListRef = useRef<HTMLDivElement | null>(null);
+  const chipRefs = useRef<Map<string, HTMLAnchorElement>>(new Map());
 
   // Map assetId / index to PhotoItem and its index in `assets`
   const assetMap = useMemo(() => {
@@ -99,9 +150,159 @@ function EssayViewContent({
       ),
     [essay.blocks, essay.frontmatter.coverAssetId, assetMap],
   );
-  const openPhoto = (item: PhotoItem) => {
-    const at = sequence.findIndex((p) => p.id === item.id);
-    if (at !== -1) setLightboxIndex(at);
+  const openPhoto = useCallback(
+    (item: PhotoItem) => {
+      const at = sequence.findIndex((p) => p.id === item.id);
+      if (at === -1) return;
+      setLightboxIndex(at);
+      if (syncPhotoUrl) {
+        const url = window.location.pathname + buildPhotoQuery(window.location.search, item.id);
+        if (pushedHistoryRef.current) {
+          window.history.replaceState(null, '', url);
+        } else {
+          pushedHistoryRef.current = true;
+          window.history.pushState(null, '', url);
+        }
+      }
+    },
+    [sequence, syncPhotoUrl],
+  );
+
+  const closeLightbox = useCallback(() => {
+    setLightboxIndex(null);
+    if (!syncPhotoUrl) return;
+    if (pushedHistoryRef.current) {
+      pushedHistoryRef.current = false;
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + buildPhotoQuery(window.location.search, null),
+    );
+  }, [syncPhotoUrl]);
+
+  // Initial `?photo=<token>` deep-link check, matching PhotoGrid (#588, #933).
+  useEffect(() => {
+    if (!syncPhotoUrl) return;
+    const token = parsePhotoQuery(window.location.search);
+    if (token === null) return;
+    const at = sequence.findIndex((p) => p.id === token);
+    if (at >= 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLightboxIndex(at);
+      return;
+    }
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname +
+        buildPhotoQuery(window.location.search, null) +
+        window.location.hash,
+    );
+  }, [sequence, syncPhotoUrl]);
+
+  // Keep `?photo=<token>` synced when stepping Next/Prev/Jump inside Lightbox.
+  useEffect(() => {
+    if (!syncPhotoUrl || lightboxIndex === null) return;
+    const current = sequence[lightboxIndex];
+    if (!current) return;
+    const query = buildPhotoQuery(window.location.search, current.id);
+    const url = window.location.pathname + query;
+    if (window.location.pathname + window.location.search !== url || window.location.hash) {
+      window.history.replaceState(null, '', url);
+    }
+  }, [lightboxIndex, sequence, syncPhotoUrl]);
+
+  // Listen for browser back/forward so Back closes the Lightbox cleanly.
+  useEffect(() => {
+    if (!syncPhotoUrl) return;
+    const handlePopState = () => {
+      const token = parsePhotoQuery(window.location.search);
+      const at = token ? sequence.findIndex((p) => p.id === token) : -1;
+      if (at < 0) pushedHistoryRef.current = false;
+      setLightboxIndex(at >= 0 ? at : null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [sequence, syncPhotoUrl]);
+
+  // Track the visible chapter heading as the visitor scrolls.
+  useEffect(() => {
+    if (!showChapterNav) return;
+
+    let rafId: number | null = null;
+    if (syncPhotoUrl && window.location.hash) {
+      const hashId = decodeURIComponent(window.location.hash.slice(1));
+      if (chapters.some((c) => c.id === hashId)) {
+        rafId = window.requestAnimationFrame(() => setActiveChapterId(hashId));
+      }
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
+      return () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    const targets = chapters
+      .map((c) => document.getElementById(c.id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (targets.length === 0) {
+      return () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveChapterId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-120px 0px -65% 0px', threshold: 0 },
+    );
+    for (const el of targets) observer.observe(el);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [chapters, showChapterNav, syncPhotoUrl]);
+
+  // Gently center the active chip horizontally inside the strip (never scroll page vertically).
+  useEffect(() => {
+    if (!showChapterNav || !activeChipId) return;
+    const list = chaptersListRef.current;
+    const chip = chipRefs.current.get(activeChipId);
+    if (!list || !chip || typeof list.scrollTo !== 'function') return;
+    const targetLeft = chip.offsetLeft - list.clientWidth / 2 + chip.offsetWidth / 2;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    list.scrollTo({ left: Math.max(0, targetLeft), behavior: reduced ? 'auto' : 'smooth' });
+  }, [activeChipId, showChapterNav]);
+
+  const photoTriggerProps = (item: PhotoItem) => {
+    const seqIdx = sequence.findIndex((p) => p.id === item.id);
+    return {
+      role: 'button' as const,
+      tabIndex: 0,
+      'aria-haspopup': 'dialog' as const,
+      'aria-label': t.lightbox.openPhoto(seqIdx >= 0 ? seqIdx + 1 : 1),
+      onClick: () => openPhoto(item),
+      onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openPhoto(item);
+        }
+      },
+    };
   };
 
   /**
@@ -116,7 +317,7 @@ function EssayViewContent({
       <div
         key={key}
         className="essay-image-wrapper photo-grid__item"
-        onClick={() => openPhoto(item)}
+        {...photoTriggerProps(item)}
         style={{
           ...(item.dominantColor ? { backgroundColor: item.dominantColor } : {}),
           flexGrow: item.aspectRatio ?? 1.5,
@@ -133,15 +334,24 @@ function EssayViewContent({
             ? { placeholder: 'blur' as const, blurDataURL: item.blurDataURL }
             : {})}
         />
+        {item.type === 'video' && <VideoPlayBadge />}
         {proofing && (
           <button
             type="button"
             className="photo-grid__fav-btn"
+            disabled={Boolean(proofing.session?.submitted)}
+            aria-pressed={isFav}
             onClick={(e) => {
               e.stopPropagation();
               proofing.toggleFavorite(item.id);
             }}
-            aria-label={isFav ? t.proofing.removeFavorite : t.proofing.addFavorite}
+            aria-label={
+              proofing.session?.submitted
+                ? t.proofSession.locked
+                : isFav
+                  ? t.proofing.removeFavorite
+                  : t.proofing.addFavorite
+            }
             style={{
               position: 'absolute',
               top: '12px',
@@ -154,7 +364,8 @@ function EssayViewContent({
               justifyContent: 'center',
               background: 'none',
               border: 'none',
-              cursor: 'pointer',
+              cursor: proofing.session?.submitted ? 'default' : 'pointer',
+              opacity: proofing.session?.submitted ? (isFav ? 0.85 : 0.35) : 1,
               color: isFav ? 'var(--lightbox-fav)' : 'rgba(255,255,255,0.85)',
               filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.6))',
             }}
@@ -175,8 +386,9 @@ function EssayViewContent({
     switch (block.type) {
       case 'heading': {
         const Tag = `h${Math.min(block.level + 1, 4)}` as keyof React.JSX.IntrinsicElements;
+        const chapterId = chapterIdByBlock.get(idx);
         return (
-          <Tag key={idx} className={`essay-heading essay-heading--${block.level}`}>
+          <Tag key={idx} id={chapterId} className={`essay-heading essay-heading--${block.level}`}>
             {block.text}
           </Tag>
         );
@@ -214,7 +426,7 @@ function EssayViewContent({
             <figure className={`essay-figure essay-figure--${block.layout}`}>
               <div
                 className="essay-image-wrapper photo-grid__item"
-                onClick={() => openPhoto(item)}
+                {...photoTriggerProps(item)}
                 style={{
                   ...(item.dominantColor ? { backgroundColor: item.dominantColor } : {}),
                   ...(item.aspectRatio ? { aspectRatio: `${item.aspectRatio}` } : {}),
@@ -236,16 +448,25 @@ function EssayViewContent({
                     ? { placeholder: 'blur' as const, blurDataURL: item.blurDataURL }
                     : {})}
                 />
+                {item.type === 'video' && <VideoPlayBadge />}
 
                 {proofing && (
                   <button
                     type="button"
                     className="photo-grid__fav-btn"
+                    disabled={Boolean(proofing.session?.submitted)}
+                    aria-pressed={isFav}
                     onClick={(e) => {
                       e.stopPropagation();
                       proofing.toggleFavorite(item.id);
                     }}
-                    aria-label={isFav ? t.proofing.removeFavorite : t.proofing.addFavorite}
+                    aria-label={
+                      proofing.session?.submitted
+                        ? t.proofSession.locked
+                        : isFav
+                          ? t.proofing.removeFavorite
+                          : t.proofing.addFavorite
+                    }
                     style={{
                       position: 'absolute',
                       top: '12px',
@@ -258,7 +479,8 @@ function EssayViewContent({
                       justifyContent: 'center',
                       background: 'none',
                       border: 'none',
-                      cursor: 'pointer',
+                      cursor: proofing.session?.submitted ? 'default' : 'pointer',
+                      opacity: proofing.session?.submitted ? (isFav ? 0.85 : 0.35) : 1,
                       color: isFav ? 'var(--lightbox-fav)' : 'rgba(255,255,255,0.85)',
                       filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.6))',
                     }}
@@ -419,6 +641,7 @@ function EssayViewContent({
   return (
     <div className="essay-container">
       <header className="essay-header">
+        {backLinkHref && <BackLink href={backLinkHref} label={backLinkLabel ?? ''} />}
         {displayTitle && <h1 className="essay-header__title">{displayTitle}</h1>}
         {displaySubtitle && <p className="essay-header__subtitle">{displaySubtitle}</p>}
         {(essay.frontmatter.author || dateText) && (
@@ -434,7 +657,7 @@ function EssayViewContent({
         <figure className="essay-figure essay-figure--wide" style={{ marginBottom: '4rem' }}>
           <div
             className="essay-image-wrapper photo-grid__item"
-            onClick={() => openPhoto(coverAsset.item)}
+            {...photoTriggerProps(coverAsset.item)}
             style={{
               ...(coverAsset.item.dominantColor
                 ? { backgroundColor: coverAsset.item.dominantColor }
@@ -454,11 +677,71 @@ function EssayViewContent({
                 ? { placeholder: 'blur' as const, blurDataURL: coverAsset.item.blurDataURL }
                 : {})}
             />
+            {coverAsset.item.type === 'video' && <VideoPlayBadge />}
           </div>
         </figure>
       )}
 
+      {showChapterNav && (
+        <nav className="essay-chapters" aria-label={t.journal.chaptersAria}>
+          <div className="essay-chapters__list" ref={chaptersListRef}>
+            {chapterChips.map((chip) => {
+              const active = activeChipId === chip.id;
+              return (
+                <a
+                  key={chip.id}
+                  href={`#${chip.id}`}
+                  ref={(el) => {
+                    if (el) chipRefs.current.set(chip.id, el);
+                    else chipRefs.current.delete(chip.id);
+                  }}
+                  className={`essay-chapters__chip${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'location' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setActiveChapterId(chip.id);
+                    const target = document.getElementById(chip.id);
+                    if (target && typeof target.scrollIntoView === 'function') {
+                      const reduced =
+                        typeof window.matchMedia === 'function' &&
+                        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                      target.scrollIntoView({
+                        behavior: reduced ? 'auto' : 'smooth',
+                        block: 'start',
+                      });
+                    }
+                    if (syncPhotoUrl) {
+                      window.history.replaceState(
+                        null,
+                        '',
+                        `${window.location.pathname}${window.location.search}#${chip.id}`,
+                      );
+                    }
+                  }}
+                >
+                  {chip.label}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
       <div>{essay.blocks.map(renderBlock)}</div>
+
+      {proofing && !proofing.session && proofing.mergedProofCount > 0 && (
+        <div className="proofing-merge-notice" role="status" aria-live="polite">
+          <span>{t.proofing.sharedSelectionMerged(proofing.mergedProofCount)}</span>
+          <button
+            type="button"
+            className="proofing-merge-notice__dismiss"
+            onClick={proofing.dismissMergedNotice}
+            aria-label={t.proofing.closeModal}
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       {proofing && selectedCount > 0 && (
         <div className="proofing-sticky-bar">
@@ -480,11 +763,13 @@ function EssayViewContent({
 
       {proofingEnabled && <ProofingModal />}
 
+      {footer}
+
       {lightboxIndex !== null && (
         <Lightbox
           assets={sequence}
           currentIndex={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
+          onClose={closeLightbox}
           onNext={() =>
             setLightboxIndex((prev) => (prev !== null ? (prev + 1) % sequence.length : null))
           }
@@ -493,6 +778,8 @@ function EssayViewContent({
               prev !== null ? (prev - 1 + sequence.length) % sequence.length : null,
             )
           }
+          onJumpTo={setLightboxIndex}
+          albumName={displayTitle}
           watermark={watermark}
           showExifToggle={false}
         />
@@ -516,6 +803,7 @@ export function EssayView(props: EssayViewProps) {
       // The essay's own title, so its favourites do not share the provider's
       // default key with every album (and story) on the site.
       albumName={props.title || props.essay.frontmatter.title}
+      storageId={props.storageId}
       allowMailto={props.allowMailto ?? true}
       encodedMailto={props.encodedMailto}
     >

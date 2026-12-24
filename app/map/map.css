@@ -86,6 +86,24 @@
   background-image: url('../assets/map-empty-light.webp');
 }
 
+.map-empty__retry {
+  margin-top: 1rem;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: opacity var(--transition-fast);
+}
+
+.map-empty__retry:hover {
+  opacity: 0.85;
+}
+
 .map-container--placeholder {
   background-color: var(--bg-secondary);
   background-image: url('../assets/map-empty-dark.webp');

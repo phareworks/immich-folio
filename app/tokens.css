@@ -92,9 +92,15 @@
   --mat-border: rgba(255, 255, 255, 0.12);
   --mat-text: var(--text-muted);
 
-  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --font-caption: 'EB Garamond', Georgia, serif;
+  --font-cjk-sans:
+    'Hiragino Sans', 'Yu Gothic', 'PingFang SC', 'Noto Sans CJK JP', 'Noto Sans CJK SC',
+    'Microsoft YaHei';
+  --font-cjk-serif:
+    'Hiragino Mincho ProN', 'Yu Mincho', 'Songti SC', 'Noto Serif CJK JP', 'Noto Serif CJK SC';
+  --font-sans:
+    'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', var(--font-cjk-sans), sans-serif;
+  --font-serif: 'Playfair Display', Georgia, 'Times New Roman', var(--font-cjk-serif), serif;
+  --font-caption: 'EB Garamond', Georgia, var(--font-cjk-serif), serif;
 
   --radius-sm: 0px;
   --radius-md: 0px;
@@ -106,6 +112,20 @@
 
   --max-width: 1400px;
   --header-height: 64px;
+}
+
+/* Locale-specific system CJK font stacks (self-hosted, GDPR-safe, zero Google Fonts slices). */
+:lang(ja) {
+  --font-cjk-sans:
+    'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans CJK JP',
+    'Noto Sans JP';
+  --font-cjk-serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', 'Noto Serif JP';
+}
+
+:lang(zh) {
+  --font-cjk-sans:
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC';
+  --font-cjk-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Noto Serif SC', 'SimSun';
 }
 
 /* ── Light Theme (Studio Light) ──────────────────── */

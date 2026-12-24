@@ -6,7 +6,7 @@ import * as Icons from './Icons';
 import { useScrollLock } from './useScrollLock';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { reportContentRestored } from './contentRestored';
-import { useAdminFetch } from './useAdminFetch';
+import { useAdminFetch, adminMutate } from './useAdminFetch';
 import { rich, useAdminDictionary } from './AdminI18n';
 
 interface Props {
@@ -80,16 +80,18 @@ export default function BackupManagerModal({ isOpen, onClose, onRestoreSuccess }
     setSuccessMsg(null);
 
     try {
-      const res = await fetch('/api/admin/backups', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ backupFilename: filename, target: item.target }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || t.restoreFailed);
+      const r = await adminMutate(
+        '/api/admin/backups',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ backupFilename: filename, target: item.target }),
+        },
+        dict.shell,
+      );
+      if (r.error !== null) {
+        setRestoreError(r.error || t.restoreFailed);
+        return;
       }
 
       setSuccessMsg(
@@ -104,8 +106,6 @@ export default function BackupManagerModal({ isOpen, onClose, onRestoreSuccess }
       reportContentRestored({ target: item.target, slug: item.slug });
       reloadList();
       onRestoreSuccess();
-    } catch (err) {
-      setRestoreError(err instanceof Error ? err.message : t.restoreError);
     } finally {
       setRestoringFilename(null);
     }
@@ -141,10 +141,15 @@ export default function BackupManagerModal({ isOpen, onClose, onRestoreSuccess }
         </div>
 
         {/* Tab Selection */}
-        <div className="backup-modal-tabs">
+        <div className="backup-modal-tabs" role="tablist" aria-label={t.title}>
           {TABS.map((tab) => (
             <button
               key={tab}
+              type="button"
+              role="tab"
+              id={`backup-tab-${tab}`}
+              aria-selected={activeTab === tab}
+              aria-controls={`backup-panel-${tab}`}
               className={`backup-modal-tab ${activeTab === tab ? 'active' : ''}`}
               onClick={() => {
                 setActiveTab(tab);
@@ -158,8 +163,16 @@ export default function BackupManagerModal({ isOpen, onClose, onRestoreSuccess }
         </div>
 
         {/* Status Messages */}
-        {error && <div className="backup-status-alert error">{error}</div>}
-        {successMsg && <div className="backup-status-alert success">{successMsg}</div>}
+        {error && (
+          <div className="backup-status-alert error" role="alert">
+            {error}
+          </div>
+        )}
+        {successMsg && (
+          <div className="backup-status-alert success" role="status">
+            {successMsg}
+          </div>
+        )}
 
         {/* Confirmation Modal Section */}
         {confirmItem && (
@@ -188,7 +201,12 @@ export default function BackupManagerModal({ isOpen, onClose, onRestoreSuccess }
         )}
 
         {/* Backup List Content */}
-        <div className="backup-modal-body">
+        <div
+          className="backup-modal-body"
+          role="tabpanel"
+          id={`backup-panel-${activeTab}`}
+          aria-labelledby={`backup-tab-${activeTab}`}
+        >
           {loading ? (
             <div className="backup-loading">{t.loading}</div>
           ) : currentList.length === 0 ? (

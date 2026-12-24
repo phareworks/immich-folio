@@ -57,7 +57,7 @@ import {
 import AssetPicker from '../AssetPicker';
 import AlbumPicker from '../AlbumPicker';
 import { SortableBlockCard } from '../SortableBlocks';
-import type { AlbumAssetRef } from '@/lib/journalAlbum';
+import { expandAlbumBlocks, type AlbumAssetRef } from '@/lib/journalAlbum';
 import { BlockBadge } from '../BlockBadge';
 import { useUnsavedGuard } from '../useUnsavedGuard';
 import { useDraft } from '../useDraft';
@@ -103,6 +103,7 @@ import { useSplitPane, SPLIT_MIN, SPLIT_MAX } from './splitPane';
 import { useNotify } from '../Notifications';
 import { adminGet } from '../useAdminFetch';
 import { useAdminDictionary } from '../AdminI18n';
+import { dndAnnouncements } from '../dndAnnouncements';
 import type { MapTilesConfig } from '@/lib/mapTiles';
 
 interface JournalEditorProps {
@@ -199,8 +200,9 @@ export function JournalEditor({
   kind = 'journal',
 }: JournalEditorProps) {
   const isPage = kind === 'page';
-  const apiUrl = isPage ? `/api/admin/pages/${slug}` : `/api/admin/journal/${slug}`;
-  const liveUrl = isPage ? `/${slug}` : `/journal/${slug}`;
+  const encodedSlug = encodeURIComponent(slug);
+  const apiUrl = isPage ? `/api/admin/pages/${encodedSlug}` : `/api/admin/journal/${encodedSlug}`;
+  const liveUrl = isPage ? `/${encodedSlug}` : `/journal/${encodedSlug}`;
   const dict = useAdminDictionary();
   const t = dict.journal.editor;
   const pickerTitles = dict.journal.pickerTitles;
@@ -1508,6 +1510,18 @@ export function JournalEditor({
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}
+        accessibility={{
+          announcements: dndAnnouncements((id) => {
+            const raw = String(id);
+            if (raw.startsWith('filmstrip:')) return raw.slice('filmstrip:'.length);
+            const idx = blockIds.indexOf(raw);
+            if (idx >= 0) {
+              const block = parsed.blocks[idx];
+              return block ? `${block.type} #${idx + 1}` : `#${idx + 1}`;
+            }
+            return raw;
+          }, dict.pickers.dnd),
+        }}
         onDragStart={handleDndStart}
         onDragEnd={handleDndEnd}
         onDragCancel={() => setActiveDrag(null)}
@@ -1587,6 +1601,11 @@ export function JournalEditor({
         <StorySettingsModal
           frontmatter={parsed.frontmatter}
           fallbackCoverAssetId={findFirstPhotoAssetId(parsed.blocks, (id) => albumAssets[id])}
+          storyAssetIds={Array.from(
+            new Set(
+              collectAssetIds(expandAlbumBlocks(parsed.blocks, (id) => albumAssets[id]).blocks),
+            ),
+          )}
           onChange={handleFrontmatterChange}
           onPickAsset={setAssetPickerTarget}
           onClose={() => setShowMetaModal(false)}

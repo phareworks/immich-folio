@@ -54,7 +54,7 @@ Everything Immich Folio does, grouped by what you are doing. The [README](../REA
 - **Client proofing links** — a private link per client and album, picks saved server-side, a submit that locks the selection and pings you via webhook, expiry dates, download limits, and a Lightroom-ready export of the chosen file names ([guide](gallery-features.md#client-proofing-links))
 - **Originals delivery** — per-album opt-in lets visitors download a whole album or their proofing selection as a ZIP of the originals, with GPS coordinates removed from JPEG, HEIC, AVIF, MP4 and MOV files
 - **Lightbox watermark** — configurable overlay on fullscreen images
-- **Six interface languages** — English, German, French, Spanish, Italian and Dutch for everything visitors see
+- **Eight interface languages** — English, German, French, Spanish, Italian, Dutch, Japanese and Simplified Chinese for both the visitor gallery and the admin panel
 - **Privacy-friendly analytics** — cookieless view counts, no third parties, can be switched off
 - **Dynamic OG images** — auto-generated social preview images per album
 

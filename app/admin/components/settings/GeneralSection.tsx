@@ -17,6 +17,7 @@ import EnvLockNote from '../fields/EnvLockNote';
 import type { SectionProps } from './types';
 import { useConfirm } from '../ConfirmDialog';
 import { rich, useAdminDictionary } from '../AdminI18n';
+import { adminMutate } from '../useAdminFetch';
 
 /** Each language in its own name, so it can be found whatever the panel's language. */
 const LOCALE_NAMES: Record<Locale, string> = {
@@ -26,6 +27,8 @@ const LOCALE_NAMES: Record<Locale, string> = {
   es: 'Español (ES)',
   it: 'Italiano (IT)',
   nl: 'Nederlands (NL)',
+  ja: '日本語 (Japanese)',
+  'zh-CN': '简体中文 (Chinese Simplified)',
 };
 
 export default function GeneralSection({
@@ -158,22 +161,22 @@ export default function GeneralSection({
                   const form = new FormData();
                   form.append('file', file);
                   try {
-                    const res = await fetch('/api/admin/favicon', {
-                      method: 'PUT',
-                      body: form,
-                    });
-                    const data = await res.json();
-                    setFaviconStatus(
-                      res.ok
-                        ? { kind: 'success', message: t.faviconUploaded }
-                        : { kind: 'error', message: dict.common.errorWith(data.error) },
+                    const r = await adminMutate(
+                      '/api/admin/favicon',
+                      { method: 'PUT', body: form },
+                      dict.shell,
                     );
-                    if (res.ok) setFaviconVersion((v) => v + 1);
-                  } catch {
-                    setFaviconStatus({
-                      kind: 'error',
-                      message: dict.common.errorWith(t.faviconUploadFailed),
-                    });
+                    setFaviconStatus(
+                      r.error === null
+                        ? { kind: 'success', message: t.faviconUploaded }
+                        : {
+                            kind: 'error',
+                            message: dict.common.errorWith(
+                              r.status === null ? t.faviconUploadFailed : r.error,
+                            ),
+                          },
+                    );
+                    if (r.error === null) setFaviconVersion((v) => v + 1);
                   } finally {
                     setFaviconUploading(false);
                     e.target.value = '';
@@ -202,19 +205,22 @@ export default function GeneralSection({
                   setFaviconStatus(null);
                   setFaviconUploading(true);
                   try {
-                    const res = await fetch('/api/admin/favicon', { method: 'DELETE' });
-                    const data = await res.json();
-                    setFaviconStatus(
-                      res.ok
-                        ? { kind: 'success', message: t.faviconReset }
-                        : { kind: 'error', message: dict.common.errorWith(data.error) },
+                    const r = await adminMutate(
+                      '/api/admin/favicon',
+                      { method: 'DELETE' },
+                      dict.shell,
                     );
-                    if (res.ok) setFaviconVersion((v) => v + 1);
-                  } catch {
-                    setFaviconStatus({
-                      kind: 'error',
-                      message: dict.common.errorWith(t.faviconResetFailed),
-                    });
+                    setFaviconStatus(
+                      r.error === null
+                        ? { kind: 'success', message: t.faviconReset }
+                        : {
+                            kind: 'error',
+                            message: dict.common.errorWith(
+                              r.status === null ? t.faviconResetFailed : r.error,
+                            ),
+                          },
+                    );
+                    if (r.error === null) setFaviconVersion((v) => v + 1);
                   } finally {
                     setFaviconUploading(false);
                   }
@@ -246,7 +252,12 @@ export default function GeneralSection({
           </div>
         </div>
         {faviconStatus && (
-          <p className={`save-message ${faviconStatus.kind}`}>{faviconStatus.message}</p>
+          <p
+            className={`save-message ${faviconStatus.kind}`}
+            role={faviconStatus.kind === 'error' ? 'alert' : 'status'}
+          >
+            {faviconStatus.message}
+          </p>
         )}
       </SplitSection>
 
@@ -254,7 +265,7 @@ export default function GeneralSection({
         num={v3.num.locale}
         title={t.language}
         description={t.adminLanguage}
-        keywords={`${t.language} ${t.adminLanguage} locale deutsch english`}
+        keywords={`${t.language} ${t.adminLanguage} locale deutsch english japanese chinese 日本語 中文`}
       >
         <div className="v3-fields-2col">
           <div className="admin-field">
@@ -282,7 +293,6 @@ export default function GeneralSection({
                   {LOCALE_NAMES[locale]}
                 </option>
               ))}
-              <option value="ja">日本語 (JA)</option>
             </select>
           </div>
 

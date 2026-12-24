@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAdmin';
 import { loadAlbums, toAdminSession } from '@/lib/admin/proofing-view';
+import { getConfigOrNull } from '@/lib/config';
 import { immich } from '@/lib/immich';
 import { createSession, listSessions, ProofError, sessionInputSchema } from '@/lib/proofSessions';
 import { webhookUrl } from '@/lib/proofWebhook';
@@ -12,7 +13,11 @@ export const GET = withAdmin(async () => {
   const list = sessions
     .map((s) => toAdminSession(s, albums.get(s.albumId) ?? null))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return NextResponse.json({ sessions: list, webhookConfigured: webhookUrl() !== null });
+  return NextResponse.json({
+    sessions: list,
+    webhookConfigured: webhookUrl() !== null,
+    siteUrl: getConfigOrNull()?.siteUrl || null,
+  });
 });
 
 /** POST: create a proofing link for one client and one album. */

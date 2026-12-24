@@ -9,6 +9,7 @@ import { useDraft, readDraft } from '../useDraft';
 import { useContentRestored } from '../contentRestored';
 import { useVersionedSave } from '../useVersionedSave';
 import { useLatest } from '../useLatest';
+import { reportIfSessionExpired } from '../sessionExpiry';
 import { useAdminDictionary } from '../AdminI18n';
 import { adminGet } from '../useAdminFetch';
 
@@ -174,7 +175,7 @@ export function useAboutEditor(active: boolean) {
         });
         clearStatusTimer();
         statusTimerRef.current = setTimeout(() => setAboutStatus(null), 10000);
-      } else {
+      } else if (!reportIfSessionExpired(result.res)) {
         setAboutStatus({
           kind: 'error',
           message: dict.common.errorWith(result.data?.error ?? `HTTP ${result.res.status}`),

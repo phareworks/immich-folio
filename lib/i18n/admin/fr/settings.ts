@@ -371,7 +371,7 @@ export const settings: AdminDictionary['settings'] = {
     snippetDesc: 'Une sélection soignée de travaux photographiques.',
     siteUrl: 'URL du site',
     siteUrlHint:
-      'Nécessaire pour {sitemap}, le flux et les données structurées — ils sont générés sans requête, l’adresse ne peut donc pas en être déduite. Laissez vide et le sitemap reste vide plutôt que de deviner.',
+      'Utilisée pour {sitemap}, le flux, les données structurées et les liens copiés d’albums ou de sélection. Si le champ est vide, les liens copiés utilisent l’adresse actuelle du navigateur et le sitemap reste vide plutôt que de deviner.',
     siteUrlFromEnv:
       'Actuellement fournie par la variable d’environnement {variable} ({value}). Une valeur saisie ici est prioritaire une fois enregistrée.',
     metaTitle: 'Méta-titre SEO',

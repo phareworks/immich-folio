@@ -158,3 +158,37 @@
   padding: 8px 4px;
   color: var(--text-primary);
 }
+
+/* ── Shared ?proof= merge confirmation notice (#932) ── */
+.proofing-merge-notice {
+  position: fixed;
+  bottom: 92px;
+  right: 24px;
+  z-index: 991;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-size: 0.85rem;
+  max-width: calc(100vw - 32px);
+}
+
+.proofing-merge-notice__dismiss {
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.proofing-merge-notice__dismiss:hover {
+  opacity: 1;
+}

@@ -41,9 +41,9 @@ describe('AssetPicker album-only mode', () => {
 
     const photo = await screen.findByRole('button', { name: /selected\.jpg/ });
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/albums/shared-album/assets');
-    expect(screen.getByRole('button', { name: 'This Album' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Favorites' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'All Photos' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'This Album' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Favorites' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'All Photos' })).toBeNull();
     expect(screen.queryByLabelText('Asset UUID')).toBeNull();
 
     fireEvent.click(photo);

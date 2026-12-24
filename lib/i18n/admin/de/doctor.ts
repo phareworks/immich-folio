@@ -256,6 +256,21 @@ export const doctor: AdminDictionary['doctor'] = {
     okTitle: 'Immich beantwortet jeden Aufruf, den Folio macht',
   },
 
+  immichVersion: {
+    okTitle: (version: string) => `Verbunden mit Immich v${version}`,
+    okDetail: 'Unterstützte Immich-Version (3.0 oder neuer).',
+    unsupportedTitle: (version: string) => `Immich v${version} wird nicht unterstützt`,
+    unsupportedDetail:
+      'Immich Folio benötigt Immich 3.0 oder neuer. Auf älteren Servern laden Alben ohne Fotos und die Karte bleibt leer.',
+  },
+
+  previewFormat: {
+    jxlTitle: 'Immich liefert JPEG-XL-Vorschaubilder aus',
+    jxlDetail:
+      'JPEG-XL-Vorschaubilder werden in Browsern ohne JXL-Unterstützung nicht angezeigt, und Social-Preview-Karten einzelner Fotos fallen auf Text zurück. ' +
+      'Stelle in Immich unter Administration › Settings › Image Settings › Preview image › Format auf JPEG (liefert ab Immich 4.0+ weiterhin Ultra-HDR-Vorschaubilder) und generiere die Thumbnails neu.',
+  },
+
   contentPages: {
     takenTitle: (n: number) =>
       n === 1

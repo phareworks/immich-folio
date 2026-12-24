@@ -17,7 +17,7 @@ A self-hosted portfolio powered by [Immich](https://immich.app). It acts as a **
   <img src="docs/assets/architecture-reverse-proxy.png" width="100%" alt="How Immich Folio works: visitors reach the public portfolio over the internet while Immich Folio talks to your private Immich server on the local network only" />
 </p>
 
-**Latest: v0.24.0** — opt-in MapLibre 3D globe map (contributed by [@fsx8](https://github.com/fsx8)), Journal Studio v2, 6 3D album cover styles & 2 new presets (_Atelier_ & _Darkroom_), living-room slideshow, offline QR share dialog, and a major Admin UX, light/dark contrast & security overhaul. → [Release notes](https://github.com/phareworks/immich-folio/releases/latest)
+**Latest: v0.25.0** — interactive 3-step Travel Journal Assistant with unlisted stories & chapter jump chips, Japanese (`ja`) & Simplified Chinese (`zh-CN`), Immich 4.0 compatibility, Site URL support for copied links (thanks [@Dracco61](https://github.com/Dracco61)), and a complete Admin, Visitor & Client Proofing UX polish pass. → [Release notes](https://github.com/phareworks/immich-folio/releases/latest)
 
 ## Features
 
@@ -29,7 +29,7 @@ A self-hosted portfolio powered by [Immich](https://immich.app). It acts as a **
 - **Client work** — password-protected pages, proofing with favourites, private proofing links and originals as a ZIP
 - **Admin panel** — visual page builder, journal studio, settings editor, backups and diagnostics at `/admin` ([guide](docs/admin-panel.md))
 - **Private by design** — your Immich URL and API key never reach the browser, asset IDs are encrypted into opaque tokens, and only the albums you list are reachable
-- **Six interface languages**, cookieless analytics and dynamic social preview images
+- **Eight interface languages**, cookieless analytics and dynamic social preview images
 
 <p align="center">
   <img src="docs/screenshots/grid-masonry.png" width="49%" alt="Masonry grid layout" />
@@ -65,7 +65,7 @@ Prefer a curated visual tour you can flip through offline? The **Immich Folio Sh
 
 ## Quick start
 
-You need an Immich server (3.0 or newer) and Node.js 20+, or just Docker. [Immich setup](docs/immich-setup.md) covers the API key and its permissions.
+You need an Immich server (3.0 or newer, including 4.x) and Node.js 20+, or just Docker. [Immich setup](docs/immich-setup.md) covers the API key and its permissions.
 
 ```bash
 git clone https://github.com/phareworks/immich-folio.git

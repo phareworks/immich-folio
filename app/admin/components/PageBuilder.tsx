@@ -27,7 +27,7 @@ import {
   SortablePageRow,
   SortableSubpageRow,
 } from './page-builder/SortableTiles';
-import PagePanel from './page-builder/PagePanel';
+import PagePanel, { type PagePanelSaveHandle } from './page-builder/PagePanel';
 import { isValidSlug } from '@/lib/journal';
 import { albumSlug, slugify } from '@/lib/config/schema';
 import type { ShareDialogTarget } from './ShareDialog';
@@ -131,6 +131,7 @@ export default function PageBuilder() {
   });
   /** The page shown in the panel; exclusive with `expandedSubpage`. */
   const [selectedPage, setSelectedPage] = useState<string | null>(null);
+  const [pagePanelState, setPagePanelState] = useState<PagePanelSaveHandle | null>(null);
   const [showNewPage, setShowNewPage] = useState(false);
   const [creatingPage, setCreatingPage] = useState(false);
   /** The edit panel beside (or, on narrow screens, below) the structure list. */
@@ -158,7 +159,10 @@ export default function PageBuilder() {
     if (target === 'gallery') loadData();
   });
 
-  useUnsavedGuard(dirty);
+  const anyDirty = dirty || (pagePanelState?.dirty ?? false);
+  const anySaving = saving || (pagePanelState?.saving ?? false);
+
+  useUnsavedGuard(anyDirty);
 
   // Unsaved edits survive leaving the builder — a tab link, back, Reload,
   // Logout (#592). `serverState` is what a discard goes back to.
@@ -169,22 +173,42 @@ export default function PageBuilder() {
   const versionRef = useRef<string | null>(null);
   const versionedSave = useVersionedSave();
 
+  const handleSaveAll = useCallback(async () => {
+    if (pagePanelState?.dirty && pagePanelState.canSave) {
+      await pagePanelState.save();
+    }
+    if (dirty) {
+      await handleSave();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, pagePanelState]);
+
+  const handleDiscardAll = useCallback(() => {
+    if (pagePanelState?.dirty) {
+      pagePanelState.discard();
+    }
+    if (dirty) {
+      discardDraft();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, pagePanelState]);
+
   // ── Keyboard shortcut: ⌘+S / Ctrl+S ─────────────────────────
-  const latestDirty = useLatest(dirty);
-  const latestSaving = useLatest(saving);
-  const latestHandleSave = useLatest(handleSave);
+  const latestAnyDirty = useLatest(anyDirty);
+  const latestAnySaving = useLatest(anySaving);
+  const latestHandleSaveAll = useLatest(handleSaveAll);
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
         e.preventDefault();
-        if (latestDirty.current && !latestSaving.current) {
-          void latestHandleSave.current();
+        if (latestAnyDirty.current && !latestAnySaving.current) {
+          void latestHandleSaveAll.current();
         }
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [latestDirty, latestSaving, latestHandleSave]);
+  }, [latestAnyDirty, latestAnySaving, latestHandleSaveAll]);
 
   // A subpage opened from a `?album=` link can hold dozens of albums: bring the
   // linked one into view, and let the mark fade after a moment. The mark itself
@@ -946,13 +970,13 @@ export default function PageBuilder() {
   return (
     <div className="page-builder">
       <SaveBar
-        dirty={dirty}
-        saving={saving}
+        dirty={anyDirty}
+        saving={anySaving}
         status={saveStatus}
-        onSave={handleSave}
+        onSave={handleSaveAll}
         label={t.saveChanges}
         showPreview
-        onDiscard={discardDraft}
+        onDiscard={handleDiscardAll}
       />
 
       <DraftNotice
@@ -1139,6 +1163,7 @@ export default function PageBuilder() {
               otherPageSlugs={pages.map((p) => p.slug).filter((s) => s !== selectedPage)}
               onSaved={handlePageSaved}
               onDeleted={handlePageDeleted}
+              onDirtyStateChange={setPagePanelState}
             />
           ) : expandedSubpage !== null && gallery.subpages[expandedSubpage] ? (
             <>
@@ -1353,6 +1378,7 @@ export default function PageBuilder() {
         return (
           <AlbumDrawer
             {...info}
+            siteUrl={siteUrl}
             showVisibility={editingAlbumAddress.type === 'standalone'}
             onClose={() => setEditingAlbumAddress(null)}
             onPickHero={setHeroPickerTarget}

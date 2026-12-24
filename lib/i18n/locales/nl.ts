@@ -75,6 +75,7 @@ export const nl: Dictionary = {
       'De fotobibliotheek is op dit moment niet bereikbaar. Probeer het zo opnieuw.',
     back: 'Terug naar de galerij',
     limitReached: 'Het downloadlimiet voor deze link is bereikt.',
+    preparing: 'ZIP voorbereiden…',
   },
 
   theme: {
@@ -99,6 +100,8 @@ export const nl: Dictionary = {
         ? `Te veel pogingen. Probeer het over ${seconds} ${seconds === 1 ? 'seconde' : 'seconden'} opnieuw.`
         : 'Te veel pogingen. Probeer het later opnieuw.',
     legalNavAria: 'Juridische informatie',
+    showPassword: 'Wachtwoord tonen',
+    hidePassword: 'Wachtwoord verbergen',
   },
 
   about: {
@@ -121,12 +124,16 @@ export const nl: Dictionary = {
     globeToggle: 'Globusweergave in- of uitschakelen',
     twoFingersHint: 'Gebruik twee vingers om de kaart te bewegen',
     leafletTitle: 'Een JavaScript-bibliotheek voor interactieve kaarten',
+    empty: 'Nog geen foto’s met locatiegegevens gevonden.',
   },
 
   subpage: {
     collectionKicker: (index: string) => `${index} — Collectie`,
     sectionsNav: 'Onderdelen',
     coverAria: (albumName: string, count: string) => `${albumName}, ${count}`,
+    prevSubpage: 'Vorige',
+    prevSubpageAria: (name: string) => `Vorige: ${name}`,
+    subpageNavAria: 'Collectienavigatie',
     nextSubpage: 'Volgende',
     nextSubpageAria: (name: string) => `Volgende: ${name}`,
   },
@@ -140,6 +147,8 @@ export const nl: Dictionary = {
     readStory: 'Lees het verhaal',
     minRead: (n: number) => `${n} min lezen`,
     draft: 'Concept',
+    unlisted: 'Verborgen',
+    chaptersAria: 'Ga naar hoofdstuk',
     by: (author: string) => `door ${author}`,
     notFound: 'Niet gevonden',
   },
@@ -204,6 +213,7 @@ export const nl: Dictionary = {
     zoomUnavailable: 'Voor deze foto is geen volledige resolutie beschikbaar.',
     shortcutZoom: 'In- / uitzoomen',
     shortcutZoomReset: 'Aan scherm aanpassen',
+    loadFailed: 'Deze foto kon niet worden geladen.',
   },
 
   proofing: {
@@ -233,6 +243,10 @@ export const nl: Dictionary = {
     downloadSelected: 'Selectie downloaden (.zip)',
     clearSelection: 'Selectie wissen',
     confirmClear: 'Alle geselecteerde favorieten wissen?',
+    confirmClearAction: 'Ja, wissen',
+    cancelClear: 'Annuleren',
+    sharedSelectionMerged: (n: number) =>
+      `${plural(n, 'foto', 'foto’s')} uit de gedeelde link toegevoegd.`,
     listEmpty: (albumName: string) => `${albumName}: geen foto’s geselecteerd.`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — Geselecteerde foto’s (${count}): ${indices}`,
@@ -264,6 +278,8 @@ export const nl: Dictionary = {
     downloadSelection: 'Selectie downloaden (.zip)',
     downloadAll: 'Alle foto’s downloaden (.zip)',
     downloadsLeft: (n: number) => `Nog ${plural(n, 'download', 'downloads')}`,
+    retrySave: 'Opnieuw opslaan',
+    savingBeforeDownload: 'Selectie wordt opgeslagen vóór het downloaden…',
   },
 
   legal: {

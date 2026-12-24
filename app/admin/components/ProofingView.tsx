@@ -14,9 +14,11 @@ import * as Icons from './Icons';
 import { reportIfSessionExpired } from './sessionExpiry';
 import { useAdminFetch } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
+import { useConfirm } from './ConfirmDialog';
 import type { AdminProofPick, AdminProofSession } from '@/lib/admin/proofing-view';
 import { rich, useAdminDictionary } from './AdminI18n';
 import AlbumPicker from './AlbumPicker';
+import { buildPublicLink } from '@/lib/admin/publicLink';
 
 type AlbumOption = Parameters<typeof AlbumPicker>[0]['albums'][number];
 
@@ -178,7 +180,11 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
         )}
       </div>
       <AdminLoadState loading={false} error={albumsLoad.error} onRetry={albumsLoad.reload} />
-      {error && <p className="admin-error">{error}</p>}
+      {error && (
+        <p id="proof-create-error" className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
       <div>
         <button
           type="submit"
@@ -194,11 +200,13 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
 
 function SessionCard({
   session,
+  siteUrl,
   expanded,
   onToggle,
   onChanged,
 }: {
   session: AdminProofSession;
+  siteUrl?: string | null;
   expanded: boolean;
   onToggle: () => void;
   onChanged: () => void;
@@ -206,6 +214,7 @@ function SessionCard({
   const dict = useAdminDictionary();
   const p = dict.visitors.proofing;
   const t = p.card;
+  const confirm = useConfirm();
   // Fetched again when the client changes the selection or submits it.
   const picksLoad = useAdminFetch<{ picks: AdminProofPick[] }>(
     expanded ? `/api/admin/proofing/${session.id}` : null,
@@ -213,6 +222,9 @@ function SessionCard({
   );
   const picks = picksLoad.data?.picks ?? null;
   const [copied, setCopied] = useState<'link' | 'lightroom' | null>(null);
+  const [manualCopy, setManualCopy] = useState<{ kind: 'link' | 'lightroom'; text: string } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editExpires, setEditExpires] = useState(session.expiresOn ?? '');
@@ -221,19 +233,20 @@ function SessionCard({
     session.downloadLimit != null ? String(session.downloadLimit) : '',
   );
   const [savingEdit, setSavingEdit] = useState(false);
-  const linkUrl = typeof window !== 'undefined' ? `${window.location.origin}${session.link}` : '';
+  const linkUrl = buildPublicLink(siteUrl, session.link);
 
   const copy = (kind: 'link' | 'lightroom', text: string) => {
     if (!navigator.clipboard) {
-      window.prompt(t.copyPrompt, text);
+      setManualCopy({ kind, text });
       return;
     }
     navigator.clipboard.writeText(text).then(
       () => {
+        setManualCopy(null);
         setCopied(kind);
         setTimeout(() => setCopied(null), 2000);
       },
-      () => window.prompt(t.copyPrompt, text),
+      () => setManualCopy({ kind, text }),
     );
   };
 
@@ -273,9 +286,13 @@ function SessionCard({
   };
 
   const remove = async () => {
-    if (!window.confirm(t.deleteConfirm(session.clientName))) {
-      return;
-    }
+    const ok = await confirm({
+      title: t.deleteLink,
+      message: t.deleteConfirm(session.clientName),
+      confirmLabel: t.deleteLink,
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api(`/api/admin/proofing/${session.id}`, { method: 'DELETE' });
       onChanged();
@@ -353,7 +370,34 @@ function SessionCard({
         </div>
       </div>
 
-      {error && <p className="admin-error">{error}</p>}
+      {manualCopy && (
+        <div className="admin-field" role="status" style={{ marginTop: '0.5rem' }}>
+          <label htmlFor={`proof-copy-${session.id}`}>{t.copyPrompt}</label>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <input
+              id={`proof-copy-${session.id}`}
+              type="text"
+              readOnly
+              value={manualCopy.text}
+              onFocus={(e) => e.currentTarget.select()}
+              autoFocus
+            />
+            <button
+              type="button"
+              className="admin-btn admin-btn-ghost admin-btn-sm"
+              onClick={() => setManualCopy(null)}
+            >
+              {dict.common.close}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
 
       {expanded && (
         <div className="proofing-card-body">
@@ -508,11 +552,14 @@ function SessionCard({
 export default function ProofingView() {
   const v = useAdminDictionary().visitors;
   const t = v.proofing;
-  const list = useAdminFetch<{ sessions: AdminProofSession[]; webhookConfigured: boolean }>(
-    '/api/admin/proofing',
-  );
+  const list = useAdminFetch<{
+    sessions: AdminProofSession[];
+    webhookConfigured: boolean;
+    siteUrl?: string | null;
+  }>('/api/admin/proofing');
   const sessions = list.data?.sessions ?? null;
   const webhookConfigured = list.data?.webhookConfigured ?? true;
+  const siteUrl = list.data?.siteUrl ?? null;
   const load = list.reload;
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -564,6 +611,7 @@ export default function ProofingView() {
           <SessionCard
             key={session.id}
             session={session}
+            siteUrl={siteUrl}
             expanded={expanded === session.id}
             onToggle={() => setExpanded((cur) => (cur === session.id ? null : session.id))}
             onChanged={load}

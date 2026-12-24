@@ -15,6 +15,7 @@ import {
   downloadUrl,
   exifUrl,
   imageUrl,
+  proofZoomUrl,
   videoUrl,
   zoomUrl,
 } from '@/lib/urls';
@@ -39,7 +40,18 @@ export function toPhotoItems(
    * off for it (#467). Each photo still has to be zoomable on its own.
    */
   zoomAlbumId?: string,
+  /**
+   * Client proofing session token for 1:1 zoom via `/api/proof/[token]/zoom/[id]`
+   * (#932). Used when rendering `/proof/[token]` for unpublished albums.
+   */
+  proofZoomToken?: string,
 ): PhotoItem[] {
+  const zoomHref = proofZoomToken
+    ? (id: string) => proofZoomUrl(proofZoomToken, id)
+    : zoomAlbumId
+      ? (id: string) => zoomUrl(zoomAlbumId, id)
+      : undefined;
+
   return assets
     .filter((a) => a.type === 'IMAGE' || a.type === 'VIDEO')
     .map((a) => {
@@ -47,7 +59,7 @@ export function toPhotoItems(
       const exif = showExif && a.type === 'IMAGE' ? assetExifSummary(a) : undefined;
       const caption = assetCaption(a, showCaption);
       const isVideo = a.type === 'VIDEO';
-      const zoomSize = zoomAlbumId && zoomSourceFor(a) ? zoomDimensions(a) : undefined;
+      const zoomSize = zoomHref && zoomSourceFor(a) ? zoomDimensions(a) : undefined;
       return {
         id: encodeAssetId(a.id),
         type: isVideo ? 'video' : 'image',
@@ -59,9 +71,9 @@ export function toPhotoItems(
         ...(exif ?? {}),
         ...(caption ? { caption } : {}),
         ...(downloadAlbumId ? { downloadUrl: downloadUrl(downloadAlbumId, a.id) } : {}),
-        ...(zoomAlbumId && zoomSize
+        ...(zoomHref && zoomSize
           ? {
-              zoomUrl: zoomUrl(zoomAlbumId, a.id),
+              zoomUrl: zoomHref(a.id),
               zoomWidth: zoomSize.width,
               zoomHeight: zoomSize.height,
             }

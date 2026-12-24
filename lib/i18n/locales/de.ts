@@ -75,6 +75,7 @@ export const de: Dictionary = {
       'Die Fotobibliothek ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.',
     back: 'Zurück zur Galerie',
     limitReached: 'Das Download-Limit für diesen Link ist erreicht.',
+    preparing: 'ZIP wird vorbereitet…',
   },
 
   theme: {
@@ -99,6 +100,8 @@ export const de: Dictionary = {
         ? `Zu viele Versuche – bitte in ${seconds} ${seconds === 1 ? 'Sekunde' : 'Sekunden'} erneut versuchen.`
         : 'Zu viele Versuche – bitte später erneut versuchen.',
     legalNavAria: 'Rechtliche Hinweise',
+    showPassword: 'Passwort anzeigen',
+    hidePassword: 'Passwort verbergen',
   },
 
   about: {
@@ -121,12 +124,16 @@ export const de: Dictionary = {
     globeToggle: 'Globusansicht umschalten',
     twoFingersHint: 'Verwende zwei Finger, um die Karte zu bewegen',
     leafletTitle: 'Eine JavaScript-Bibliothek für interaktive Karten',
+    empty: 'Noch keine Fotos mit Standortdaten gefunden.',
   },
 
   subpage: {
     collectionKicker: (index: string) => `${index} — Sammlung`,
     sectionsNav: 'Abschnitte',
     coverAria: (albumName: string, count: string) => `${albumName}, ${count}`,
+    prevSubpage: 'Zurück',
+    prevSubpageAria: (name: string) => `Zurück: ${name}`,
+    subpageNavAria: 'Sammlungsnavigation',
     nextSubpage: 'Weiter',
     nextSubpageAria: (name: string) => `Weiter: ${name}`,
   },
@@ -140,6 +147,8 @@ export const de: Dictionary = {
     readStory: 'Geschichte lesen',
     minRead: (n: number) => `${n} Min. Lesezeit`,
     draft: 'Entwurf',
+    unlisted: 'Nicht gelistet',
+    chaptersAria: 'Zu Kapitel springen',
     by: (author: string) => `von ${author}`,
     notFound: 'Nicht gefunden',
   },
@@ -203,6 +212,7 @@ export const de: Dictionary = {
     zoomUnavailable: 'Für dieses Foto ist keine volle Auflösung verfügbar.',
     shortcutZoom: 'Hinein- / herauszoomen',
     shortcutZoomReset: 'Einpassen',
+    loadFailed: 'Dieses Foto konnte nicht geladen werden.',
   },
 
   proofing: {
@@ -232,6 +242,10 @@ export const de: Dictionary = {
     downloadSelected: 'Auswahl herunterladen (.zip)',
     clearSelection: 'Auswahl löschen',
     confirmClear: 'Die gesamte Auswahl löschen?',
+    confirmClearAction: 'Ja, löschen',
+    cancelClear: 'Abbrechen',
+    sharedSelectionMerged: (n: number) =>
+      `${plural(n, 'Foto', 'Fotos')} aus dem geteilten Link hinzugefügt.`,
     listEmpty: (albumName: string) => `${albumName}: Keine Fotos ausgewählt.`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — Ausgewählte Fotos (${count}): ${indices}`,
@@ -263,6 +277,8 @@ export const de: Dictionary = {
     downloadSelection: 'Auswahl herunterladen (.zip)',
     downloadAll: 'Alle Fotos herunterladen (.zip)',
     downloadsLeft: (n: number) => `Noch ${plural(n, 'Download', 'Downloads')}`,
+    retrySave: 'Erneut speichern',
+    savingBeforeDownload: 'Auswahl wird vor dem Download gespeichert…',
   },
 
   legal: {

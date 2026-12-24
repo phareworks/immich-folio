@@ -2,14 +2,20 @@
 
 import * as Icons from '../Icons';
 import ToggleCard from '../fields/ToggleCard';
-import PrivacyEditor from '../PrivacyEditor';
+import PrivacyEditor, { type PrivacyEditorController } from '../PrivacyEditor';
 import EnvLockNote from '../fields/EnvLockNote';
 import { CONTACT_RETENTION_DEFAULT, CONTACT_RETENTION_MAX, isHttpUrl } from '@/lib/config/schema';
 import { FieldError, InfoPopover, SplitSection } from './fields';
 import type { SectionProps } from './types';
 import { useAdminDictionary } from '../AdminI18n';
 
-export default function LegalSection({ settings, update, envLocks, fieldErrors }: SectionProps) {
+export default function LegalSection({
+  settings,
+  update,
+  envLocks,
+  fieldErrors,
+  privacy,
+}: SectionProps & { privacy?: PrivacyEditorController }) {
   const dict = useAdminDictionary();
   const t = dict.settings.legal;
   const v3 = dict.settings.editor.v3;
@@ -271,7 +277,7 @@ export default function LegalSection({ settings, update, envLocks, fieldErrors }
           checked={settings.privacy?.enabled !== false}
           onToggle={() => update('privacy.enabled', settings.privacy?.enabled === false)}
         />
-        <PrivacyEditor />
+        <PrivacyEditor controller={privacy} />
       </SplitSection>
     </div>
   );

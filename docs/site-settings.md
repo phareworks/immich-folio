@@ -209,23 +209,28 @@ rather than opening an empty panel.
 lightbox, the password gate, the proofing dialog, the legal notice, error pages
 — and is also emitted as `<html lang>` and used for date formatting.
 
-| Value | Interface         |
-| ----- | ----------------- |
-| `en`  | English (default) |
-| `de`  | German            |
-| `fr`  | French            |
-| `es`  | Spanish           |
-| `it`  | Italian           |
-| `nl`  | Dutch             |
+| Value   | Interface          |
+| ------- | ------------------ |
+| `en`    | English (default)  |
+| `de`    | German             |
+| `fr`    | French             |
+| `es`    | Spanish            |
+| `it`    | Italian            |
+| `nl`    | Dutch              |
+| `ja`    | Japanese           |
+| `zh-CN` | Chinese Simplified |
 
 Region subtags are accepted and dropped for the interface (`fr-CA` → French,
-`nl-BE` → Dutch), while the full value still reaches `<html lang>`.
+`nl-BE` → Dutch, `ja-JP` → Japanese), while the full value still reaches
+`<html lang>`. For Chinese, `zh`, `zh-Hans`, and `zh-SG` resolve to `zh-CN`,
+leaving `zh-TW` / `zh-Hant` / `zh-HK` / `zh-MO` distinct for future Traditional
+Chinese support.
 
-Any other value (`ja`, `pt`, …) still reaches `<html lang>` and
+Any other value (`pt`, `ko`, …) still reaches `<html lang>` and
 `toLocaleDateString`, but the interface stays English: there is no dictionary
-for it yet. That is deliberate — claiming `lang="en"` on a French site would be
+for it yet. That is deliberate — claiming `lang="en"` on a Korean site would be
 worse for screen readers than an English interface on a page correctly marked
-as Japanese.
+as Korean.
 
 The admin panel has a language of its own, `adminLang`, with the same values.
 Left out, it follows `lang`; set it to run an English panel over a German site

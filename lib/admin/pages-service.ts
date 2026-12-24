@@ -76,8 +76,9 @@ export async function listPages(): Promise<PageSummary[]> {
   const listed = new Set<string>();
   for (const file of files) {
     if (!file.endsWith('.md')) continue;
-    const slug = file.slice(0, -3);
-    const filePath = resolvePageFilePath(slug);
+    const slug = file.slice(0, -3).normalize('NFC');
+    if (!isValidSlug(slug)) continue;
+    const filePath = containedPath(pagesDir(), file);
     if (!filePath) continue;
     listed.add(filePath);
     try {
@@ -98,7 +99,7 @@ export function listPageSlugsSync(): string[] {
     return nodeFs
       .readdirSync(pagesDir())
       .filter((f) => f.endsWith('.md'))
-      .map((f) => f.slice(0, -3))
+      .map((f) => f.slice(0, -3).normalize('NFC'))
       .filter(isValidSlug);
   } catch {
     return [];

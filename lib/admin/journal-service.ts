@@ -169,7 +169,7 @@ export async function listJournalEntries(): Promise<JournalEntrySummary[]> {
       const files = await fs.readdir(dir);
       for (const file of files) {
         if (!file.endsWith('.md')) continue;
-        const slug = file.replace(/\.md$/, '');
+        const slug = file.replace(/\.md$/, '').normalize('NFC');
         if (seenSlugs.has(slug)) continue;
         seenSlugs.add(slug);
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { clearQrLogoArea, encodeQrMatrix, qrLogoWindow, qrSvgMarkup, qrSvgPath } from '@/lib/qr';
 import { useModalDialog } from '@/hooks/useModalDialog';
+import { buildPublicLink } from '@/lib/admin/publicLink';
 import { useAdminDictionary } from './AdminI18n';
 import {
   IconCopy,
@@ -72,10 +73,7 @@ export default function ShareDialog({
   const showLogo = includeFavicon && !!faviconDataUri;
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const origin =
-    siteUrl?.trim().replace(/\/+$/, '') ||
-    (typeof window !== 'undefined' ? window.location.origin : '');
-  const fullUrl = `${origin}${normalizedPath}`;
+  const fullUrl = buildPublicLink(siteUrl, normalizedPath);
 
   const qr = useMemo(() => {
     try {

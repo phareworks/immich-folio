@@ -9,9 +9,8 @@ import type { DoctorFinding, DoctorLevel } from '@/lib/admin/doctor';
 import type { AltTextReport } from '@/lib/admin/alt-text';
 import PageHeader from './PageHeader';
 import { rich, useAdminDictionary } from './AdminI18n';
-import { adminGet } from './useAdminFetch';
+import { adminGet, adminMutate } from './useAdminFetch';
 import { useNotify } from './Notifications';
-import { reportIfSessionExpired } from './sessionExpiry';
 import type { AdminDictionary } from '@/lib/i18n/admin';
 
 type DiagnosticsText = AdminDictionary['diagnostics'];
@@ -201,17 +200,20 @@ export default function DiagnosticsView() {
   async function clearCache() {
     setClearing(true);
     try {
-      const res = await fetch('/api/admin/reload', { method: 'POST' });
-      if (!res.ok) {
-        if (!reportIfSessionExpired(res)) {
-          notify('error', t.storage.clearCacheFailed(res.status));
-        }
+      const r = await adminMutate('/api/admin/reload', { method: 'POST' }, dict.shell);
+      if (r.error !== null) {
+        notify(
+          'error',
+          r.status === null
+            ? t.storage.clearCacheNetworkError
+            : r.status === 401
+              ? dict.shell.gate.sessionExpired
+              : t.storage.clearCacheFailed(r.status),
+        );
         return;
       }
       await fetchStatus();
       notify('success', t.storage.clearCacheSuccess);
-    } catch {
-      notify('error', t.storage.clearCacheNetworkError);
     } finally {
       setClearing(false);
     }
@@ -441,7 +443,11 @@ export default function DiagnosticsView() {
         }
       />
 
-      {error && <div className="admin-error">{error}</div>}
+      {error && (
+        <div className="admin-error" role="alert">
+          {error}
+        </div>
+      )}
 
       <section className="diag-vitals" aria-label={t.vitals.aria}>
         <div className="diag-vital">

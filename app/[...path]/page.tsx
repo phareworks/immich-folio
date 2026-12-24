@@ -41,6 +41,7 @@ import PasswordGate from '@/components/PasswordGate';
 import { AdminDiagnosticBanner } from '@/components/AdminDiagnosticBanner';
 import { AlbumDetailView } from './AlbumDetailView';
 import { albumNeighbours } from '@/lib/albumNav';
+import { SubpageFootNav } from '@/components/SubpageFootNav';
 import { albumStructuredData } from '@/lib/structuredData';
 import { absoluteUrl } from '@/lib/siteUrl';
 import { SubpageGridView } from './SubpageGridView';
@@ -479,6 +480,20 @@ async function PathContent({ params, searchParams }: PathPageProps) {
 
     const { albums } = result;
 
+    // Neighbouring subpages in nav order — shared by essay, single-album, and
+    // multi-album subpages so none of them dead-end (#591, #933).
+    const navSubpages = await immich.getSubpages(forceFresh);
+    const navIndex = navSubpages.findIndex((sp) => sp.slug === slug);
+    const prevRaw = navIndex > 0 ? navSubpages[navIndex - 1] : undefined;
+    const nextRaw =
+      navIndex >= 0 && navIndex < navSubpages.length - 1 ? navSubpages[navIndex + 1] : undefined;
+    const prevSubpage = prevRaw
+      ? { slug: prevRaw.slug, name: prevRaw.title || prevRaw.name }
+      : undefined;
+    const nextSubpage = nextRaw
+      ? { slug: nextRaw.slug, name: nextRaw.title || nextRaw.name }
+      : undefined;
+
     // ── Photo Essay / Storytelling Mode ───────────────────────
     const isEssay =
       result.subpage.grid?.layout === 'essay' ||
@@ -612,6 +627,10 @@ async function PathContent({ params, searchParams }: PathPageProps) {
           assets={images}
           title={result.subpage.title || result.subpage.name}
           subtitle={result.subpage.subtitle}
+          storageId={`essay:${result.subpage.slug}`}
+          backLinkHref="/"
+          backLinkLabel={getServerDictionary().common.backToGallery}
+          footer={<SubpageFootNav prev={prevSubpage} next={nextSubpage} />}
           watermark={config.watermark}
           proofing={essayProofing}
           allowMailto={config.proofing.allowMailto}
@@ -662,24 +681,27 @@ async function PathContent({ params, searchParams }: PathPageProps) {
       const heroData = await getAlbumHeroData(album.id, config);
 
       return (
-        <AlbumDetailView
-          album={album}
-          images={images}
-          layout={resolveLayout(mergeAlbumGrid(album.id, result.subpage.grid))}
-          gridStyle={buildGridStyle(mergeAlbumGrid(album.id, result.subpage.grid))}
-          title={displayTitle(result.subpage.title, album.albumName)}
-          subtitle={result.subpage.subtitle}
-          backLinkHref="/"
-          backLinkLabel={getServerDictionary().common.backToGallery}
-          watermark={config.watermark}
-          showExifPanel={hasExifPanelContent(config.exif)}
-          showGear={config.exif.camera}
-          proofing={proofingFor(result.subpage)}
-          allowMailto={config.proofing.allowMailto}
-          encodedMailto={encodedMailto}
-          downloadArchiveUrl={config.albumDownloads[album.id] ? archiveUrl(album.id) : undefined}
-          {...heroData}
-        />
+        <>
+          <AlbumDetailView
+            album={album}
+            images={images}
+            layout={resolveLayout(mergeAlbumGrid(album.id, result.subpage.grid))}
+            gridStyle={buildGridStyle(mergeAlbumGrid(album.id, result.subpage.grid))}
+            title={displayTitle(result.subpage.title, album.albumName)}
+            subtitle={result.subpage.subtitle}
+            backLinkHref="/"
+            backLinkLabel={getServerDictionary().common.backToGallery}
+            watermark={config.watermark}
+            showExifPanel={hasExifPanelContent(config.exif)}
+            showGear={config.exif.camera}
+            proofing={proofingFor(result.subpage)}
+            allowMailto={config.proofing.allowMailto}
+            encodedMailto={encodedMailto}
+            downloadArchiveUrl={config.albumDownloads[album.id] ? archiveUrl(album.id) : undefined}
+            {...heroData}
+          />
+          <SubpageFootNav prev={prevSubpage} next={nextSubpage} />
+        </>
       );
     }
 
@@ -743,15 +765,6 @@ async function PathContent({ params, searchParams }: PathPageProps) {
     const enabledSubpages = config.subpages.filter((sp) => sp.enabled !== false);
     const subpageIndex = enabledSubpages.findIndex((sp) => sp.slug === slug);
 
-    // The subpage that follows this one in the same list the nav/homepage
-    // build from — hidden and disabled subpages are already excluded there,
-    // so "next" never points somewhere the visitor could not otherwise reach
-    // (#591).
-    const navSubpages = await immich.getSubpages(forceFresh);
-    const navIndex = navSubpages.findIndex((sp) => sp.slug === slug);
-    const nextSubpage =
-      navIndex >= 0 && navIndex < navSubpages.length - 1 ? navSubpages[navIndex + 1] : undefined;
-
     return (
       <SubpageGridView
         slug={slug}
@@ -766,11 +779,8 @@ async function PathContent({ params, searchParams }: PathPageProps) {
         slideLabelText={config.theme.slideLabelText}
         siteTitle={config.siteTitle}
         {...(subpageIndex >= 0 ? { index: subpageIndex + 1 } : {})}
-        {...(nextSubpage
-          ? {
-              nextSubpage: { slug: nextSubpage.slug, name: nextSubpage.title || nextSubpage.name },
-            }
-          : {})}
+        {...(prevSubpage ? { prevSubpage } : {})}
+        {...(nextSubpage ? { nextSubpage } : {})}
       />
     );
   }

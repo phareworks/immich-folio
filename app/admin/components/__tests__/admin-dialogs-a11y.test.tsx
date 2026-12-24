@@ -173,4 +173,29 @@ describe('StorySettingsModal as a dialog (A-9)', () => {
     escape();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('picks cover from the entry photos first, with Browse library as fallback', () => {
+    const onChange = vi.fn();
+    const onPickAsset = vi.fn();
+    render(
+      <StorySettingsModal
+        frontmatter={{ title: 'Trip' }}
+        storyAssetIds={['p1', 'p2']}
+        onChange={onChange}
+        onPickAsset={onPickAsset}
+        onClose={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Cover' }));
+    expect(onPickAsset).not.toHaveBeenCalled();
+
+    const p2Btn = screen.getByRole('button', { name: 'p2' });
+    fireEvent.click(p2Btn);
+    expect(onChange).toHaveBeenCalledWith({ coverAssetId: 'p2' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Cover' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Browse library…' }));
+    expect(onPickAsset).toHaveBeenCalledTimes(1);
+  });
 });

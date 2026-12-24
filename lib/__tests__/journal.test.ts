@@ -9,6 +9,7 @@ import {
   renderInlineMarkdown,
   isValidSlug,
   sanitizeSlug,
+  calculateReadingTime,
   findFirstPhotoAssetId,
   findFirstAlbumRef,
 } from '../journal';
@@ -31,6 +32,37 @@ describe('Journal Service & Parser', () => {
     it('sanitizes titles to clean slugs', () => {
       expect(sanitizeSlug('Mein Trip nach Island & Co.!')).toBe('mein-trip-nach-island-co');
       expect(sanitizeSlug('  Nordkap 2026 -- Part 1  ')).toBe('nordkap-2026-part-1');
+    });
+
+    it('accepts NFC Unicode CJK slugs and rejects NFD combining marks or unsafe chars', () => {
+      expect(isValidSlug('京都が大好き')).toBe(true);
+      expect(isValidSlug('北京_2026')).toBe(true);
+      expect(isValidSlug('京都か\u3099')).toBe(false);
+      expect(isValidSlug('slug:with:colon')).toBe(false);
+      expect(isValidSlug('')).toBe(false);
+    });
+  });
+
+  describe('calculateReadingTime (CJK-aware)', () => {
+    it('counts Latin words at ~200 wpm', () => {
+      const text = Array.from({ length: 400 }, () => 'word').join(' ');
+      expect(calculateReadingTime(text)).toEqual({ words: 400, minutes: 2 });
+    });
+
+    it('counts CJK characters at ~450 chars/min without needing spaces', () => {
+      const jaText = 'あ'.repeat(900);
+      expect(calculateReadingTime(jaText)).toEqual({ words: 900, minutes: 2 });
+
+      const zhText = '摄'.repeat(450);
+      expect(calculateReadingTime(zhText)).toEqual({ words: 450, minutes: 1 });
+
+      const shortCjk = '京都の秋。';
+      expect(calculateReadingTime(shortCjk)).toEqual({ words: 4, minutes: 1 });
+    });
+
+    it('combines mixed CJK characters and Latin words', () => {
+      const mixed = `${'写'.repeat(450)} ${Array.from({ length: 200 }, () => 'photo').join(' ')}`;
+      expect(calculateReadingTime(mixed)).toEqual({ words: 650, minutes: 2 });
     });
   });
 
@@ -116,6 +148,16 @@ Es war ein stürmischer Tag am Fjord.
       expect(parsed.referencedAssetIds).toContain('pair-2');
     });
 
+    it('parses and serializes hidden (unlisted) frontmatter flag', () => {
+      const markdown = `---\ntitle: "Unlisted Trip"\nhidden: true\n---\n\nDirect link only.`;
+      const parsed = parseJournalMarkdown(markdown);
+      expect(parsed.frontmatter.hidden).toBe(true);
+
+      const serialized = serializeJournalMarkdown(parsed);
+      expect(serialized).toContain('hidden: true');
+      expect(parseJournalMarkdown(serialized).frontmatter.hidden).toBe(true);
+    });
+
     it('serializes parsed journal back to markdown', () => {
       const markdown = `---
 title: "Nordkap"
@@ -186,6 +228,35 @@ Testing the journal filesystem operations.`;
 
       const checkAfter = await readJournalEntry(testSlug);
       expect(checkAfter).toBeNull();
+    });
+
+    it('supports write, backup, restore, list and delete with a CJK slug', async () => {
+      const cjkSlug = '京都が大好き';
+      const {
+        writeJournalEntry,
+        readJournalEntry,
+        listJournalBackups,
+        restoreJournalBackup,
+        deleteJournalEntry,
+      } = service;
+      const v1 = `---\ntitle: "京都 V1"\ndate: "2026-10-01"\n---\n\n最初の記事。`;
+      const v2 = `---\ntitle: "京都 V2"\ndate: "2026-10-02"\n---\n\n更新された記事。`;
+
+      await writeJournalEntry(cjkSlug, v1);
+      await writeJournalEntry(cjkSlug, v2);
+
+      const backups = await listJournalBackups();
+      expect(backups.some((b) => b.slug === cjkSlug && b.kind === 'save')).toBe(true);
+
+      const readV2 = await readJournalEntry(cjkSlug);
+      expect(readV2?.parsed.frontmatter.title).toBe('京都 V2');
+
+      const restoredSlug = await restoreJournalBackup(backups[0].filename);
+      expect(restoredSlug).toBe(cjkSlug);
+      expect((await readJournalEntry(cjkSlug))?.parsed.frontmatter.title).toBe('京都 V1');
+
+      expect(await deleteJournalEntry(cjkSlug)).toBe(true);
+      expect(await readJournalEntry(cjkSlug)).toBeNull();
     });
   });
 

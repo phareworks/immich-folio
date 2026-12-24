@@ -7,6 +7,10 @@ import PageBuilder from '../PageBuilder';
 import { NotificationProvider } from '../Notifications';
 import { ConfirmProvider } from '../ConfirmDialog';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

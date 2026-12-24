@@ -15,6 +15,8 @@ import { adminFr } from '../i18n/admin/fr';
 import { adminEs } from '../i18n/admin/es';
 import { adminIt } from '../i18n/admin/it';
 import { adminNl } from '../i18n/admin/nl';
+import { adminJa } from '../i18n/admin/ja';
+import { adminZhCN } from '../i18n/admin/zh-CN';
 import { LIGHTBOX_SHORTCUTS } from '../lightboxShortcuts';
 import { COLLISION_TEXT_EN, describeCollision, type SlugCollision } from '../pages';
 
@@ -22,6 +24,10 @@ describe('resolveAdminLocale', () => {
   it('uses adminLang when it is set', () => {
     expect(resolveAdminLocale('de', 'en')).toBe('de');
     expect(resolveAdminLocale('en', 'de')).toBe('en');
+    expect(resolveAdminLocale('ja', 'de')).toBe('ja');
+    expect(resolveAdminLocale('zh', 'en')).toBe('zh-CN');
+    expect(resolveAdminLocale('zh-Hans', 'en')).toBe('zh-CN');
+    expect(resolveAdminLocale('zh-SG', 'en')).toBe('zh-CN');
   });
 
   it('follows the site language when adminLang is unset or blank', () => {
@@ -29,11 +35,14 @@ describe('resolveAdminLocale', () => {
     expect(resolveAdminLocale(null, 'nl-BE')).toBe('nl');
     expect(resolveAdminLocale('', 'it')).toBe('it');
     expect(resolveAdminLocale('   ', 'es')).toBe('es');
+    expect(resolveAdminLocale(undefined, 'ja')).toBe('ja');
+    expect(resolveAdminLocale(undefined, 'zh-CN')).toBe('zh-CN');
   });
 
   it('falls back to English for a language without a dictionary', () => {
-    expect(resolveAdminLocale('ja', 'de')).toBe('en');
-    expect(resolveAdminLocale(undefined, 'ja')).toBe('en');
+    expect(resolveAdminLocale('zh-TW', 'de')).toBe('en');
+    expect(resolveAdminLocale('zh-Hant', 'de')).toBe('en');
+    expect(resolveAdminLocale(undefined, 'ko')).toBe('en');
     expect(resolveAdminLocale(undefined, undefined)).toBe('en');
   });
 
@@ -152,6 +161,14 @@ const TRANSLATIONS: [string, AdminDictionary, string[]][] = [
       'journal.blocks.text',
       'journal.blocks.layout',
       'journal.preview.desktop',
+      'journal.travelAssistant.backToJournal',
+      'journal.travelAssistant.stops.presetsLabel',
+      'journal.travelAssistant.curate.filterVideos',
+      'journal.travelAssistant.curate.heroBadge',
+      'journal.travelAssistant.curate.video',
+      'journal.travelAssistant.loupe.video',
+      'journal.travelAssistant.loupe.coverActive',
+      'journal.travelAssistant.preview.rhythm.editorial',
       'pickers.badges.paragraph',
       'pickers.badges.album',
     ],
@@ -218,6 +235,12 @@ const TRANSLATIONS: [string, AdminDictionary, string[]][] = [
       'journal.blocks.longitude',
       'journal.blocks.addPoint',
       'journal.preview.mobile',
+      'journal.travelAssistant.backToJournal',
+      'journal.travelAssistant.stops.presets.compact',
+      'journal.travelAssistant.stops.stats.distance',
+      'journal.travelAssistant.curate.filterMoments',
+      'journal.travelAssistant.curate.heroBadge',
+      'journal.travelAssistant.preview.rhythm.magazine',
       'pickers.albumPicker.photoCount',
       'pickers.assetPicker.tabs.albums',
       'pickers.assetPicker.gridLabel',
@@ -236,6 +259,8 @@ const TRANSLATIONS: [string, AdminDictionary, string[]][] = [
       'pages.newPage.url',
       'pages.pagePanel.url',
       'journal.studio.readingTime',
+      'journal.travelAssistant.curate.heroBadge',
+      'journal.travelAssistant.preview.rhythm.editorial',
     ],
   ],
   [
@@ -263,6 +288,10 @@ const TRANSLATIONS: [string, AdminDictionary, string[]][] = [
       'journal.editor.addAlbum',
       'journal.blocks.lat',
       'journal.preview.desktop',
+      'journal.travelAssistant.curate.heroBadge',
+      'journal.travelAssistant.curate.video',
+      'journal.travelAssistant.loupe.video',
+      'journal.travelAssistant.preview.rhythm.cinema',
       'pickers.badges.album',
     ],
   ],
@@ -300,8 +329,48 @@ const TRANSLATIONS: [string, AdminDictionary, string[]][] = [
       'journal.editor.live',
       'journal.editor.addAlbum',
       'journal.preview.desktop',
+      'journal.travelAssistant.stops.albumCount',
+      'journal.travelAssistant.stops.presets.compact',
+      'journal.travelAssistant.curate.heroBadge',
+      'journal.travelAssistant.curate.video',
+      'journal.travelAssistant.loupe.video',
+      'journal.travelAssistant.preview.rhythm.editorial',
+      'journal.travelAssistant.preview.rhythm.magazine',
+      'journal.travelAssistant.preview.rhythm.cinema',
       'pickers.assetPicker.tabs.albums',
       'pickers.badges.album',
+    ],
+  ],
+  [
+    'ja',
+    adminJa,
+    [
+      'diagnostics.levels.ok',
+      'shell.draft.ok',
+      'settings.footer.brandNamePlaceholder',
+      'settings.footer.instagram',
+      'settings.footer.linkUrl',
+      'settings.seo.snippetTitle',
+      'pages.newPage.slugPlaceholder',
+      'pages.newPage.slugFallback',
+      'pages.newPage.url',
+      'pages.pagePanel.url',
+      'pages.essay.uuidN',
+    ],
+  ],
+  [
+    'zh-CN',
+    adminZhCN,
+    [
+      'settings.footer.brandNamePlaceholder',
+      'settings.footer.instagram',
+      'settings.footer.linkUrl',
+      'journal.studio.create.slugFallback',
+      'pages.newPage.slugPlaceholder',
+      'pages.newPage.slugFallback',
+      'pages.newPage.url',
+      'pages.pagePanel.url',
+      'pages.essay.uuidN',
     ],
   ],
 ];
@@ -441,7 +510,9 @@ describe('admin dateLocale', () => {
   it('provides a BCP 47 dateLocale matching each admin dictionary language', () => {
     expect(adminEn.dateLocale.split('-')[0]).toBe('en');
     for (const [code, dict] of TRANSLATIONS) {
-      expect(dict.dateLocale.split('-')[0]).toBe(code);
+      expect(dict.dateLocale.split('-')[0]).toBe(code.split('-')[0]);
     }
+    expect(adminJa.dateLocale).toBe('ja-JP');
+    expect(adminZhCN.dateLocale).toBe('zh-CN');
   });
 });

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   parseJournalMarkdown,
   sanitizeSlug,
@@ -21,9 +22,38 @@ import { useConfirm } from '../ConfirmDialog';
 import { useNotify } from '../Notifications';
 import { reportIfSessionExpired } from '../sessionExpiry';
 import { useVersionedSave } from '../useVersionedSave';
+import { useDraft } from '../useDraft';
+import { useUnsavedGuard } from '../useUnsavedGuard';
+import DraftNotice from '../DraftNotice';
+import { useLatest } from '../useLatest';
 import type { GalleryVersionChange } from '@/lib/admin/pageRefs';
 import { useAdminDictionary } from '../AdminI18n';
 import { adminGet } from '../useAdminFetch';
+
+/** Metadata draft persisted in sessionStorage — deliberately omits `password`. */
+interface PageMetaDraft {
+  title: string;
+  slugInput: string;
+  draft: boolean;
+  description: string;
+}
+
+function pageMetaFingerprint(slug: string, fm: ParsedJournal['frontmatter']): string {
+  return JSON.stringify({
+    title: fm.title || '',
+    slugInput: slug,
+    draft: !!fm.draft,
+    description: fm.description || '',
+  });
+}
+
+export interface PagePanelSaveHandle {
+  dirty: boolean;
+  saving: boolean;
+  canSave: boolean;
+  save: () => Promise<boolean>;
+  discard: () => void;
+}
 
 interface PagePanelProps {
   slug: string;
@@ -50,6 +80,8 @@ interface PagePanelProps {
     removedFromMenu: boolean,
     galleryVersion?: GalleryVersionChange | null,
   ) => void;
+  /** Optional hook allowing PageBuilder's SaveBar and ⌘S to coordinate with this panel. */
+  onDirtyStateChange?: (handle: PagePanelSaveHandle | null) => void;
 }
 
 /**
@@ -66,11 +98,13 @@ export default function PagePanel({
   otherPageSlugs,
   onSaved,
   onDeleted,
+  onDirtyStateChange,
 }: PagePanelProps) {
   const dict = useAdminDictionary();
   const t = dict.pages.pagePanel;
   const confirm = useConfirm();
   const notify = useNotify();
+  const router = useRouter();
   const [parsedState, setParsed] = useState<ParsedJournal | null>(null);
   const [loadErrorState, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -93,6 +127,29 @@ export default function PagePanel({
   const parsed = current ? parsedState : null;
   const loadError = current ? loadErrorState : null;
 
+  // The field keeps what is typed, a trailing "-" included; the page moves to
+  // the finished slug.
+  const targetSlug = slugInput ? sanitizeSlug(slugInput) : '';
+
+  const fm = parsed?.frontmatter;
+  const metaDirty =
+    !!fm &&
+    (title !== (fm.title || '') ||
+      targetSlug !== slug ||
+      draft !== !!fm.draft ||
+      description !== (fm.description || ''));
+  const dirty = !!fm && (metaDirty || (password || '') !== (fm.password || ''));
+
+  useUnsavedGuard(dirty);
+
+  const metaDraft = useDraft<PageMetaDraft>(
+    `page-meta-${slug}`,
+    { title, slugInput, draft, description },
+    metaDirty,
+  );
+  const loadMetaDraft = metaDraft.load;
+  const latestMeta = useLatest({ title, slugInput, draft, description });
+
   useEffect(() => {
     let cancelled = false;
     adminGet<{ page: { rawMarkdown: string }; version?: string }>(
@@ -111,11 +168,12 @@ export default function PagePanel({
       versionRef.current = data.version ?? null;
       const p = parseJournalMarkdown(data.page.rawMarkdown);
       setParsed(p);
-      setTitle(p.frontmatter.title || '');
-      setSlugInput(slug);
-      setDraft(!!p.frontmatter.draft);
+      const restored = loadMetaDraft(pageMetaFingerprint(slug, p.frontmatter));
+      setTitle(restored ? restored.title : p.frontmatter.title || '');
+      setSlugInput(restored ? restored.slugInput : slug);
+      setDraft(restored ? restored.draft : !!p.frontmatter.draft);
       setPassword(p.frontmatter.password || undefined);
-      setDescription(p.frontmatter.description || '');
+      setDescription(restored ? restored.description : p.frontmatter.description || '');
     });
     return () => {
       cancelled = true;
@@ -123,19 +181,6 @@ export default function PagePanel({
     // `t` only words the error; a language switch need not reload the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadKey]);
-
-  // The field keeps what is typed, a trailing "-" included; the page moves to
-  // the finished slug.
-  const targetSlug = slugInput ? sanitizeSlug(slugInput) : '';
-
-  const fm = parsed?.frontmatter;
-  const dirty =
-    !!fm &&
-    (title !== (fm.title || '') ||
-      targetSlug !== slug ||
-      draft !== !!fm.draft ||
-      (password || '') !== (fm.password || '') ||
-      description !== (fm.description || ''));
 
   const renaming = targetSlug !== slug;
   const collision = renaming
@@ -146,17 +191,38 @@ export default function PagePanel({
           return c ? describeCollision(targetSlug, c, dict.pages.collision) : null;
         })()
     : null;
+  const canSave = !!parsed && dirty && !collision && !!title.trim();
 
-  async function save() {
-    if (!parsed || !dirty || collision || !title.trim()) return;
+  const discardDraft = useCallback(() => {
+    metaDraft.discard();
+    if (!parsed) return;
+    setTitle(parsed.frontmatter.title || '');
+    setSlugInput(slug);
+    setDraft(!!parsed.frontmatter.draft);
+    setPassword(parsed.frontmatter.password || undefined);
+    setDescription(parsed.frontmatter.description || '');
+  }, [metaDraft, parsed, slug]);
+
+  const restoreConflictingDraft = useCallback(() => {
+    const value = metaDraft.takeConflicting();
+    if (!value) return;
+    setTitle(value.title);
+    setSlugInput(value.slugInput);
+    setDraft(value.draft);
+    setDescription(value.description);
+  }, [metaDraft]);
+
+  const save = useCallback(async (): Promise<boolean> => {
+    if (!parsed || !dirty || collision || !title.trim()) return false;
     if (renaming) {
       const ok = await confirm({
         title: t.moveTitle(targetSlug),
         message: t.linksBreak(slug),
         confirmLabel: t.movePage,
       });
-      if (!ok) return;
+      if (!ok) return false;
     }
+    const sentMeta: PageMetaDraft = { title, slugInput, draft, description };
     setSaving(true);
     try {
       const markdown = serializeJournalMarkdown({
@@ -176,18 +242,19 @@ export default function PagePanel({
         'page',
       );
       if (result.kind === 'reload') {
+        metaDraft.discard();
         setReloadKey((k) => k + 1);
-        return;
+        return false;
       }
       if (result.kind === 'keep') {
         notify('error', t.notSavedConflict);
-        return;
+        return false;
       }
       if (result.kind === 'failed') {
         if (!reportIfSessionExpired(result.res)) {
           notify('error', result.data?.error || t.saveFailed);
         }
-        return;
+        return false;
       }
       const data = result.data as {
         page: { slug: string; rawMarkdown: string };
@@ -197,6 +264,12 @@ export default function PagePanel({
         warning?: string;
       };
       const written = parseJournalMarkdown(data.page.rawMarkdown);
+      const editedMeanwhile =
+        latestMeta.current.title !== sentMeta.title ||
+        latestMeta.current.slugInput !== sentMeta.slugInput ||
+        latestMeta.current.draft !== sentMeta.draft ||
+        latestMeta.current.description !== sentMeta.description;
+      metaDraft.saved(pageMetaFingerprint(data.page.slug, written.frontmatter), editedMeanwhile);
       setParsed(written);
       setPassword(written.frontmatter.password || undefined);
       const { title: ti, description: d, password: pw, draft: dr } = written.frontmatter;
@@ -211,11 +284,65 @@ export default function PagePanel({
       );
       if (data.warning) notify('error', data.warning);
       else notify('success', t.saved);
+      return true;
     } catch {
       notify('error', t.saveOffline);
+      return false;
     } finally {
       setSaving(false);
     }
+  }, [
+    collision,
+    confirm,
+    description,
+    dirty,
+    draft,
+    latestMeta,
+    metaDraft,
+    notify,
+    onSaved,
+    parsed,
+    password,
+    renaming,
+    slug,
+    slugInput,
+    t,
+    targetSlug,
+    title,
+    versionedSave,
+  ]);
+
+  const latestSave = useLatest(save);
+  const latestDiscard = useLatest(discardDraft);
+
+  useEffect(() => {
+    if (!onDirtyStateChange) return;
+    onDirtyStateChange({
+      dirty,
+      saving,
+      canSave,
+      save: () => latestSave.current(),
+      discard: () => latestDiscard.current(),
+    });
+  }, [onDirtyStateChange, dirty, saving, canSave, latestSave, latestDiscard]);
+
+  useEffect(() => {
+    if (!onDirtyStateChange) return;
+    return () => onDirtyStateChange(null);
+  }, [onDirtyStateChange]);
+
+  async function handleEditContentClick(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!dirty) return;
+    e.preventDefault();
+    const ok = await confirm({
+      title: dict.shell.draft.discardChanges,
+      message: dict.shell.saveBar.unsaved,
+      confirmLabel: dict.shell.draft.discardChanges,
+      danger: true,
+    });
+    if (!ok) return;
+    metaDraft.discard();
+    router.push(`/admin/pages/edit/${encodeURIComponent(slug)}`);
   }
 
   async function remove() {
@@ -236,6 +363,7 @@ export default function PagePanel({
         return;
       }
       onDeleted(slug, data?.removedFromMenu === true, data?.galleryVersion);
+      metaDraft.discard();
       if (typeof data?.warning === 'string') notify('error', data.warning);
       else notify('success', t.deleted);
     } catch {
@@ -288,6 +416,14 @@ export default function PagePanel({
           /{slug} ↗
         </a>
       </div>
+
+      <DraftNotice
+        status={metaDraft.status}
+        subject="page"
+        onDiscard={discardDraft}
+        onRestore={restoreConflictingDraft}
+        onDismiss={metaDraft.dismiss}
+      />
 
       <div className="admin-field">
         <label htmlFor="page-title">{t.title}</label>
@@ -360,14 +496,18 @@ export default function PagePanel({
       </div>
 
       <div className="page-panel-actions">
-        <Link href={`/admin/pages/edit/${slug}`} className="admin-btn admin-btn-secondary">
+        <Link
+          href={`/admin/pages/edit/${encodeURIComponent(slug)}`}
+          className="admin-btn admin-btn-secondary"
+          onClick={handleEditContentClick}
+        >
           {t.editContent}
         </Link>
         <button
           type="button"
           className="admin-btn admin-btn-primary"
-          onClick={save}
-          disabled={!dirty || saving || !!collision || !title.trim()}
+          onClick={() => void save()}
+          disabled={!canSave || saving}
         >
           {saving ? dict.common.saving : t.savePage}
         </button>

@@ -28,7 +28,9 @@ let fetchMock: ReturnType<typeof vi.fn>;
 const bodies = () =>
   fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
 
-function respond(...pages: Array<{ items: Item[]; nextPage: string | null }>) {
+function respond(
+  ...pages: Array<{ items: Item[]; nextPage?: string | null; nextCursor?: string | null }>
+) {
   for (const p of pages) {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ assets: p }), { status: 200 }));
   }
@@ -50,9 +52,41 @@ describe('GET /api/admin/assets — search (#602)', () => {
     respond({ items: [item('a')], nextPage: '2' });
     const { status, body } = await get('page=1&favorites=true');
     expect(status).toBe(200);
-    expect(body).toEqual({ assets: [item('a')], nextPage: 2 });
-    expect(bodies()).toEqual([expect.objectContaining({ page: 1, isFavorite: true })]);
+    expect(body).toEqual({ assets: [item('a')], nextPage: 2, nextCursor: null });
+    expect(bodies()).toEqual([expect.objectContaining({ isFavorite: true })]);
+    expect(bodies()[0]).not.toHaveProperty('page');
+    expect(bodies()[0]).not.toHaveProperty('cursor');
     expect(bodies()[0]).not.toHaveProperty('originalFileName');
+  });
+
+  it('forwards keyset cursor pagination on /search/metadata and falls back to page for 3.x', async () => {
+    respond({ items: [item('a')], nextCursor: 'cur-2' });
+    const first = await get('page=1&favorites=false');
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ assets: [item('a')], nextPage: 2, nextCursor: 'cur-2' });
+    expect(bodies()[0]).not.toHaveProperty('page');
+    expect(bodies()[0]).not.toHaveProperty('cursor');
+
+    respond({ items: [item('b')], nextCursor: null, nextPage: null });
+    const second = await get('page=2&favorites=false&cursor=cur-2');
+    expect(second.status).toBe(200);
+    expect(second.body).toEqual({ assets: [item('b')], nextPage: null, nextCursor: null });
+    expect(bodies()[1]).toMatchObject({ cursor: 'cur-2' });
+    expect(bodies()[1]).not.toHaveProperty('page');
+
+    respond({ items: [item('c')], nextPage: null });
+    const legacy = await get('page=2&favorites=false');
+    expect(legacy.status).toBe(200);
+    expect(bodies()[2]).toMatchObject({ page: 2 });
+    expect(bodies()[2]).not.toHaveProperty('cursor');
+  });
+
+  it('rejects an invalid cursor before calling Immich', async () => {
+    const tooLong = await get(`cursor=${'a'.repeat(513)}`);
+    expect(tooLong.status).toBe(400);
+    const withNewline = await get('cursor=bad%0Acursor');
+    expect(withNewline.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('searches filename and description and merges without duplicates', async () => {
@@ -104,17 +138,27 @@ describe('GET /api/admin/assets — search (#602)', () => {
   });
 
   it('calls POST /search/smart when mode=smart is requested', async () => {
-    respond({ items: [item('clip-1')], nextPage: null });
+    respond({ items: [item('clip-1')], nextCursor: 'smart-2' });
     const { status, body } = await get('page=1&favorites=true&q=sunset%20beach&mode=smart');
     expect(status).toBe(200);
-    expect(body).toEqual({ assets: [item('clip-1')], nextPage: null });
+    expect(body).toEqual({ assets: [item('clip-1')], nextPage: 2, nextCursor: 'smart-2' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('http://immich.test/api/search/smart');
     expect(bodies()[0]).toEqual({
       query: 'sunset beach',
       type: 'IMAGE',
       size: 50,
-      page: 1,
+      isFavorite: true,
+    });
+
+    respond({ items: [item('clip-2')], nextCursor: null });
+    const second = await get('page=2&favorites=true&q=sunset%20beach&mode=smart&cursor=smart-2');
+    expect(second.status).toBe(200);
+    expect(bodies()[1]).toEqual({
+      query: 'sunset beach',
+      type: 'IMAGE',
+      size: 50,
+      cursor: 'smart-2',
       isFavorite: true,
     });
   });
@@ -141,6 +185,7 @@ describe('GET /api/admin/assets — search (#602)', () => {
     expect(body).toEqual({
       assets: [item('fn'), item('desc')],
       nextPage: null,
+      nextCursor: null,
       smartFallback: true,
     });
   });

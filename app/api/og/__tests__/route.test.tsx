@@ -14,6 +14,7 @@ const config: {
   theme: { accent: string; accentDark?: string; accentLight?: string };
   sitePassword: string | undefined;
   colorMode?: 'dark' | 'light' | 'auto';
+  lang?: string;
 } = {
   authSecret: 'test-secret-that-is-at-least-32-chars-long',
   siteTitle: 'Jane Doe Photography',
@@ -26,13 +27,30 @@ vi.mock('@/lib/config', () => ({
   getConfigOrNull: () => config,
 }));
 
+const ogFontMock = vi.hoisted(() => ({
+  loadOgCjkFonts: vi.fn(
+    async () =>
+      [] as Array<{ name: string; data: ArrayBuffer; weight: 400 | 600; style: 'normal' }>,
+  ),
+}));
+
+vi.mock('@/lib/fonts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/fonts')>();
+  return {
+    ...actual,
+    loadOgCjkFonts: ogFontMock.loadOgCjkFonts,
+  };
+});
+
 let rendered: ReactNode = null;
+let renderedInit: { headers?: HeadersInit; fonts?: unknown[] } | undefined;
 vi.mock('next/og', () => ({
   ImageResponse: class {
     status = 200;
     headers: Headers;
-    constructor(element: ReactNode, init?: { headers?: HeadersInit }) {
+    constructor(element: ReactNode, init?: { headers?: HeadersInit; fonts?: unknown[] }) {
       rendered = element;
+      renderedInit = init;
       this.headers = new Headers(init?.headers);
     }
   },
@@ -116,6 +134,27 @@ describe('GET /api/og', () => {
     expect(text).toHaveLength(1);
     expect(text[0]).not.toBe('Jane Doe Photography');
     expect(Array.from(text[0]).length).toBe(200);
+  });
+
+  it('passes subset CJK fonts to ImageResponse for CJK cards and omits them for Latin cards', async () => {
+    ogFontMock.loadOgCjkFonts.mockClear();
+    ogFontMock.loadOgCjkFonts.mockResolvedValueOnce([]);
+    await cardText(ogImageUrl('Iceland 2024', '42 photos'));
+    expect(renderedInit?.fonts).toBeUndefined();
+
+    const fakeFont = {
+      name: 'Noto Sans JP',
+      data: new ArrayBuffer(4),
+      weight: 400 as const,
+      style: 'normal' as const,
+    };
+    ogFontMock.loadOgCjkFonts.mockResolvedValueOnce([fakeFont]);
+    const text = await cardText(ogImageUrl('京都の秋', '12枚の写真'));
+    expect(text).toEqual(['京都の秋', '12枚の写真']);
+    expect(renderedInit?.fonts).toEqual([fakeFont]);
+    expect(
+      (rendered as { props: { style: { fontFamily: string } } }).props.style.fontFamily,
+    ).toContain('Noto Sans JP');
   });
 
   it('renders a signed single-photo card with overlay title and respects portrait orientation', async () => {

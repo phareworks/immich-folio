@@ -56,3 +56,51 @@ export async function assetLocationPrecision(assetId: string): Promise<LocationP
   // album carries this photograph.
   return applicable.length === 0 ? 'exact' : strictestPrecision(applicable);
 }
+
+/**
+ * Batched version of `assetLocationPrecision` for large album listings (e.g.
+ * the Travel Journal Assistant loading 1,200+ assets). Fetches each restricted
+ * album once (`O(M + N)`) instead of once per asset (`O(N × M)`), preserving
+ * the exact same fail-closed privacy semantics: an unreadable restricted album
+ * degrades every requested asset to `'hidden'`.
+ *
+ * Callers treat a missing map entry as `'exact'`.
+ */
+export async function assetLocationPrecisionMap(
+  assetIds: readonly string[],
+): Promise<Map<string, LocationPrecision>> {
+  const result = new Map<string, LocationPrecision>();
+  if (assetIds.length === 0) return result;
+
+  const restricted = Object.entries(getConfig().albumLocationPrecision).filter(
+    ([, level]) => level !== 'exact',
+  );
+  if (restricted.length === 0) return result;
+
+  const fetched = await Promise.all(
+    restricted.map(async ([albumId, level]) => {
+      try {
+        const album = await immich.getAlbum(albumId);
+        if (!album)
+          return { level: 'hidden' as LocationPrecision, ids: null as Set<string> | null };
+        return { level, ids: new Set(album.assets.map((asset) => asset.id)) };
+      } catch {
+        return { level: 'hidden' as LocationPrecision, ids: null as Set<string> | null };
+      }
+    }),
+  );
+
+  for (const id of assetIds) {
+    const applicable: LocationPrecision[] = [];
+    for (const entry of fetched) {
+      if (entry.ids === null || entry.ids.has(id)) {
+        applicable.push(entry.level);
+      }
+    }
+    if (applicable.length > 0) {
+      result.set(id, strictestPrecision(applicable));
+    }
+  }
+
+  return result;
+}

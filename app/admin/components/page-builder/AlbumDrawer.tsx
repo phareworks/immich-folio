@@ -21,6 +21,7 @@ import ZoomOverrideField from '../fields/ZoomOverrideField';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { useAdminDictionary } from '../AdminI18n';
 import { PHOTO_LAYOUTS } from '@/lib/admin/layouts';
+import { buildPublicLink } from '@/lib/admin/publicLink';
 import {
   COVER_POSITION_PRESETS,
   formatCoverPosition,
@@ -39,6 +40,8 @@ interface AlbumDrawerProps {
   onPickHero: (target: HeroPickerTarget | null) => void;
   onEditOrder: (target: OrderEditorTarget | null) => void;
   onShare?: () => void;
+  /** Configured public Site URL for copied links (#922); falls back to window origin. */
+  siteUrl?: string | null;
   /**
    * Only standalone albums can be unlisted. A subpage album is hidden by
    * hiding its page, so the control would be a no-op there.
@@ -82,6 +85,7 @@ export default function AlbumDrawer({
   onPickHero,
   onEditOrder,
   onShare,
+  siteUrl,
   showVisibility = false,
   link,
 }: AlbumDrawerProps) {
@@ -109,7 +113,7 @@ export default function AlbumDrawer({
   async function copyLink() {
     if (!link) return;
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${link.path}`);
+      await navigator.clipboard.writeText(buildPublicLink(siteUrl, link.path));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {

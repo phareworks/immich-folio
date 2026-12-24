@@ -46,6 +46,40 @@ export async function adminGet<T>(
   }
 }
 
+/**
+ * One mutating request (POST/PUT/PATCH/DELETE) with the admin's shared error
+ * conventions: 401 session expiry, parsed server `{ error }` message, safe 204
+ * handling, and offline error wording.
+ */
+export async function adminMutate<T = unknown>(
+  url: string,
+  init: RequestInit = {},
+  t: AdminDictionary['shell'] = adminEn.shell,
+): Promise<AdminResult<T>> {
+  try {
+    const res = await fetch(url, init);
+    if (!res.ok) {
+      if (reportIfSessionExpired(res)) {
+        return { data: null, error: t.gate.sessionExpired, status: res.status };
+      }
+      const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+      const detail = typeof body?.error === 'string' ? body.error : '';
+      return {
+        data: null,
+        error: detail || t.fetch.loadFailed(res.status, ''),
+        status: res.status,
+      };
+    }
+    if (res.status === 204) {
+      return { data: undefined as T, error: null };
+    }
+    const data = (await res.json().catch(() => undefined)) as T;
+    return { data, error: null };
+  } catch {
+    return { data: null, error: t.fetch.unreachable, status: null };
+  }
+}
+
 export interface AdminFetch<T> {
   data: T | null;
   /** Only the latest attempt's error; cleared while a reload is in flight. */

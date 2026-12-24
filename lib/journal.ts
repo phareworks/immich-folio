@@ -14,6 +14,8 @@ export interface JournalFrontmatter {
   layout?: string;
   password?: string;
   draft?: boolean;
+  /** Unlisted: reachable by direct link only; omitted from /journal, nav, prev/next, and sitemap. */
+  hidden?: boolean;
 }
 
 export type JournalBlock =
@@ -233,9 +235,14 @@ function isSafeUrl(url: string): boolean {
   return SAFE_URL.test(url.replace(/[\u0000-\u0020]/g, ''));
 }
 
-/** Sanitize a slug to only allow safe URL and filesystem characters */
+/** Validate a slug for safe URL and filesystem characters (NFC Unicode letters/digits, `_`, `-`). */
 export function isValidSlug(slug: string): boolean {
-  return /^[a-zA-Z0-9_-]+$/.test(slug) && !slug.includes('..');
+  return (
+    slug.length > 0 &&
+    /^[\p{L}\p{N}_-]+$/u.test(slug) &&
+    slug === slug.normalize('NFC') &&
+    !slug.includes('..')
+  );
 }
 
 export function sanitizeSlug(input: string): string {
@@ -250,15 +257,18 @@ export function sanitizeSlug(input: string): string {
  * result through sanitizeSlug() before using it as a slug.
  *
  * Accented letters keep their base letter ("für" → "fur", "Straße" →
- * "strasse"), as subpage slugs do; before, each one split the word ("f-r").
+ * "strasse"), as subpage slugs do. NFC runs BEFORE filtering so Japanese
+ * dakuten/handakuten (`が` → `か` + `\u3099`) recompose instead of turning
+ * their voice mark into a hyphen.
  */
 export function slugFieldValue(input: string): string {
   return input
     .replace(/ß/g, 'ss')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
+    .replace(/[^\p{L}\p{N}_-]+/gu, '-')
     .replace(/-+/g, '-')
     .replace(/^-/, '');
 }
@@ -444,6 +454,7 @@ export function parseFrontmatter(content: string): {
     else if (key === 'layout') frontmatter.layout = val;
     else if (key === 'password') frontmatter.password = val;
     else if (key === 'draft') frontmatter.draft = val === 'true' || val === '1';
+    else if (key === 'hidden') frontmatter.hidden = val === 'true' || val === '1';
   }
 
   return { frontmatter, body };
@@ -862,7 +873,10 @@ export function serializeJournalMarkdown(journal: ParsedJournal): string {
   return lines.join('\n').trim();
 }
 
-/** Calculate approximate word count and reading time */
+/** CJK ideographs and Japanese kana (excludes CJK punctuation U+3000–U+303F). */
+const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g;
+
+/** Calculate approximate word/character count and reading time (CJK-aware). */
 export function calculateReadingTime(text: string): { words: number; minutes: number } {
   const plainText = text
     .replace(/<[^>]+>/g, ' ')
@@ -871,8 +885,14 @@ export function calculateReadingTime(text: string): { words: number; minutes: nu
     .replace(/^[ \t]*!\[.*$/gm, ' ')
     // Directive lines (`::facts`, `::map …`) are structure, not reading.
     .replace(/^::\w+.*$/gm, ' ');
-  const words = plainText.trim().split(/\s+/).filter(Boolean).length;
-  const minutes = Math.max(1, Math.round(words / 200));
+  const cjkChars = (plainText.match(CJK_CHAR_RE) ?? []).length;
+  const nonCjkTokens = plainText.replace(CJK_CHAR_RE, ' ').trim().split(/\s+/).filter(Boolean);
+  const nonCjkWords =
+    cjkChars > 0
+      ? nonCjkTokens.filter((token) => /[\p{L}\p{N}]/u.test(token)).length
+      : nonCjkTokens.length;
+  const words = nonCjkWords + cjkChars;
+  const minutes = Math.max(1, Math.round(nonCjkWords / 200 + cjkChars / 450));
   return { words, minutes };
 }
 

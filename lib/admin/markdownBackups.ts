@@ -12,9 +12,10 @@ const MAX_MARKDOWN_BACKUPS = 10;
 /**
  * Names written into `.backups/`, and the only ones restored from:
  * `<slug>.md.<timestamp>[.deleted|.pre-restore].bak`.
- * `[\w-]` is exactly the `isValidSlug` alphabet and matches neither `/` nor `.`.
+ * `[\p{L}\p{N}_-]` matches the `isValidSlug` alphabet (Unicode NFC) and
+ * neither `/` nor `.`.
  */
-const MARKDOWN_BACKUP_NAME = /^([\w-]+)\.md\.[\w-]+\.(?:(deleted|pre-restore)\.)?bak$/;
+const MARKDOWN_BACKUP_NAME = /^([\p{L}\p{N}_-]+)\.md\.[\w-]+\.(?:(deleted|pre-restore)\.)?bak$/u;
 
 export interface MarkdownBackup {
   filename: string;
@@ -39,7 +40,8 @@ export function containedPath(dir: string, filename: string): string | null {
 export function parseMarkdownBackupFilename(
   backupFilename: string,
 ): { slug: string; kind: MarkdownBackup['kind'] } | null {
-  const match = MARKDOWN_BACKUP_NAME.exec(backupFilename);
+  const normalized = backupFilename.normalize('NFC');
+  const match = MARKDOWN_BACKUP_NAME.exec(normalized);
   if (!match || path.basename(backupFilename) !== backupFilename || !isValidSlug(match[1])) {
     return null;
   }
@@ -72,10 +74,11 @@ export async function pruneMarkdownBackups(
   filename: string,
   maxBackups = MAX_MARKDOWN_BACKUPS,
 ): Promise<void> {
+  const targetFilename = filename.normalize('NFC');
   const backups = (await fs.readdir(backupDir))
     .filter((f) => {
-      const match = MARKDOWN_BACKUP_NAME.exec(f);
-      return match !== null && `${match[1]}.md` === filename && match[2] === undefined;
+      const match = MARKDOWN_BACKUP_NAME.exec(f.normalize('NFC'));
+      return match !== null && `${match[1]}.md` === targetFilename && match[2] === undefined;
     })
     .sort();
   for (const old of backups.slice(0, Math.max(0, backups.length - maxBackups))) {

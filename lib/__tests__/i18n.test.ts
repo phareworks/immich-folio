@@ -15,6 +15,8 @@ import { fr } from '../i18n/locales/fr';
 import { es } from '../i18n/locales/es';
 import { it as itIT } from '../i18n/locales/it';
 import { nl } from '../i18n/locales/nl';
+import { ja } from '../i18n/locales/ja';
+import { zhCN } from '../i18n/locales/zh-CN';
 import type { Dictionary } from '../i18n';
 
 describe('resolveLocale', () => {
@@ -24,7 +26,7 @@ describe('resolveLocale', () => {
     }
   });
 
-  it('drops the region subtag', () => {
+  it('drops the region subtag and maps Chinese script/region tags', () => {
     expect(resolveLocale('de-DE')).toBe('de');
     expect(resolveLocale('de-AT')).toBe('de');
     expect(resolveLocale('en_GB')).toBe('en');
@@ -32,16 +34,33 @@ describe('resolveLocale', () => {
     expect(resolveLocale('es-MX')).toBe('es');
     expect(resolveLocale('it-CH')).toBe('it');
     expect(resolveLocale('nl-BE')).toBe('nl');
+    expect(resolveLocale('ja-JP')).toBe('ja');
+    expect(resolveLocale('ja_JP')).toBe('ja');
+    expect(resolveLocale('zh')).toBe('zh-CN');
+    expect(resolveLocale('zh-CN')).toBe('zh-CN');
+    expect(resolveLocale('zh-cn')).toBe('zh-CN');
+    expect(resolveLocale('zh_CN')).toBe('zh-CN');
+    expect(resolveLocale('zh-Hans')).toBe('zh-CN');
+    expect(resolveLocale('zh-Hans-CN')).toBe('zh-CN');
+    expect(resolveLocale('zh-SG')).toBe('zh-CN');
+    expect(resolveLocale('zh-Hans-SG')).toBe('zh-CN');
   });
 
   it('is case- and whitespace-insensitive', () => {
     expect(resolveLocale('  DE  ')).toBe('de');
     expect(resolveLocale('De-Ch')).toBe('de');
+    expect(resolveLocale('  JA-jp  ')).toBe('ja');
+    expect(resolveLocale('  ZH-hans  ')).toBe('zh-CN');
   });
 
   it('falls back to English for languages without a dictionary', () => {
-    expect(resolveLocale('ja-JP')).toBe('en');
+    expect(resolveLocale('zh-TW')).toBe('en');
+    expect(resolveLocale('zh-Hant')).toBe('en');
+    expect(resolveLocale('zh-Hant-TW')).toBe('en');
+    expect(resolveLocale('zh-HK')).toBe('en');
+    expect(resolveLocale('zh-MO')).toBe('en');
     expect(resolveLocale('pt')).toBe('en');
+    expect(resolveLocale('ko')).toBe('en');
     expect(resolveLocale('')).toBe('en');
     expect(resolveLocale(undefined)).toBe('en');
     expect(resolveLocale(null)).toBe('en');
@@ -58,7 +77,10 @@ describe('getDictionary', () => {
   it('dictionaryFor resolves and looks up in one step', () => {
     expect(dictionaryFor('de-DE')).toBe(de);
     expect(dictionaryFor('fr-FR')).toBe(fr);
-    expect(dictionaryFor('ja')).toBe(en);
+    expect(dictionaryFor('ja')).toBe(ja);
+    expect(dictionaryFor('zh-CN')).toBe(zhCN);
+    expect(dictionaryFor('zh')).toBe(zhCN);
+    expect(dictionaryFor('ko')).toBe(en);
   });
 });
 
@@ -145,6 +167,8 @@ const TRANSLATIONS: [string, Dictionary, string[]][] = [
       'privacy.navLabel',
     ],
   ],
+  ['ja', ja, []],
+  ['zh-CN', zhCN, []],
 ];
 
 describe('supported locales', () => {
@@ -205,7 +229,9 @@ describe.each(TRANSLATIONS)('dictionary parity: %s', (code, dict, sharedKeys) =>
   });
 
   it('formats dates for its own language', () => {
-    expect(dict.dateLocale.split('-')[0]).toBe(code);
+    expect(dict.dateLocale.split('-')[0]).toBe(code.split('-')[0]);
+    if (code === 'ja') expect(dict.dateLocale).toBe('ja-JP');
+    if (code === 'zh-CN') expect(dict.dateLocale).toBe('zh-CN');
   });
 });
 
@@ -323,6 +349,34 @@ const PLURAL_TABLE: [string, Dictionary, Record<CountedKey, [string, string, str
       downloadsLeft: ['Nog 0 downloads', 'Nog 1 download', 'Nog 2 downloads'],
     },
   ],
+  [
+    'ja',
+    ja,
+    {
+      photos: ['0枚の写真', '1枚の写真', '2枚の写真'],
+      albums: ['0件のアルバム', '1件のアルバム', '2件のアルバム'],
+      collections: ['0件のコレクション', '1件のコレクション', '2件のコレクション'],
+      selected: ['0枚選択中', '1枚選択中', '2枚選択中'],
+      mailSubject: ['写真の選択 (0枚)', '写真の選択 (1枚)', '写真の選択 (2枚)'],
+      downloadsLeft: [
+        '残りダウンロード回数: 0回',
+        '残りダウンロード回数: 1回',
+        '残りダウンロード回数: 2回',
+      ],
+    },
+  ],
+  [
+    'zh-CN',
+    zhCN,
+    {
+      photos: ['0 张照片', '1 张照片', '2 张照片'],
+      albums: ['0 个相册', '1 个相册', '2 个相册'],
+      collections: ['0 个合集', '1 个合集', '2 个合集'],
+      selected: ['已选 0 张', '已选 1 张', '已选 2 张'],
+      mailSubject: ['选片结果 (0 张)', '选片结果 (1 张)', '选片结果 (2 张)'],
+      downloadsLeft: ['剩余下载次数：0', '剩余下载次数：1', '剩余下载次数：2'],
+    },
+  ],
 ];
 
 describe('plural forms at 0, 1 and 2', () => {
@@ -337,15 +391,17 @@ describe('plural forms at 0, 1 and 2', () => {
   });
 
   it.each([
-    ['en', en, ['0 days.', '1 day.', '2 days.']],
-    ['de', de, ['0 Tagen gelöscht.', '1 Tag gelöscht.', '2 Tagen gelöscht.']],
-    ['fr', fr, ['0 jour.', '1 jour.', '2 jours.']],
-    ['es', es, ['0 días.', '1 día.', '2 días.']],
-    ['it', itIT, ['0 giorni.', '1 giorno.', '2 giorni.']],
-    ['nl', nl, ['0 dagen verwijderd.', '1 dag verwijderd.', '2 dagen verwijderd.']],
+    ['en', en, [' 0 days.', ' 1 day.', ' 2 days.']],
+    ['de', de, [' 0 Tagen gelöscht.', ' 1 Tag gelöscht.', ' 2 Tagen gelöscht.']],
+    ['fr', fr, [' 0 jour.', ' 1 jour.', ' 2 jours.']],
+    ['es', es, [' 0 días.', ' 1 día.', ' 2 días.']],
+    ['it', itIT, [' 0 giorni.', ' 1 giorno.', ' 2 giorni.']],
+    ['nl', nl, [' 0 dagen verwijderd.', ' 1 dag verwijderd.', ' 2 dagen verwijderd.']],
+    ['ja', ja, ['0日後に削除されます。', '1日後に削除されます。', '2日後に削除されます。']],
+    ['zh-CN', zhCN, ['0 天后删除。', '1 天后删除。', '2 天后删除。']],
   ] as const)('contact retention days in %s', (_code, dict, endings) => {
     const got = [0, 1, 2].map((n) => dict.contact.privacy(n));
-    got.forEach((text, i) => expect(text.endsWith(` ${endings[i]}`), text).toBe(true));
+    got.forEach((text, i) => expect(text.endsWith(endings[i]), text).toBe(true));
   });
 });
 

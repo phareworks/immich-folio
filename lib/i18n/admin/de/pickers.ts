@@ -26,6 +26,7 @@ export const pickers: AdminDictionary['pickers'] = {
     clear: 'Zurücksetzen',
     addAlbums: (count: number) => (count > 1 ? `${count} Alben hinzufügen` : 'Album hinzufügen'),
     selectedBadge: 'Ausgewählt',
+    pinned: 'Angepinnt',
   },
 
   assetPicker: {

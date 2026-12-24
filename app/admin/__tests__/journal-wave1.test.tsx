@@ -178,7 +178,7 @@ describe('AssetPicker album memory', () => {
     const { unmount } = render(
       <AssetPicker enableAlbumSelection onSelect={() => {}} onClose={() => {}} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Albums' }));
     const albumBtn = await screen.findByRole('button', { name: /Iceland/ });
     fireEvent.click(albumBtn);
     await screen.findByRole('button', { name: /glacier\.jpg/ });

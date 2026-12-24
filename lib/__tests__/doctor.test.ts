@@ -10,8 +10,10 @@ import {
   checkPasswords,
   checkWritable,
   checkImmichCalls,
+  checkImmichVersion,
   checkContact,
   checkLegal,
+  checkPreviewFormat,
   checkPrivacy,
   checkContentPages,
   checkSettingValues,
@@ -351,6 +353,71 @@ describe('probeImmich', () => {
       vi.fn(async () => new Response('not json')),
     );
     expect((await probeImmich('http://immich/api', 'key', 1000)).albums).toEqual([]);
+  });
+
+  it('parses GET /server/version and tolerates 404/failure without failing calls', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/server/version')
+          ? new Response(JSON.stringify({ major: 4, minor: 0, patch: 1 }))
+          : url.endsWith('/albums')
+            ? new Response(JSON.stringify([]))
+            : new Response('{}'),
+      ),
+    );
+    const ok = await probeImmich('http://immich/api', 'key', 1000);
+    expect(ok.version).toEqual({ major: 4, minor: 0, patch: 1 });
+    expect(ok.calls).toHaveLength(3);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/server/version')
+          ? new Response('not found', { status: 404 })
+          : url.endsWith('/albums')
+            ? new Response(JSON.stringify([]))
+            : new Response('{}'),
+      ),
+    );
+    const missing = await probeImmich('http://immich/api', 'key', 1000);
+    expect(missing.version).toBeNull();
+    expect(missing.calls.every((c) => c.ok)).toBe(true);
+  });
+});
+
+describe('checkImmichVersion', () => {
+  it('returns null when version could not be read', () => {
+    expect(checkImmichVersion(null)).toBeNull();
+  });
+
+  it('errors on Immich older than 3.0', () => {
+    const f = checkImmichVersion({ major: 2, minor: 5, patch: 0 });
+    expect(f?.level).toBe('error');
+    expect(f?.id).toBe('immich-version');
+    expect(f?.title).toContain('2.5.0');
+  });
+
+  it('passes on Immich 3.x and 4.x', () => {
+    expect(checkImmichVersion({ major: 3, minor: 4, patch: 3 })?.level).toBe('ok');
+    const v4 = checkImmichVersion({ major: 4, minor: 0, patch: 1 });
+    expect(v4?.level).toBe('ok');
+    expect(v4?.title).toContain('4.0.1');
+  });
+});
+
+describe('checkPreviewFormat', () => {
+  it('returns null for null, JPEG, and WebP', () => {
+    expect(checkPreviewFormat(null)).toBeNull();
+    expect(checkPreviewFormat('image/jpeg')).toBeNull();
+    expect(checkPreviewFormat('image/webp')).toBeNull();
+  });
+
+  it('warns for image/jxl previews', () => {
+    const f = checkPreviewFormat('image/jxl; charset=binary');
+    expect(f?.level).toBe('warn');
+    expect(f?.id).toBe('preview-format');
+    expect(f?.title).toContain('JPEG XL');
   });
 });
 

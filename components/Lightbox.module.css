@@ -221,6 +221,57 @@
   height: 20px;
 }
 
+.mediaError {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--lightbox-text, #fff);
+  text-align: center;
+  z-index: 4;
+}
+
+.mediaErrorRetry {
+  min-height: 44px;
+  padding: 0 20px;
+  background: var(--lightbox-control-bg);
+  border: 1px solid var(--lightbox-control-border);
+  border-radius: 999px;
+  color: var(--lightbox-text, #fff);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.mediaErrorRetry:hover {
+  background: var(--lightbox-control-bg-hover);
+}
+
+.speedToast {
+  position: fixed;
+  top: max(20px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1002;
+  padding: 8px 16px;
+  background: var(--lightbox-control-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--lightbox-control-border);
+  border-radius: 999px;
+  color: var(--lightbox-text, #fff);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 /* ── Bottom bar ───────────────────────────────────── */
 
 /*
@@ -307,6 +358,11 @@
 .infoToggle:hover {
   background: var(--lightbox-control-bg-hover);
   color: var(--text-primary);
+}
+
+.bottomBar .infoToggle:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 /* A saved favourite. Set by class rather than inline, so a preset's own

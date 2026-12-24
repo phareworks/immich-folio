@@ -48,8 +48,16 @@ describe('default site title', () => {
   });
 
   it('falls back to English for an unsupported locale', () => {
-    mockYamlFiles({ lang: 'ja' });
+    mockYamlFiles({ lang: 'ko' });
     expect(getConfig().siteTitle).toBe('Gallery');
+  });
+
+  it('uses localized default titles for Japanese and Simplified Chinese', () => {
+    mockYamlFiles({ lang: 'ja' });
+    expect(getConfig().siteTitle).toBe('ギャラリー');
+    invalidateConfigCache();
+    mockYamlFiles({ lang: 'zh-CN' });
+    expect(getConfig().siteTitle).toBe('画廊');
   });
 
   it('keeps an explicit title', () => {

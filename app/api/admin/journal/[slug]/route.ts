@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAdmin';
+import { normalizeSlug } from '@/lib/config/schema';
 import { isValidSlug, sanitizeSlug, parseJournalMarkdown } from '@/lib/journal';
 import { hashFrontmatterPassword } from '@/lib/admin/passwordHashing';
 import {
@@ -19,7 +20,8 @@ interface RouteContext {
 }
 
 export const GET = withAdmin(async (request: Request, context: RouteContext) => {
-  const { slug } = await context.params;
+  const { slug: rawSlug } = await context.params;
+  const slug = normalizeSlug(rawSlug);
   if (!isValidSlug(slug)) {
     return NextResponse.json({ error: 'Invalid slug' }, { status: 400 });
   }
@@ -39,7 +41,8 @@ export const GET = withAdmin(async (request: Request, context: RouteContext) => 
 });
 
 export const PUT = withAdmin(async (request: Request, context: RouteContext) => {
-  const { slug } = await context.params;
+  const { slug: rawSlug } = await context.params;
+  const slug = normalizeSlug(rawSlug);
   if (!isValidSlug(slug)) {
     return NextResponse.json({ error: 'Invalid slug' }, { status: 400 });
   }
@@ -91,7 +94,8 @@ export const PUT = withAdmin(async (request: Request, context: RouteContext) => 
 });
 
 export const DELETE = withAdmin(async (request: Request, context: RouteContext) => {
-  const { slug } = await context.params;
+  const { slug: rawSlug } = await context.params;
+  const slug = normalizeSlug(rawSlug);
   if (!isValidSlug(slug)) {
     return NextResponse.json({ error: 'Invalid slug' }, { status: 400 });
   }

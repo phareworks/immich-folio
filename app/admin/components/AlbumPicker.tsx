@@ -16,6 +16,8 @@ interface ImmichAlbumInfo {
   isConfigured: boolean;
   /** Immich's own flag. Undefined on older Immich — silence beats a false alarm. */
   shared?: boolean;
+  /** Immich 4.0+ pin flag. Undefined on older Immich. */
+  isPinned?: boolean;
 }
 
 interface Props {
@@ -131,15 +133,18 @@ export default function AlbumPicker({
                   )}
                 </span>
                 <span className="picker-item-info">
-                  <span className="picker-item-name">{album.albumName}</span>
+                  <span className="picker-item-name">
+                    {album.albumName}
+                    {album.isPinned && <span className="picker-pinned-badge">{t.pinned}</span>}
+                  </span>
                   <span className="picker-item-meta">
                     {t.photoCount(album.assetCount)}
                     {album.description && ` · ${album.description.slice(0, 40)}`}
                   </span>
                   {/* Not a warning and not a barrier: publishing an unshared
-                      album has always worked, because Immich ignores the
-                      ?shared=true filter this list is fetched with (#515). It
-                      is here so nobody publishes a private album unaware. */}
+                      album has always worked, because GET /albums returns the
+                      whole library (#515). It is here so nobody publishes a
+                      private album unaware. */}
                   {album.shared === false && (
                     <span className="picker-item-note">{t.notShared}</span>
                   )}

@@ -76,6 +76,7 @@ export const en = {
     immichUnavailable: 'The photo library is unavailable right now. Please try again shortly.',
     back: 'Back to gallery',
     limitReached: 'The download limit for this link has been reached.',
+    preparing: 'Preparing ZIP…',
   },
 
   theme: {
@@ -100,6 +101,8 @@ export const en = {
         ? `Too many attempts. Please try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
         : 'Too many attempts. Please try again later.',
     legalNavAria: 'Legal information',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
   },
 
   about: {
@@ -123,12 +126,16 @@ export const en = {
     twoFingersHint: 'Use two fingers to move the map',
     // The title on the Leaflet credit in the map's corner.
     leafletTitle: 'A JavaScript library for interactive maps',
+    empty: 'No geotagged photos found yet.',
   },
 
   subpage: {
     collectionKicker: (index: string) => `${index} — Collection`,
     sectionsNav: 'Sections',
     coverAria: (albumName: string, count: string) => `${albumName}, ${count}`,
+    prevSubpage: 'Previous',
+    prevSubpageAria: (name: string) => `Previous: ${name}`,
+    subpageNavAria: 'Collection navigation',
     nextSubpage: 'Next',
     nextSubpageAria: (name: string) => `Next: ${name}`,
   },
@@ -142,6 +149,8 @@ export const en = {
     readStory: 'Read story',
     minRead: (n: number) => `${n} min read`,
     draft: 'Draft',
+    unlisted: 'Unlisted',
+    chaptersAria: 'Jump to chapter',
     by: (author: string) => `by ${author}`,
     notFound: 'Not found',
   },
@@ -208,6 +217,7 @@ export const en = {
     zoomUnavailable: 'Full resolution is not available for this photo.',
     shortcutZoom: 'Zoom in / out',
     shortcutZoomReset: 'Fit to screen',
+    loadFailed: 'Could not load this photo.',
   },
 
   proofing: {
@@ -239,6 +249,9 @@ export const en = {
     downloadSelected: 'Download selected (.zip)',
     clearSelection: 'Clear selection',
     confirmClear: 'Clear all selected favorites?',
+    confirmClearAction: 'Yes, clear',
+    cancelClear: 'Cancel',
+    sharedSelectionMerged: (n: number) => `Added ${plural(n, 'photo', 'photos')} from shared link.`,
     listEmpty: (albumName: string) => `${albumName}: No photos selected.`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — Selected photos (${count}): ${indices}`,
@@ -270,6 +283,8 @@ export const en = {
     downloadSelection: 'Download selection (.zip)',
     downloadAll: 'Download all photos (.zip)',
     downloadsLeft: (n: number) => `${plural(n, 'download', 'downloads')} left`,
+    retrySave: 'Retry save',
+    savingBeforeDownload: 'Saving selection before download…',
   },
 
   legal: {

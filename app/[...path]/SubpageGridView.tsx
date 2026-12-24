@@ -9,6 +9,7 @@ import {
 import { getServerDictionary } from '@/lib/i18n/server';
 import { BackLink } from '@/components/BackLink';
 import { AlbumCoverCard } from '@/components/AlbumCoverCard';
+import { SubpageFootNav, type SubpageNavItem } from '@/components/SubpageFootNav';
 
 interface SubpageAlbum {
   id: string;
@@ -40,8 +41,10 @@ interface SubpageGridViewProps {
   index?: number;
   /** `--subpage-columns` / `--subpage-gap` from the resolved grid config. */
   gridStyle?: React.CSSProperties;
+  /** The subpage that precedes this one in the nav/homepage order, if any (#933). */
+  prevSubpage?: SubpageNavItem;
   /** The subpage that follows this one in the nav/homepage order, if any (#591). */
-  nextSubpage?: { slug: string; name: string };
+  nextSubpage?: SubpageNavItem;
   /** Album cover presentation style (theme default or per-subpage override). */
   cardStyle?: AlbumCardStyle;
   /** Slide-mount top imprint mode for `slides` style. */
@@ -180,6 +183,7 @@ export function SubpageGridView({
   sections,
   index,
   gridStyle,
+  prevSubpage,
   nextSubpage,
   cardStyle = 'default',
   slideLabelMode,
@@ -271,34 +275,8 @@ export function SubpageGridView({
         />
       )}
 
-      {/* Onward navigation to the next subpage in nav order (#591) — a subpage
-          grid otherwise dead-ends into the browser's back button. */}
-      {nextSubpage && (
-        <nav className="album-nav" aria-label={t.subpage.nextSubpageAria(nextSubpage.name)}>
-          <span aria-hidden="true" />
-          <Link
-            href={`/${nextSubpage.slug}`}
-            className="album-nav__link album-nav__link--next"
-            aria-label={t.subpage.nextSubpageAria(nextSubpage.name)}
-          >
-            <span className="album-nav__text">
-              <span className="album-nav__kicker">{t.subpage.nextSubpage}</span>
-              <span className="album-nav__name">{nextSubpage.name}</span>
-            </span>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </Link>
-        </nav>
-      )}
+      {/* Symmetric navigation to adjacent subpages in nav order (#591, #933) */}
+      <SubpageFootNav prev={prevSubpage} next={nextSubpage} />
     </div>
   );
 }
