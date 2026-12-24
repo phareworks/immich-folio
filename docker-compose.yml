@@ -11,3 +11,4 @@ services:
         required: false
     volumes:
       - ./content:/app/content
+      # - ./cache:/app/cache  # optional persistent image cache (set CACHE_DIR=/app/cache)

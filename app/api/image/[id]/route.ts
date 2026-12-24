@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { immich, ImmichUnavailableError } from '@/lib/immich';
+import { diskImageCache } from '@/lib/diskCache';
 import { resolveImageSize } from '@/lib/imageSize';
 import { isPublishedAsset } from '@/lib/publishedAssets';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
@@ -27,6 +28,17 @@ const STRIP_VERSION = 's1';
 
 /** The shape of lib/urls.ts editMarker(): a base-36 timestamp. */
 const EDIT_MARKER = /^[0-9a-z]{1,16}$/;
+
+function sanitizeImageContentType(raw: string): string {
+  const lower = raw.toLowerCase();
+  if (lower.includes('application/octet-stream')) {
+    return 'image/jpeg';
+  }
+  if (!lower.startsWith('image/') || lower.includes('svg') || lower.includes('xml')) {
+    return 'application/octet-stream';
+  }
+  return lower;
+}
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const config = getConfig();
@@ -119,6 +131,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     });
   }
 
+  const canDiskCache = diskImageCache.isEnabled() && (size === 'thumbnail' || size === 'preview');
+  const diskKey = canDiskCache ? diskImageCache.keyFor({ token, size, edit, cacheVersion }) : null;
+
+  if (canDiskCache && diskKey) {
+    const cached = await diskImageCache.get(diskKey, size);
+    if (cached) {
+      return new NextResponse(cached.stream, {
+        headers: {
+          'Content-Type': sanitizeImageContentType(cached.contentType),
+          'Content-Length': String(cached.contentLength),
+          ...cacheHeaders,
+          ETag: etag,
+          'X-RateLimit-Remaining': String(remaining),
+          'X-Folio-Cache': 'HIT',
+        },
+      });
+    }
+  }
+
   let result;
   try {
     result = await immich.streamAsset(assetId, size, true);
@@ -144,16 +175,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     );
   }
 
-  let contentType = result.contentType.toLowerCase();
-  if (contentType.includes('application/octet-stream')) {
-    contentType = 'image/jpeg';
-  } else if (
-    !contentType.startsWith('image/') ||
-    contentType.includes('svg') ||
-    contentType.includes('xml')
-  ) {
-    contentType = 'application/octet-stream';
-  }
+  const contentType = sanitizeImageContentType(result.contentType);
 
   const headers: Record<string, string> = {
     'Content-Type': contentType,
@@ -164,6 +186,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   if (result.contentLength) {
     headers['Content-Length'] = result.contentLength;
+  }
+
+  if (canDiskCache && diskKey) {
+    headers['X-Folio-Cache'] = 'MISS';
+    const bodyStream = diskImageCache.teeAndStore(diskKey, size, result.stream, contentType);
+    return new NextResponse(bodyStream, { headers });
   }
 
   return new NextResponse(result.stream, { headers });

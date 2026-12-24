@@ -32,9 +32,25 @@ type DiagnosticsText = AdminDictionary['diagnostics'];
 interface StatusData {
   immich?: { status: 'connected' | 'disconnected' };
   config?: { status: 'valid' | 'invalid' | 'setup'; gallery: string; settings: string };
-  cache?: { size: number };
+  cache?: {
+    size: number;
+    disk?: {
+      enabled: boolean;
+      entries: number;
+      bytes: number;
+      maxBytes: number;
+      hits: number;
+      misses: number;
+      evictions: number;
+    };
+  };
   backups?: { count: number; lastBackup: string | null };
   update?: { current: string; latest?: string; updateAvailable?: boolean };
+}
+
+function formatMegabytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return mb.toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1);
 }
 
 type AltTextData = AltTextReport & {
@@ -603,6 +619,30 @@ export default function DiagnosticsView() {
                       <Icons.IconRefresh size={14} />{' '}
                       {clearing ? t.storage.clearing : t.storage.clearCache}
                     </button>
+                  </div>
+                </div>
+              </li>
+              <li className="diag-check diag-check--ok">
+                <div className="diag-check-row">
+                  <span className="diag-dot" aria-hidden="true" />
+                  <div className="diag-check-body">
+                    <span className="diag-check-title">
+                      {status?.cache?.disk?.enabled
+                        ? t.storage.diskCacheTitle(
+                            status.cache.disk.entries,
+                            formatMegabytes(status.cache.disk.bytes),
+                            formatMegabytes(status.cache.disk.maxBytes),
+                          )
+                        : t.storage.diskCacheOffTitle}
+                    </span>
+                    <span className="diag-check-detail">
+                      {status?.cache?.disk?.enabled
+                        ? t.storage.diskCacheDetail(
+                            status.cache.disk.hits,
+                            status.cache.disk.misses,
+                          )
+                        : t.storage.diskCacheOffDetail}
+                    </span>
                   </div>
                 </div>
               </li>

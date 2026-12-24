@@ -14,5 +14,12 @@ if [ -d /app/content ] && ! su-exec nextjs:nodejs test -w /app/content; then
   chown -hR nextjs:nodejs /app/content 2>/dev/null || true
 fi
 
+if [ -n "$CACHE_DIR" ]; then
+  mkdir -p "$CACHE_DIR" 2>/dev/null || true
+  if [ -d "$CACHE_DIR" ] && ! su-exec nextjs:nodejs test -w "$CACHE_DIR"; then
+    chown -hR nextjs:nodejs "$CACHE_DIR" 2>/dev/null || true
+  fi
+fi
+
 # Drop UID and GID privileges and run the app as nextjs:nodejs
 exec su-exec nextjs:nodejs node server.js

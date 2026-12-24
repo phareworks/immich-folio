@@ -128,6 +128,15 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       `Der Arbeitsspeicher-Cache enthält ${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`,
     cacheDetail:
       'Albumlisten und Foto-Metadaten aus Immich. Neu laden leert den Cache und liest die Konfiguration neu ein; die nächsten Seitenaufrufe werden langsamer, sonst nichts.',
+    diskCacheOffTitle: 'Festplatten-Bildcache ist aus',
+    diskCacheOffDetail:
+      'Setze CACHE_DIR, um proxied Thumbnails und Vorschauen dauerhaft über Neustarts hinweg zu cachen.',
+    diskCacheTitle: (entries: number, usedMb: string, maxMb: string) =>
+      `${entries} ${entries === 1 ? 'Bild' : 'Bilder'} im Festplatten-Cache (${usedMb} / ${maxMb} MB)`,
+    diskCacheDetail: (hits: number, misses: number) =>
+      hits + misses > 0
+        ? `${Math.round((hits / (hits + misses)) * 100)} % Trefferquote (${hits} Treffer, ${misses} Misses). Wird beim Neu laden zusammen mit dem Arbeitsspeicher-Cache geleert.`
+        : 'Thumbnails und Vorschauen auf der Festplatte gecacht. Wird beim Neu laden zusammen mit dem Arbeitsspeicher-Cache geleert.',
     clearing: 'Wird neu geladen…',
     clearCache: 'Neu laden',
     clearCacheSuccess: 'Cache geleert und Konfiguration neu geladen.',

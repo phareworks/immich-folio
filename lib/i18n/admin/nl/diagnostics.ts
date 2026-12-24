@@ -115,6 +115,15 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     cacheTitle: (n: number) => `Geheugencache bevat ${n} ${n === 1 ? 'item' : 'items'}`,
     cacheDetail:
       'Albumlijsten en fotometadata uit Immich. Herladen leegt de cache en leest de configuratie opnieuw in; de volgende paginaweergaven zijn trager, verder niets.',
+    diskCacheOffTitle: 'Schijfcache voor afbeeldingen staat uit',
+    diskCacheOffDetail:
+      'Stel CACHE_DIR in om miniaturen en voorvertoningen op schijf te bewaren na herstarts.',
+    diskCacheTitle: (entries: number, usedMb: string, maxMb: string) =>
+      `${entries} ${entries === 1 ? 'afbeelding' : 'afbeeldingen'} in schijfcache (${usedMb} / ${maxMb} MB)`,
+    diskCacheDetail: (hits: number, misses: number) =>
+      hits + misses > 0
+        ? `${Math.round((hits / (hits + misses)) * 100)}% trefferpercentage (${hits} hits, ${misses} misses). Wordt samen met de geheugencache geleegd bij herladen.`
+        : 'Miniaturen en voorvertoningen opgeslagen op schijf. Wordt samen met de geheugencache geleegd bij herladen.',
     clearing: 'Herladen…',
     clearCache: 'Herladen',
     clearCacheSuccess: 'Cache geleegd en configuratie herladen.',

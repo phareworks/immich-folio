@@ -106,6 +106,15 @@ export const diagnostics = {
     cacheTitle: (n: number) => `メモリキャッシュに ${n}件保存中`,
     cacheDetail:
       'Immich のアルバム一覧と写真メタデータです。再読み込みするとキャッシュを消去し設定を読み直します（次の表示のみ少し遅くなります）。',
+    diskCacheOffTitle: 'ディスク画像キャッシュは無効です',
+    diskCacheOffDetail:
+      'CACHE_DIR を設定すると、サムネイルとプレビューを再起動後もディスクに保持できます。',
+    diskCacheTitle: (entries: number, usedMb: string, maxMb: string) =>
+      `ディスクキャッシュに ${entries}件保存中 (${usedMb} / ${maxMb} MB)`,
+    diskCacheDetail: (hits: number, misses: number) =>
+      hits + misses > 0
+        ? `ヒット率 ${Math.round((hits / (hits + misses)) * 100)}% (${hits} ヒット, ${misses} ミス)。再読み込み時にメモリキャッシュと一緒に消去されます。`
+        : 'サムネイルとプレビューをディスクに保存します。再読み込み時にメモリキャッシュと一緒に消去されます。',
     clearing: '再読み込み中…',
     clearCache: '再読み込み',
     clearCacheSuccess: 'キャッシュを消去し、設定を再読み込みしました。',

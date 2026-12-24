@@ -103,6 +103,14 @@ export const diagnostics = {
     cacheTitle: (n: number) => `内存缓存中有 ${n} 项`,
     cacheDetail:
       '来自 Immich 的相册列表和照片元数据。重新加载会清空缓存并重读配置（仅下次访问稍慢）。',
+    diskCacheOffTitle: '磁盘图片缓存已关闭',
+    diskCacheOffDetail: '设置 CACHE_DIR 可在重启后将缩略图和预览图持久化缓存在磁盘上。',
+    diskCacheTitle: (entries: number, usedMb: string, maxMb: string) =>
+      `磁盘缓存中有 ${entries} 张图片 (${usedMb} / ${maxMb} MB)`,
+    diskCacheDetail: (hits: number, misses: number) =>
+      hits + misses > 0
+        ? `命中率 ${Math.round((hits / (hits + misses)) * 100)}%（${hits} 次命中，${misses} 次未命中）。重新加载时会与内存缓存一并清空。`
+        : '缩略图和预览图已缓存在磁盘上。重新加载时会与内存缓存一并清空。',
     clearing: '正在重新加载…',
     clearCache: '重新加载',
     clearCacheSuccess: '缓存已清空，配置已重新加载。',

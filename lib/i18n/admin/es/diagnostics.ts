@@ -127,6 +127,15 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       `La caché en memoria contiene ${n} ${n === 1 ? 'elemento' : 'elementos'}`,
     cacheDetail:
       'Listas de álbumes y metadatos de fotos de Immich. Recargar vacía la caché y vuelve a leer la configuración; las siguientes visitas serán más lentas, nada más.',
+    diskCacheOffTitle: 'La caché de imágenes en disco está desactivada',
+    diskCacheOffDetail:
+      'Configura CACHE_DIR para conservar miniaturas y vistas previas en disco entre reinicios.',
+    diskCacheTitle: (entries: number, usedMb: string, maxMb: string) =>
+      `${entries} ${entries === 1 ? 'imagen' : 'imágenes'} en caché de disco (${usedMb} / ${maxMb} MB)`,
+    diskCacheDetail: (hits: number, misses: number) =>
+      hits + misses > 0
+        ? `${Math.round((hits / (hits + misses)) * 100)}% de aciertos (${hits} aciertos, ${misses} fallos). Se vacía junto con la caché en memoria al recargar.`
+        : 'Miniaturas y vistas previas en caché de disco. Se vacía junto con la caché en memoria al recargar.',
     clearing: 'Recargando…',
     clearCache: 'Recargar',
     clearCacheSuccess: 'Caché vaciada y configuración recargada.',
