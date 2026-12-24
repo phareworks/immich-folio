@@ -1378,6 +1378,7 @@ export default function PageBuilder() {
         return (
           <AlbumDrawer
             {...info}
+            siteUrl={siteUrl}
             showVisibility={editingAlbumAddress.type === 'standalone'}
             onClose={() => setEditingAlbumAddress(null)}
             onPickHero={setHeroPickerTarget}

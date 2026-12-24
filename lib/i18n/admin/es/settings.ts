@@ -390,7 +390,7 @@ export const settings: AdminDictionary['settings'] = {
     siteUrl: 'URL del sitio',
     /** {sitemap}: the file name sitemap.xml. */
     siteUrlHint:
-      'Necesaria para {sitemap}, el feed y los datos estructurados: se generan sin una petición, así que la dirección no se puede deducir de ella. Si la dejas vacía, el sitemap queda vacío en lugar de adivinarla.',
+      'Se usa para {sitemap}, el feed, los datos estructurados y los enlaces copiados de álbumes o pruebas. Si se deja vacía, los enlaces copiados usan la dirección actual del navegador y el sitemap queda vacío en lugar de adivinarla.',
     /** {variable}: SITE_URL; {value}: the URL it holds. */
     siteUrlFromEnv:
       'Ahora la proporciona la variable de entorno {variable} ({value}). Un valor introducido aquí tiene prioridad en cuanto se guarda.',

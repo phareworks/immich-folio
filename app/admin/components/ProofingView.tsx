@@ -18,6 +18,7 @@ import { useConfirm } from './ConfirmDialog';
 import type { AdminProofPick, AdminProofSession } from '@/lib/admin/proofing-view';
 import { rich, useAdminDictionary } from './AdminI18n';
 import AlbumPicker from './AlbumPicker';
+import { buildPublicLink } from '@/lib/admin/publicLink';
 
 type AlbumOption = Parameters<typeof AlbumPicker>[0]['albums'][number];
 
@@ -199,11 +200,13 @@ function CreateForm({ onCreated }: { onCreated: () => void }) {
 
 function SessionCard({
   session,
+  siteUrl,
   expanded,
   onToggle,
   onChanged,
 }: {
   session: AdminProofSession;
+  siteUrl?: string | null;
   expanded: boolean;
   onToggle: () => void;
   onChanged: () => void;
@@ -230,7 +233,7 @@ function SessionCard({
     session.downloadLimit != null ? String(session.downloadLimit) : '',
   );
   const [savingEdit, setSavingEdit] = useState(false);
-  const linkUrl = typeof window !== 'undefined' ? `${window.location.origin}${session.link}` : '';
+  const linkUrl = buildPublicLink(siteUrl, session.link);
 
   const copy = (kind: 'link' | 'lightroom', text: string) => {
     if (!navigator.clipboard) {
@@ -549,11 +552,14 @@ function SessionCard({
 export default function ProofingView() {
   const v = useAdminDictionary().visitors;
   const t = v.proofing;
-  const list = useAdminFetch<{ sessions: AdminProofSession[]; webhookConfigured: boolean }>(
-    '/api/admin/proofing',
-  );
+  const list = useAdminFetch<{
+    sessions: AdminProofSession[];
+    webhookConfigured: boolean;
+    siteUrl?: string | null;
+  }>('/api/admin/proofing');
   const sessions = list.data?.sessions ?? null;
   const webhookConfigured = list.data?.webhookConfigured ?? true;
+  const siteUrl = list.data?.siteUrl ?? null;
   const load = list.reload;
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -605,6 +611,7 @@ export default function ProofingView() {
           <SessionCard
             key={session.id}
             session={session}
+            siteUrl={siteUrl}
             expanded={expanded === session.id}
             onToggle={() => setExpanded((cur) => (cur === session.id ? null : session.id))}
             onChanged={load}
