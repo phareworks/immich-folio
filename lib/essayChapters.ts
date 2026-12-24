@@ -8,13 +8,33 @@ export interface EssayChapter {
 }
 
 /**
+ * Linear character scanner that strips HTML tags (and any unclosed `<` / stray
+ * `>`) without regex multi-character replacement, avoiding CodeQL
+ * `js/incomplete-multi-character-sanitization` findings.
+ */
+function stripHtmlTags(input: string): string {
+  let out = '';
+  let inTag = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === '<') {
+      inTag = true;
+    } else if (ch === '>') {
+      inTag = false;
+    } else if (!inTag) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/**
  * Turn a chapter heading into a stable, URL-safe anchor slug.
  * Uses Unicode letters/numbers so German umlauts, accented Latin, and CJK
  * headings keep readable, meaningful slugs instead of collapsing to empty.
  */
 export function slugifyChapterHeading(text: string): string {
-  return text
-    .replace(/<[^>]+>/g, '')
+  return stripHtmlTags(text)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -33,7 +53,7 @@ export function extractEssayChapters(blocks: readonly EssayBlock[]): EssayChapte
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
     if (block.type !== 'heading' || block.level > 2) continue;
-    const title = block.text.replace(/<[^>]+>/g, '').trim();
+    const title = stripHtmlTags(block.text).trim();
     if (!title) continue;
 
     const base = slugifyChapterHeading(title) || `chapter-${i + 1}`;

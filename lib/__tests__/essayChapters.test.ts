@@ -50,6 +50,17 @@ describe('extractEssayChapters', () => {
       'day-3-doha-3',
     ]);
   });
+
+  it('strips nested and malformed HTML tags without leaving angle brackets behind', () => {
+    const blocks: EssayBlock[] = [
+      { type: 'heading', level: 2, text: '<<script>alert(1)</script>Day 1 · <em>Tokyo</em>' },
+    ];
+    const [chapter] = extractEssayChapters(blocks);
+    expect(chapter.title).not.toContain('<');
+    expect(chapter.title).not.toContain('>');
+    expect(chapter.title).toContain('Day 1 · Tokyo');
+    expect(slugifyChapterHeading('<<script>Day 1 · <em>Tokyo</em>')).toBe('day-1-tokyo');
+  });
 });
 
 describe('groupChapterChips', () => {
