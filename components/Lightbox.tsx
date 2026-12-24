@@ -187,6 +187,7 @@ export function Lightbox({
   const canZoom = zoomable && zoom.enabled;
   const proofing = useProofing();
   const isFav = proofing && current ? proofing.isFavorite(current.id) : false;
+  const isProofLocked = Boolean(proofing?.session?.submitted);
   // Mount guard — createPortal needs document.body (client-only)
   const mounted = useIsClient();
 
@@ -1120,10 +1121,25 @@ export function Lightbox({
           {/* Proofing favorite button */}
           {proofing && current && (
             <button
+              type="button"
               className={`${styles.infoToggle}${isFav ? ` ${styles.favActive}` : ''}`}
+              disabled={isProofLocked}
+              aria-pressed={isFav}
               onClick={() => proofing.toggleFavorite(current.id)}
-              aria-label={isFav ? t.proofing.removeFromFavorites : t.proofing.addToFavorites}
-              title={isFav ? t.proofing.removeFromFavorites : t.proofing.addToFavorites}
+              aria-label={
+                isProofLocked
+                  ? t.proofSession.locked
+                  : isFav
+                    ? t.proofing.removeFromFavorites
+                    : t.proofing.addToFavorites
+              }
+              title={
+                isProofLocked
+                  ? t.proofSession.locked
+                  : isFav
+                    ? t.proofing.removeFromFavorites
+                    : t.proofing.addToFavorites
+              }
             >
               <IconHeart size={14} fill={isFav ? 'currentColor' : 'none'} aria-hidden="true" />
               {isFav ? t.proofing.saved : t.proofing.favorite}

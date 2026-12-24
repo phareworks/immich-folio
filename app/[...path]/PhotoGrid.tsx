@@ -91,11 +91,14 @@ interface PhotoGridProps {
    */
   downloadArchiveUrl?: string;
   /**
-   * The album's display name. Scopes the proofing favourites to this album —
-   * without it every album shares the provider's default storage key, so a
-   * selection made in one album leaks into the next.
+   * The album's display name. Legacy fallback for anonymous proofing storage.
    */
   albumName?: string;
+  /**
+   * Stable album ID used to scope anonymous proofing localStorage so two albums
+   * with the same name never share favorites (#932).
+   */
+  albumId?: string;
   /**
    * A client proofing link's session (/proof/<token>). Turns proofing on and
    * keeps the selection on the server instead of in the browser.
@@ -273,6 +276,8 @@ function PhotoGridInner({
   // not in the current view: the "selected only" filter must not renumber it.
   const albumPosition = useMemo(() => new Map(assets.map((a, i) => [a.id, i + 1])), [assets]);
 
+  const isLocked = Boolean(proofing?.session?.submitted);
+
   const gridItems = useMemo(() => {
     return displayedAssets.map((asset, index) => {
       const isFav = proofing ? proofing.isFavorite(asset.id) : false;
@@ -356,13 +361,26 @@ function PhotoGridInner({
               <button
                 type="button"
                 className="photo-grid__fav-btn"
+                disabled={isLocked}
                 aria-pressed={isFav}
                 onClick={(e) => {
                   e.stopPropagation();
                   proofing.toggleFavorite(asset.id);
                 }}
-                aria-label={isFav ? t.proofing.removeFavorite : t.proofing.addFavorite}
-                title={isFav ? t.proofing.removeFavorite : t.proofing.addFavorite}
+                aria-label={
+                  isLocked
+                    ? t.proofSession.locked
+                    : isFav
+                      ? t.proofing.removeFavorite
+                      : t.proofing.addFavorite
+                }
+                title={
+                  isLocked
+                    ? t.proofSession.locked
+                    : isFav
+                      ? t.proofing.removeFavorite
+                      : t.proofing.addFavorite
+                }
                 style={{
                   position: 'absolute',
                   top: '8px',
@@ -375,7 +393,8 @@ function PhotoGridInner({
                   justifyContent: 'center',
                   background: 'none',
                   border: 'none',
-                  cursor: 'pointer',
+                  cursor: isLocked ? 'default' : 'pointer',
+                  opacity: isLocked ? (isFav ? 0.85 : 0.35) : 1,
                   color: isFav ? 'var(--lightbox-fav)' : 'rgba(255,255,255,0.85)',
                   filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.6))',
                   padding: 0,
@@ -412,7 +431,7 @@ function PhotoGridInner({
         </FadeIn>
       );
     });
-  }, [albumPosition, displayedAssets, layout, openLightbox, proofing, t]);
+  }, [albumPosition, displayedAssets, isLocked, layout, openLightbox, proofing, t]);
 
   // Photos of this album that are selected. Not `favorites.size`: the stored set
   // can also hold a photo since removed, or a favourite from another album whose
@@ -440,6 +459,20 @@ function PhotoGridInner({
       ) : (
         <div className={`photo-grid photo-grid--${layout}`} style={gridStyle} data-lightbox-group>
           {gridItems}
+        </div>
+      )}
+
+      {proofing && !proofing.session && proofing.mergedProofCount > 0 && (
+        <div className="proofing-merge-notice" role="status" aria-live="polite">
+          <span>{t.proofing.sharedSelectionMerged(proofing.mergedProofCount)}</span>
+          <button
+            type="button"
+            className="proofing-merge-notice__dismiss"
+            onClick={proofing.dismissMergedNotice}
+            aria-label={t.proofing.closeModal}
+          >
+            &times;
+          </button>
         </div>
       )}
 
@@ -507,6 +540,7 @@ export function PhotoGrid(props: PhotoGridProps) {
     <ProofingProvider
       albumTokens={albumTokens}
       albumName={props.albumName}
+      storageId={props.albumId}
       allowMailto={props.allowMailto ?? true}
       encodedMailto={props.encodedMailto}
       downloadArchiveUrl={props.downloadArchiveUrl}

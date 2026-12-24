@@ -360,6 +360,11 @@
   color: var(--text-primary);
 }
 
+.bottomBar .infoToggle:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 /* A saved favourite. Set by class rather than inline, so a preset's own
    colour for the toggle (studio-modern's) still applies to the unsaved state —
    the inline `inherit` it used to fall back to picked up the page's near-black

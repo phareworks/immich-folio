@@ -75,6 +75,7 @@ export const nl: Dictionary = {
       'De fotobibliotheek is op dit moment niet bereikbaar. Probeer het zo opnieuw.',
     back: 'Terug naar de galerij',
     limitReached: 'Het downloadlimiet voor deze link is bereikt.',
+    preparing: 'ZIP voorbereiden…',
   },
 
   theme: {
@@ -242,6 +243,10 @@ export const nl: Dictionary = {
     downloadSelected: 'Selectie downloaden (.zip)',
     clearSelection: 'Selectie wissen',
     confirmClear: 'Alle geselecteerde favorieten wissen?',
+    confirmClearAction: 'Ja, wissen',
+    cancelClear: 'Annuleren',
+    sharedSelectionMerged: (n: number) =>
+      `${plural(n, 'foto', 'foto’s')} uit de gedeelde link toegevoegd.`,
     listEmpty: (albumName: string) => `${albumName}: geen foto’s geselecteerd.`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — Geselecteerde foto’s (${count}): ${indices}`,
@@ -273,6 +278,8 @@ export const nl: Dictionary = {
     downloadSelection: 'Selectie downloaden (.zip)',
     downloadAll: 'Alle foto’s downloaden (.zip)',
     downloadsLeft: (n: number) => `Nog ${plural(n, 'download', 'downloads')}`,
+    retrySave: 'Opnieuw opslaan',
+    savingBeforeDownload: 'Selectie wordt opgeslagen vóór het downloaden…',
   },
 
   legal: {

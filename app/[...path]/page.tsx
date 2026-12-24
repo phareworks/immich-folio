@@ -627,6 +627,7 @@ async function PathContent({ params, searchParams }: PathPageProps) {
           assets={images}
           title={result.subpage.title || result.subpage.name}
           subtitle={result.subpage.subtitle}
+          storageId={`essay:${result.subpage.slug}`}
           backLinkHref="/"
           backLinkLabel={getServerDictionary().common.backToGallery}
           footer={<SubpageFootNav prev={prevSubpage} next={nextSubpage} />}

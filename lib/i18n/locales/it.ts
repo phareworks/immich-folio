@@ -75,6 +75,7 @@ export const it: Dictionary = {
     immichUnavailable: 'La libreria fotografica non è al momento disponibile. Riprova a breve.',
     back: 'Torna alla galleria',
     limitReached: 'È stato raggiunto il limite di download per questo link.',
+    preparing: 'Preparazione ZIP…',
   },
 
   theme: {
@@ -241,6 +242,10 @@ export const it: Dictionary = {
     downloadSelected: 'Scarica selezione (.zip)',
     clearSelection: 'Svuota selezione',
     confirmClear: 'Rimuovere tutti i preferiti selezionati?',
+    confirmClearAction: 'Sì, svuota',
+    cancelClear: 'Annulla',
+    sharedSelectionMerged: (n: number) =>
+      `${n === 1 ? 'Aggiunta 1 foto' : `Aggiunte ${n} foto`} dal link condiviso.`,
     listEmpty: (albumName: string) => `${albumName}: nessuna foto selezionata.`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — Foto selezionate (${count}): ${indices}`,
@@ -271,6 +276,8 @@ export const it: Dictionary = {
     downloadSelection: 'Scarica selezione (.zip)',
     downloadAll: 'Scarica tutte le foto (.zip)',
     downloadsLeft: (n: number) => `${plural(n, 'download rimasto', 'download rimasti')}`,
+    retrySave: 'Riprova a salvare',
+    savingBeforeDownload: 'Salvataggio della selezione prima del download…',
   },
 
   legal: {

@@ -172,6 +172,16 @@ export function zoomUrl(albumId: string, assetId: string): string {
 }
 
 /**
+ * The full-resolution zoom image on a client proofing link (#932).
+ *
+ * Authorised by the session token instead of the public album allowlist so
+ * unpublished proofing albums can still offer 1:1 sharpness zoom.
+ */
+export function proofZoomUrl(token: string, assetId: string): string {
+  return `/api/proof/${encodeURIComponent(token)}/zoom/${encodeAssetId(assetId)}`;
+}
+
+/**
  * The endpoint that streams an album (or a selection of its assets) as a ZIP.
  *
  * Carries only the album: the route re-checks the allowlist, the `download`

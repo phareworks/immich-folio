@@ -77,6 +77,7 @@ export const fr: Dictionary = {
       'La photothèque est momentanément indisponible. Veuillez réessayer dans un instant.',
     back: 'Retour à la galerie',
     limitReached: 'La limite de téléchargements de ce lien est atteinte.',
+    preparing: 'Préparation du ZIP…',
   },
 
   theme: {
@@ -244,6 +245,10 @@ export const fr: Dictionary = {
     downloadSelected: 'Télécharger la sélection (.zip)',
     clearSelection: 'Vider la sélection',
     confirmClear: 'Retirer tous les favoris sélectionnés ?',
+    confirmClearAction: 'Oui, tout effacer',
+    cancelClear: 'Annuler',
+    sharedSelectionMerged: (n: number) =>
+      `${plural(n, 'photo ajoutée', 'photos ajoutées')} depuis le lien partagé.`,
     listEmpty: (albumName: string) => `${albumName} : aucune photo sélectionnée.`,
     listSummary: (albumName: string, count: number, indices: string) =>
       `${albumName} — Photos sélectionnées (${count}) : ${indices}`,
@@ -276,6 +281,8 @@ export const fr: Dictionary = {
     downloadAll: 'Télécharger toutes les photos (.zip)',
     downloadsLeft: (n: number) =>
       `${plural(n, 'téléchargement restant', 'téléchargements restants')}`,
+    retrySave: 'Réessayer l’enregistrement',
+    savingBeforeDownload: 'Enregistrement de la sélection avant le téléchargement…',
   },
 
   legal: {

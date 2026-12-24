@@ -159,6 +159,22 @@ const GATED: { name: string; call: () => Promise<Response> }[] = [
       ),
   },
   {
+    name: 'GET /api/proof/[token]/status',
+    call: async () =>
+      (await import('../proof/[token]/status/route')).GET(
+        request('/api/proof/tok/status') as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
+    name: 'GET /api/proof/[token]/zoom/[id]',
+    call: async () =>
+      (await import('../proof/[token]/zoom/[id]/route')).GET(
+        request('/api/proof/tok/zoom/asset-1') as never,
+        { params: Promise.resolve({ token: 'tok', id: 'asset-1' }) } as never,
+      ),
+  },
+  {
     // Writes visitor-chosen paths into content/analytics.json. It used to be
     // OPEN "to count the gate", but the layout mounts no tracker on the gate.
     name: 'POST /api/analytics/track',
