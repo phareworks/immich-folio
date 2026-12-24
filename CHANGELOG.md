@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases up to and including v0.9.2 are documented in the
 [GitHub releases](https://github.com/phareworks/immich-folio/releases).
 
+## [0.25.0] — 2026-12-24
+
+### Added
+
+- **Interactive 3-step Travel Journal Assistant & Unlisted Journals**
+  ([#998](https://github.com/phareworks/immich-folio/pull/998)). Turn large
+  vacation albums into structured photo essays with automatic route & stop
+  clustering, smart metro/transit consolidation, an interactive Leaflet route
+  map, Highlights budget presets (_Compact_ / _Balanced_ / _Rich_), a burst-aware
+  Loupe with sibling navigation, an inline story-only Cover Picker, sticky
+  chapter jump chips with automatic same-place day-range merging, direct
+  `?photo=<token>` Lightbox sharing in journal entries, and `hidden: true`
+  unlisted journal entries (`noindex`, direct-link only).
+- **Japanese (`ja`) & Simplified Chinese (`zh-CN`) interface languages**
+  ([#994](https://github.com/phareworks/immich-folio/pull/994), closes
+  [#966](https://github.com/phareworks/immich-folio/issues/966)). Full visitor
+  gallery and admin panel translations, bringing Immich Folio to 8 supported
+  languages.
+- **Immich 4.0 compatibility, Ultra HDR scrub, cursor pagination & Doctor
+  checks** ([#1000](https://github.com/phareworks/immich-folio/pull/1000),
+  closes [#999](https://github.com/phareworks/immich-folio/issues/999)).
+  Support for Immich v4 API endpoints, cursor-based asset pagination, Ultra HDR
+  metadata scrubbing, and updated Admin Doctor diagnostics.
+- **Public Site URL for copied album & proofing links**
+  ([#1002](https://github.com/phareworks/immich-folio/pull/1002), closes
+  [#922](https://github.com/phareworks/immich-folio/issues/922)). Suggested by
+  [@Dracco61](https://github.com/Dracco61). Copied links in Admin Proofing and
+  `AlbumDrawer` now use the configured `Site URL` (`Settings › SEO` or
+  `SITE_URL`) with automatic fallback to the current browser origin, plus
+  updated SEO hint text across all 8 admin languages.
+
+### Changed
+
+- **Admin UX pattern parity & PagePanel draft persistence**
+  ([#995](https://github.com/phareworks/immich-folio/pull/995),
+  [#996](https://github.com/phareworks/immich-folio/pull/996), closes
+  [#930](https://github.com/phareworks/immich-folio/issues/930),
+  [#931](https://github.com/phareworks/immich-folio/issues/931)). Preserved
+  unsaved `PagePanel` edits across tabs with unified `SaveBar` / `⌘S`,
+  standardized `adminMutate()` error handling, `ConfirmDialog`, focus traps,
+  ARIA attributes, and drag-and-drop parity.
+- **Visitor gallery polish**
+  ([#997](https://github.com/phareworks/immich-folio/pull/997), closes
+  [#933](https://github.com/phareworks/immich-folio/issues/933)). Essay
+  deep-links and keyboard access, Lightbox edge cases, wayfinding,
+  `PasswordGate` refinements, and `MapView` empty state.
+- **Dependencies**
+  ([#987](https://github.com/phareworks/immich-folio/pull/987),
+  [#988](https://github.com/phareworks/immich-folio/pull/988),
+  [#989](https://github.com/phareworks/immich-folio/pull/989),
+  [#992](https://github.com/phareworks/immich-folio/pull/992),
+  [#993](https://github.com/phareworks/immich-folio/pull/993)). Updated Next.js
+  to 16.5.3, `js-yaml` to 4.3.3, `@playwright/test` to 1.66.1, `@types/react` to
+  19.3.4, and `eslint-config-prettier` to 10.2.0.
+
+### Fixed
+
+- **Client proofing & ZIP download UX**
+  ([#1003](https://github.com/phareworks/immich-folio/pull/1003), closes
+  [#932](https://github.com/phareworks/immich-folio/issues/932)). Disabled heart
+  buttons in `PhotoGrid`, `Lightbox`, and `EssayView` once submitted; enabled
+  1:1 sharpness zoom on `/proof/[token]` via token-authorized
+  `/api/proof/[token]/zoom/[id]`; added save-error retry buttons and
+  unsaved-download explanation in `ProofSessionControls`; replaced optimistic
+  `downloadsRemaining` decrements with server-confirmed
+  `/api/proof/[token]/status`; added preparing state & 4.5s double-click
+  cooldown for ZIP downloads; replaced `window.confirm()` with inline two-step
+  confirmation; scoped anonymous `localStorage` by album/essay ID with safe
+  one-time migration; and added a dismissible notice when merging shared
+  `?proof=` links.
+
 ## [0.24.0] — 2026-12-13
 
 ### Added

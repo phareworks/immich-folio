@@ -68,7 +68,7 @@ export function renderShowbookHtml(
       <div class="cover-left">
         <div class="cover-top">
           <div class="cover-brand"><span class="dot dot--lg"></span>${escapeHtml(c.runningBrand)}</div>
-          <div class="cover-ver">V0.24.0</div>
+          <div class="cover-ver">V0.25.0</div>
         </div>
         <div class="cover-center">
           <div class="kicker"><span class="dot"></span>${escapeHtml(c.cover.kicker)}</div>

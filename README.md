@@ -17,7 +17,7 @@ A self-hosted portfolio powered by [Immich](https://immich.app). It acts as a **
   <img src="docs/assets/architecture-reverse-proxy.png" width="100%" alt="How Immich Folio works: visitors reach the public portfolio over the internet while Immich Folio talks to your private Immich server on the local network only" />
 </p>
 
-**Latest: v0.24.0** — opt-in MapLibre 3D globe map (contributed by [@fsx8](https://github.com/fsx8)), Journal Studio v2, 6 3D album cover styles & 2 new presets (_Atelier_ & _Darkroom_), living-room slideshow, offline QR share dialog, and a major Admin UX, light/dark contrast & security overhaul. → [Release notes](https://github.com/phareworks/immich-folio/releases/latest)
+**Latest: v0.25.0** — interactive 3-step Travel Journal Assistant with unlisted stories & chapter jump chips, Japanese (`ja`) & Simplified Chinese (`zh-CN`), Immich 4.0 compatibility, Site URL support for copied links (thanks [@Dracco61](https://github.com/Dracco61)), and a complete Admin, Visitor & Client Proofing UX polish pass. → [Release notes](https://github.com/phareworks/immich-folio/releases/latest)
 
 ## Features
 
