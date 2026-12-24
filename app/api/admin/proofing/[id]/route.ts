@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAdmin';
-import { picksFor, toAdminSession } from '@/lib/admin/proofing-view';
+import { loadAlbums, picksFor, toAdminSession } from '@/lib/admin/proofing-view';
+import { getConfig } from '@/lib/config';
 import { immich } from '@/lib/immich';
 import {
   deleteSession,
   getSessionById,
   ProofError,
+  sessionAlbumIds,
   sessionPatchSchema,
   updateSession,
 } from '@/lib/proofSessions';
@@ -17,10 +19,13 @@ export const GET = withAdmin(async (_request: NextRequest, { params }: Context) 
   const { id } = await params;
   const session = await getSessionById(id);
   if (!session) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  const album = await immich.getProofingAlbum(session.albumId).catch(() => null);
+  const [albums, merged] = await Promise.all([
+    loadAlbums(sessionAlbumIds(session)),
+    immich.getProofingSessionAlbum(session).catch(() => null),
+  ]);
   return NextResponse.json({
-    session: toAdminSession(session, album),
-    picks: picksFor(session, album),
+    session: toAdminSession(session, albums),
+    picks: picksFor(session, merged?.album ?? null),
   });
 });
 
@@ -34,10 +39,27 @@ export const PATCH = withAdmin(async (request: NextRequest, { params }: Context)
       { status: 400 },
     );
   }
+  if (
+    getConfig().proofing?.allowGuestUploads !== true &&
+    parsed.data.contributorAlbums?.some((c) => Boolean(c.shareKey || c.shareSlug))
+  ) {
+    return NextResponse.json(
+      { error: 'Guest uploads are disabled in site settings.' },
+      { status: 403 },
+    );
+  }
+  const existing = await getSessionById(id);
+  if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (parsed.data.contributorAlbums?.some((c) => c.albumId === existing.albumId)) {
+    return NextResponse.json(
+      { error: 'Contributor upload album must be separate from the primary album.' },
+      { status: 400 },
+    );
+  }
   try {
     const session = await updateSession(id, parsed.data);
-    const album = await immich.getProofingAlbum(session.albumId).catch(() => null);
-    return NextResponse.json({ session: toAdminSession(session, album) });
+    const albums = await loadAlbums(sessionAlbumIds(session));
+    return NextResponse.json({ session: toAdminSession(session, albums) });
   } catch (err) {
     if (err instanceof ProofError)
       return NextResponse.json({ error: err.message }, { status: 404 });

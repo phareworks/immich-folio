@@ -142,6 +142,9 @@ export const settings: AdminDictionary['settings'] = {
     proofingEmailPlaceholder: 'Por defecto, el correo de contacto del pie de página',
     proofingEmailHint:
       'A dónde envía una selección el botón «Enviar correo al fotógrafo». Si está vacío, se usa el correo de contacto del pie de página; si no hay ninguno, el botón se oculta.',
+    proofingGuestUploads: 'Subidas de invitados',
+    proofingGuestUploadsDesc:
+      'Permite a los invitados de prueba subir sus fotos a álbumes compartidos de Immich separados (desactivado por defecto)',
 
     privacyGroup: 'Qué saben de ti los visitantes',
     privacyGroupDesc: 'Qué revela cada foto y qué se cuenta de una visita.',

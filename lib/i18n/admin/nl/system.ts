@@ -29,6 +29,9 @@ export const system: AdminDictionary['system'] = {
         'Alleen waar fotozoom aanstaat (in de instellingen, op de pagina of het album) en de foto een bron op volledige resolutie heeft.',
       shortcutZoomReset:
         'Terug naar de hele foto. Esc doet hetzelfde voordat de viewer wordt gesloten.',
+      shortcutBookVote: 'Alleen binnen een klantselectie (/proof/<token>).',
+      shortcutNeedsEdit: 'Alleen binnen een klantselectie (/proof/<token>).',
+      shortcutComment: 'Alleen binnen een klantselectie (/proof/<token>).',
     },
     diagnostics: 'Diagnose',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */

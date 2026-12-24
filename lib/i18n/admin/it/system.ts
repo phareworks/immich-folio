@@ -30,6 +30,9 @@ export const system: AdminDictionary['system'] = {
         'Solo dove lo zoom è attivo (impostazioni, pagina o album) e la foto ha una sorgente a risoluzione piena.',
       shortcutZoomReset:
         'Torna alla foto intera. Esc fa lo stesso, prima di chiudere il visualizzatore.',
+      shortcutBookVote: 'Solo all’interno di una sessione di selezione cliente (/proof/<token>).',
+      shortcutNeedsEdit: 'Solo all’interno di una sessione di selezione cliente (/proof/<token>).',
+      shortcutComment: 'Solo all’interno di una sessione di selezione cliente (/proof/<token>).',
     },
     diagnostics: 'Diagnostica',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */

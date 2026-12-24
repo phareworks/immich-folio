@@ -15,6 +15,9 @@ export const system = {
       shortcutDownload: '仅对在“页面 › 相册详情”中启用了原图下载的相册显示。',
       shortcutZoom: '仅在启用缩放（设置、页面或相册）且照片具有原图来源时可用。',
       shortcutZoomReset: '恢复适应屏幕。按 Esc 也会在关闭查看器前先恢复适应屏幕。',
+      shortcutBookVote: '仅在客户选片会话（/proof/<token>）内可用。',
+      shortcutNeedsEdit: '仅在客户选片会话（/proof/<token>）内可用。',
+      shortcutComment: '仅在客户选片会话（/proof/<token>）内可用。',
     },
     diagnostics: '诊断',
     diagnosticsIntro:

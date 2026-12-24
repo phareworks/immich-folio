@@ -107,6 +107,9 @@ describe('lightboxActionFor', () => {
       ['s', 'S'],
       ['c', 'C'],
       ['d', 'D'],
+      ['b', 'B'],
+      ['e', 'E'],
+      ['n', 'N'],
     ]) {
       expect(lightboxActionFor(lower), lower).not.toBeNull();
       expect(lightboxActionFor(upper), upper).toBe(lightboxActionFor(lower));

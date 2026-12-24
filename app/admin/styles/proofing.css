@@ -1,13 +1,60 @@
 /* The client proofing view (Admin → Proofing). Builds on the analytics panels. */
 
+.proofing-create {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.proofing-create .analytics-section-title {
+  margin-bottom: 0;
+}
+
+.proofing-create-primary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
 .proofing-create-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 0 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.proofing-create-primary .admin-field,
+.proofing-create-grid .admin-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.proofing-create-primary .admin-field input,
+.proofing-create-grid .admin-field input,
+.proofing-create-grid .admin-field select {
+  min-height: 41px;
+}
+
+@media (max-width: 960px) {
+  .proofing-create-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .proofing-create-primary,
+  .proofing-create-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .proofing-album-trigger {
   width: 100%;
+  min-height: 41px;
+  display: flex;
+  align-items: center;
   text-align: left;
   padding: 0.6rem 0.75rem;
   background: var(--admin-bg-input);
@@ -15,7 +62,7 @@
   border-radius: 6px;
   color: var(--admin-text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -27,11 +74,31 @@
   cursor: not-allowed;
 }
 
+.proofing-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--admin-border);
+}
+
 .proofing-edit-form {
-  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
   border: 1px solid var(--admin-border);
   border-radius: 8px;
   background: var(--admin-bg-elevated);
+}
+
+.proofing-edit-form .proofing-card-actions {
+  margin-top: 0.25rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--admin-border);
+  justify-content: flex-end;
 }
 
 .proofing-card-head {
@@ -117,4 +184,173 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.proofing-pick-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.proofing-pick-tag {
+  font-size: 0.65rem;
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+  border: 1px solid var(--admin-border);
+  color: var(--admin-text-secondary);
+}
+
+.proofing-pick-tag--agreed {
+  border-color: var(--admin-success);
+  color: var(--admin-success);
+}
+
+.proofing-pick-tag--edit {
+  border-color: var(--admin-warning);
+  color: var(--admin-warning);
+}
+
+.proofing-pick-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.proofing-contributors {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.proofing-contributors-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-bg-elevated);
+  padding: 0.65rem 0.9rem;
+}
+
+.proofing-contributors-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  padding: 0.2rem 0;
+}
+
+.proofing-contributors-summary .admin-field-label {
+  margin-bottom: 0;
+}
+
+.proofing-contributors-summary::-webkit-details-marker {
+  display: none;
+}
+
+.proofing-contributors-summary::before {
+  content: '▸';
+  font-size: 0.78rem;
+  color: var(--admin-text-secondary);
+  transition: transform 0.15s ease;
+}
+
+.proofing-contributors-details[open] .proofing-contributors-summary::before {
+  transform: rotate(90deg);
+}
+
+.proofing-contributors-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.65rem;
+}
+
+.proofing-contributors input,
+.proofing-contributors select {
+  width: 100%;
+  min-height: 41px;
+  padding: 0.6rem 0.75rem;
+  background: var(--admin-bg-input);
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  color: var(--admin-text);
+  font-size: 0.875rem;
+  transition: border-color 0.15s;
+}
+
+.proofing-contributors input:focus-visible,
+.proofing-contributors select:focus-visible {
+  outline: var(--admin-focus-ring);
+  outline-offset: 1px;
+  border-color: var(--admin-border-focus);
+}
+
+.proofing-contributor-add .admin-btn {
+  min-height: 41px;
+  white-space: nowrap;
+}
+
+.proofing-contributor-readonly-add {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(200px, 2fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .proofing-contributor-readonly-add {
+    grid-template-columns: 1fr;
+  }
+}
+
+.proofing-contributors-head {
+  display: flex;
+  flex-direction: column;
+}
+
+.proofing-contributors-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.proofing-contributor-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-bg-input);
+  font-size: 0.82rem;
+}
+
+.proofing-contributor-label {
+  font-weight: 600;
+  color: var(--admin-text);
+}
+
+.proofing-contributor-album {
+  color: var(--admin-text-secondary);
+  margin-right: auto;
+}
+
+.proofing-contributor-add {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(220px, 2fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .proofing-contributor-add {
+    grid-template-columns: 1fr;
+  }
 }

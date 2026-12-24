@@ -138,6 +138,9 @@ export const settings: AdminDictionary['settings'] = {
     proofingEmailPlaceholder: 'Par défaut, l’e-mail de contact du pied de page',
     proofingEmailHint:
       'L’adresse à laquelle « Envoyer un e-mail au photographe » envoie une sélection. À défaut, l’e-mail de contact du pied de page est utilisé ; si aucun n’est défini, le bouton est masqué.',
+    proofingGuestUploads: 'Envois d’invités',
+    proofingGuestUploadsDesc:
+      'Autoriser les invités à déposer leurs propres photos via des liens partagés Immich dans des albums séparés (désactivé par défaut)',
 
     privacyGroup: 'Ce que les visiteurs apprennent sur vous',
     privacyGroupDesc: 'Ce que révèle chaque photo, et ce qui est compté lors d’une visite.',

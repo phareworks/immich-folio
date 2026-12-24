@@ -86,6 +86,7 @@ export interface Settings {
   proofing?: {
     enabled?: boolean;
     allowMailto?: boolean;
+    allowGuestUploads?: boolean;
     email?: string;
   };
   watermark?: {

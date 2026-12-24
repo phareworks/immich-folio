@@ -3,20 +3,28 @@ import { withAdmin } from '@/lib/admin/withAdmin';
 import { loadAlbums, toAdminSession } from '@/lib/admin/proofing-view';
 import { getConfigOrNull } from '@/lib/config';
 import { immich } from '@/lib/immich';
-import { createSession, listSessions, ProofError, sessionInputSchema } from '@/lib/proofSessions';
+import {
+  createSession,
+  listSessions,
+  ProofError,
+  sessionAlbumIds,
+  sessionInputSchema,
+} from '@/lib/proofSessions';
 import { webhookUrl } from '@/lib/proofWebhook';
 
 /** GET: every proofing link, newest first. */
 export const GET = withAdmin(async () => {
   const sessions = await listSessions();
-  const albums = await loadAlbums(sessions.map((s) => s.albumId));
+  const albums = await loadAlbums(sessions.flatMap((s) => sessionAlbumIds(s)));
   const list = sessions
-    .map((s) => toAdminSession(s, albums.get(s.albumId) ?? null))
+    .map((s) => toAdminSession(s, albums))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const config = getConfigOrNull();
   return NextResponse.json({
     sessions: list,
     webhookConfigured: webhookUrl() !== null,
-    siteUrl: getConfigOrNull()?.siteUrl || null,
+    guestUploadsEnabled: config?.proofing?.allowGuestUploads === true,
+    siteUrl: config?.siteUrl || null,
   });
 });
 
@@ -30,6 +38,23 @@ export const POST = withAdmin(async (request: NextRequest) => {
     );
   }
 
+  if (
+    getConfigOrNull()?.proofing?.allowGuestUploads !== true &&
+    parsed.data.contributorAlbums?.some((c) => Boolean(c.shareKey || c.shareSlug))
+  ) {
+    return NextResponse.json(
+      { error: 'Guest uploads are disabled in site settings.' },
+      { status: 403 },
+    );
+  }
+
+  if (parsed.data.contributorAlbums?.some((c) => c.albumId === parsed.data.albumId)) {
+    return NextResponse.json(
+      { error: 'Contributor upload album must be separate from the primary album.' },
+      { status: 400 },
+    );
+  }
+
   // Refuse a link to an album Immich does not have, rather than hand out a 404.
   const album = await immich.getProofingAlbum(parsed.data.albumId).catch(() => null);
   if (!album) {
@@ -38,7 +63,8 @@ export const POST = withAdmin(async (request: NextRequest) => {
 
   try {
     const session = await createSession(parsed.data);
-    return NextResponse.json({ session: toAdminSession(session, album) }, { status: 201 });
+    const albums = await loadAlbums(sessionAlbumIds(session));
+    return NextResponse.json({ session: toAdminSession(session, albums) }, { status: 201 });
   } catch (err) {
     if (err instanceof ProofError) {
       return NextResponse.json({ error: err.message }, { status: 409 });

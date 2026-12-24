@@ -124,6 +124,9 @@ export const settings = {
     proofingEmailPlaceholder: '既定ではフッターの連絡先メールを使用',
     proofingEmailHint:
       '「写真家にメールを送る」の宛先です。未設定時はフッターのメールを使い、どちらもない場合はボタンを隠します。',
+    proofingGuestUploads: 'ゲストアップロード',
+    proofingGuestUploadsDesc:
+      'ゲストが別の Immich 共有リンクアルバムへ写真をアップロードできるようにします（既定ではオフ）',
 
     privacyGroup: '訪問者に公開する情報',
     privacyGroupDesc: '各写真で公開するメタデータと、アクセス数の計測を設定します。',

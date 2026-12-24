@@ -16,27 +16,6 @@ import { IconHeart } from './Icons';
 
 const DOWNLOAD_COOLDOWN_MS = 4500;
 const DOWNLOAD_STATUS_POLL_MS = 1500;
-
-const barStyle: React.CSSProperties = {
-  position: 'fixed',
-  bottom: '24px',
-  right: '24px',
-  left: 'auto',
-  zIndex: 990,
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: '12px',
-  padding: '8px 16px',
-  borderRadius: 'var(--radius-lg)',
-  background: 'var(--bg-card, #1e1e1e)',
-  color: 'var(--text-primary, #ffffff)',
-  border: '1px solid var(--border-subtle, rgba(255,255,255,0.15))',
-  boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
-  backdropFilter: 'blur(8px)',
-  maxWidth: 'calc(100vw - 32px)',
-};
-
 const primaryButton: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -85,7 +64,12 @@ export function ProofSessionControls() {
 
   if (!proofing?.session) return null;
   const { session, isFilterActive, setIsFilterActive, getSelectedTokens } = proofing;
-  const count = getSelectedTokens().length;
+  const selectedTokens = getSelectedTokens();
+  const count = selectedTokens.length;
+  const agreedCount = session.collaborative
+    ? selectedTokens.filter((tok) => session.isAgreed(tok)).length
+    : 0;
+  const needsEditCount = session.needsEditSet.size;
   const p = t.proofSession;
 
   const status =
@@ -141,19 +125,18 @@ export function ProofSessionControls() {
 
   return (
     <>
-      <div className="proofing-sticky-bar proof-session-bar" style={barStyle}>
+      <div className="proofing-sticky-bar proof-session-bar">
         {(count > 0 || isFilterActive) && (
           <button
             type="button"
+            className="proof-session-bar__filter"
             onClick={() => setIsFilterActive((prev) => !prev)}
             aria-pressed={isFilterActive}
             style={{
               background: isFilterActive ? 'var(--accent, #e60012)' : 'var(--bg-card-hover)',
               color: isFilterActive ? 'var(--on-accent, #fff)' : 'var(--text-primary)',
               border: 'none',
-              padding: '6px 14px',
               borderRadius: 'var(--radius-md)',
-              fontSize: '0.85rem',
               fontWeight: 500,
               cursor: 'pointer',
             }}
@@ -174,6 +157,7 @@ export function ProofSessionControls() {
           </button>
         )}
         <span
+          className="proof-session-bar__status"
           role="status"
           aria-live="polite"
           style={{
@@ -205,12 +189,12 @@ export function ProofSessionControls() {
         )}
         <button
           type="button"
+          className="proof-session-bar__review"
           onClick={() => setOpen(true)}
           style={{
             background: 'none',
             border: 'none',
             color: 'inherit',
-            fontSize: '0.85rem',
             fontWeight: 600,
             cursor: 'pointer',
             textDecoration: 'underline',
@@ -289,6 +273,26 @@ export function ProofSessionControls() {
             <p style={{ fontSize: '0.9rem', opacity: 0.85, marginBottom: '1rem' }}>
               {session.submitted ? p.submitted : count === 0 ? p.empty : p.confirmSubmit(count)}
             </p>
+
+            {(session.collaborative || needsEditCount > 0) && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '0.5rem 1rem',
+                  fontSize: '0.8rem',
+                  opacity: 0.85,
+                  marginBottom: '1rem',
+                  padding: '0.6rem 0.75rem',
+                  borderRadius: 'var(--radius-sm, 6px)',
+                  background: 'var(--bg-card-hover)',
+                }}
+              >
+                <span>{p.statInBook(count)}</span>
+                {session.collaborative && <span>{p.statAgreed(agreedCount)}</span>}
+                {needsEditCount > 0 && <span>{p.statNeedsEdit(needsEditCount)}</span>}
+              </div>
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {!session.submitted && (

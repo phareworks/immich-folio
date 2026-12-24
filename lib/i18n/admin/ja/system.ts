@@ -21,6 +21,9 @@ export const system = {
       shortcutZoom:
         '設定・ページ・アルバムでズームが有効、かつ写真にフル解像度ソースがある場合のみ表示されます。',
       shortcutZoomReset: '全体表示に戻します。Esc キーもビューアを閉じる前に同じ動作をします。',
+      shortcutBookVote: 'クライアントのプルーフィングセッション（/proof/<token>）内のみ有効。',
+      shortcutNeedsEdit: 'クライアントのプルーフィングセッション（/proof/<token>）内のみ有効。',
+      shortcutComment: 'クライアントのプルーフィングセッション（/proof/<token>）内のみ有効。',
     },
     diagnostics: '診断',
     diagnosticsIntro:

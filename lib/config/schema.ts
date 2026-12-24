@@ -306,6 +306,7 @@ export interface AppConfig {
   proofing: {
     enabled: boolean;
     allowMailto: boolean;
+    allowGuestUploads: boolean;
     /**
      * Effective "email to photographer" recipient: `proofing.email` from
      * settings when set, otherwise the footer contact email. Undefined means
@@ -549,6 +550,7 @@ export interface SettingsYaml {
   proofing?: {
     enabled?: boolean;
     allowMailto?: boolean;
+    allowGuestUploads?: boolean;
     /** Overrides the footer contact email as the proofing recipient. */
     email?: string;
   };

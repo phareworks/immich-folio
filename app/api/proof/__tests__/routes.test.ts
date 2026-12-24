@@ -11,22 +11,72 @@ import { NextRequest } from 'next/server';
  */
 
 vi.mock('@/lib/config', () => ({
-  getConfig: vi.fn(() => ({ siteUrl: null })),
+  getConfig: vi.fn(() => ({
+    siteUrl: null,
+    proofing: { enabled: true, allowMailto: true, allowGuestUploads: true },
+  })),
   getConfigOrNull: vi.fn(() => null),
 }));
 vi.mock('@/lib/tokens', () => ({
   decodeAssetId: vi.fn((token: string) => (token.startsWith('tok-') ? token.slice(4) : null)),
+  encodeAssetId: vi.fn((id: string) => `tok-${id}`),
 }));
-vi.mock('@/lib/immich', () => ({
-  immich: { getProofingAlbum: vi.fn() },
-  ImmichUnavailableError: class ImmichUnavailableError extends Error {},
+vi.mock('@/lib/immich', () => {
+  const getProofingAlbum = vi.fn();
+  return {
+    immich: {
+      getProofingAlbum,
+      invalidateProofingAlbum: vi.fn(),
+      getProofingSessionAlbum: vi.fn(async (session: { albumId: string }) => {
+        const album = await getProofingAlbum(session.albumId);
+        return album ? { album, sourceByAssetId: new Map() } : null;
+      }),
+    },
+    ImmichUnavailableError: class ImmichUnavailableError extends Error {},
+  };
+});
+vi.mock('@/lib/proofUpload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/proofUpload')>()),
+  uploadFileViaShareLink: vi.fn(),
+}));
+vi.mock('@/lib/publishedAssets', () => ({
+  markPublishedAsset: vi.fn(),
 }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: vi.fn(() => ({ success: true, resetAt: 0 })),
   getClientIp: vi.fn(() => '127.0.0.1'),
   retryAfterSeconds: vi.fn(() => 60),
 }));
-vi.mock('@/lib/auth', () => ({ siteLockResponse: vi.fn(() => null) }));
+vi.mock('@/lib/auth', () => ({
+  siteLockResponse: vi.fn(() => null),
+  getProofReviewerFromRequest: vi.fn(
+    (session: { clientName: string; reviewers?: string[] }, req: Request) => {
+      const cookie = req.headers.get('cookie') ?? '';
+      const m = /test_reviewer=([^;]+)/.exec(cookie);
+      if (m) return decodeURIComponent(m[1]);
+      return session.reviewers?.length ? null : session.clientName;
+    },
+  ),
+  authenticateProofReviewer: vi.fn(
+    async (
+      session: { clientName: string; reviewers?: string[]; passwordHash?: string },
+      reviewer?: string,
+      password?: string,
+    ) => {
+      if (session.passwordHash && password !== '1234') return null;
+      if (session.reviewers?.length) {
+        if (!reviewer || !session.reviewers.includes(reviewer)) return null;
+        return { cookie: `test_reviewer=${encodeURIComponent(reviewer)}; HttpOnly`, reviewer };
+      }
+      return {
+        cookie: `test_reviewer=${encodeURIComponent(session.clientName)}; HttpOnly`,
+        reviewer: session.clientName,
+      };
+    },
+  ),
+  clearProofReviewerCookie: vi.fn(() => 'test_reviewer=; Max-Age=0; HttpOnly'),
+  isHttpsRequest: vi.fn(() => true),
+}));
 vi.mock('@/lib/proofWebhook', () => ({ notifySubmitted: vi.fn(async () => {}) }));
 vi.mock('@/lib/zipArchive', () => ({
   withArchiveSlot: vi.fn(
@@ -43,12 +93,23 @@ vi.mock('@/lib/zipArchive', () => ({
 import { PUT } from '../[token]/selection/route';
 import { POST } from '../[token]/submit/route';
 import { GET } from '../[token]/archive/route';
+import { POST as authPost, DELETE as authDelete } from '../[token]/auth/route';
+import { PATCH as assetPatch } from '../[token]/asset/route';
+import { GET as stateGet } from '../[token]/state/route';
+import { POST as uploadPost } from '../[token]/upload/route';
 import { immich } from '@/lib/immich';
+import { getConfig } from '@/lib/config';
+import { uploadFileViaShareLink } from '@/lib/proofUpload';
+import { markPublishedAsset } from '@/lib/publishedAssets';
 import { notifySubmitted } from '@/lib/proofWebhook';
 import { siteLockResponse } from '@/lib/auth';
 import { createSession, getSessionById, sessionInputSchema } from '@/lib/proofSessions';
 
+const mockConfig = getConfig as unknown as ReturnType<typeof vi.fn>;
 const mockAlbum = immich.getProofingAlbum as unknown as ReturnType<typeof vi.fn>;
+const mockInvalidateAlbum = immich.invalidateProofingAlbum as unknown as ReturnType<typeof vi.fn>;
+const mockUploadViaShare = uploadFileViaShareLink as unknown as ReturnType<typeof vi.fn>;
+const mockMarkPublished = markPublishedAsset as unknown as ReturnType<typeof vi.fn>;
 const mockNotify = notifySubmitted as unknown as ReturnType<typeof vi.fn>;
 const mockLock = siteLockResponse as unknown as ReturnType<typeof vi.fn>;
 
@@ -69,6 +130,11 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-proof-routes-'));
   vi.spyOn(process, 'cwd').mockReturnValue(dir);
   mockAlbum.mockResolvedValue(structuredClone(ALBUM));
+  mockConfig.mockReturnValue({
+    siteUrl: null,
+    proofing: { enabled: true, allowMailto: true, allowGuestUploads: true },
+  });
+  mockUploadViaShare.mockReset();
   mockNotify.mockClear();
   mockLock.mockReturnValue(null);
 });
@@ -193,5 +259,204 @@ describe('GET archive', () => {
     const refused = await archive(s.token, 'album');
     expect(refused.status).toBe(403);
     expect(await refused.json()).toEqual({ reason: 'limitReached' });
+  });
+});
+
+describe('collaborative auth, asset PATCH & state polling', () => {
+  it('requires reviewer auth on collaborative sessions and issues cookie via POST /auth', async () => {
+    const s = await session({ reviewers: ['Anna', 'Ben'], password: '1234' });
+
+    const unauth = await assetPatch(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/asset`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ op: 'toggleBookVote', assetToken: 'tok-a1' }),
+      }),
+      ctx(s.token),
+    );
+    expect(unauth.status).toBe(401);
+
+    const badAuth = await authPost(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/auth`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ reviewer: 'Anna', password: 'wrong' }),
+      }),
+      ctx(s.token),
+    );
+    expect(badAuth.status).toBe(401);
+
+    const okAuth = await authPost(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/auth`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ reviewer: 'Anna', password: '1234' }),
+      }),
+      ctx(s.token),
+    );
+    expect(okAuth.status).toBe(200);
+    expect(okAuth.headers.get('set-cookie')).toContain('test_reviewer=Anna');
+
+    const delAuth = await authDelete(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/auth`, { method: 'DELETE' }),
+      ctx(s.token),
+    );
+    expect(delAuth.status).toBe(200);
+    expect(delAuth.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+
+  it('attributes votes/comments from cookie, toggles needsEdit, and supports state polling', async () => {
+    const s = await session({ reviewers: ['Anna', 'Ben'] });
+
+    const voteRes = await assetPatch(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/asset`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: 'test_reviewer=Anna' },
+        body: JSON.stringify({ op: 'toggleBookVote', assetToken: 'tok-a1' }),
+      }),
+      ctx(s.token),
+    );
+    expect(voteRes.status).toBe(200);
+    const voteData = await voteRes.json();
+    expect(voteData.bookVotes).toEqual(['Anna']);
+
+    const editRes = await assetPatch(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/asset`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: 'test_reviewer=Ben' },
+        body: JSON.stringify({ op: 'toggleNeedsEdit', assetToken: 'tok-a1', value: true }),
+      }),
+      ctx(s.token),
+    );
+    expect(editRes.status).toBe(200);
+    expect((await editRes.json()).needsEdit).toBe(true);
+
+    const commentRes = await assetPatch(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/asset`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: 'test_reviewer=Ben' },
+        body: JSON.stringify({ op: 'addComment', assetToken: 'tok-a1', text: 'Crop tighter' }),
+      }),
+      ctx(s.token),
+    );
+    expect(commentRes.status).toBe(200);
+    const commentJson = await commentRes.json();
+    expect(commentJson.comments[0]).toMatchObject({ author: 'Ben', text: 'Crop tighter' });
+
+    const sameState = await stateGet(
+      new NextRequest(
+        `https://folio.example/api/proof/${s.token}/state?since=${commentJson.revision}`,
+        {
+          headers: { cookie: 'test_reviewer=Anna' },
+        },
+      ),
+      ctx(s.token),
+    );
+    expect(await sameState.json()).toEqual({ unchanged: true, revision: commentJson.revision });
+
+    const fullState = await stateGet(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/state?since=0`, {
+        headers: { cookie: 'test_reviewer=Anna' },
+      }),
+      ctx(s.token),
+    );
+    const full = await fullState.json();
+    expect(full.unchanged).toBe(false);
+    expect(full.reviewer).toBe('Anna');
+    expect(full.bookVotes['tok-a1']).toEqual(['Anna']);
+    expect(full.needsEdit).toEqual(['tok-a1']);
+  });
+});
+
+describe('POST upload', () => {
+  const INBOX_ALBUM_ID = '22222222-2222-4222-8222-222222222222';
+  const UPLOADED_ASSET_ID = '33333333-3333-4333-8333-333333333333';
+
+  function uploadRequest(token: string, cookie?: string) {
+    const form = new FormData();
+    form.set('file', new File([new Uint8Array([1, 2, 3])], 'julia.jpg', { type: 'image/jpeg' }));
+    form.set('targetId', `tok-${INBOX_ALBUM_ID}`);
+    return new NextRequest(`https://folio.example/api/proof/${token}/upload`, {
+      method: 'POST',
+      headers: cookie ? { cookie } : undefined,
+      body: form,
+    });
+  }
+
+  it('rejects uploads when no upload targets are configured (403)', async () => {
+    const s = await session();
+    const res = await uploadPost(uploadRequest(s.token), ctx(s.token));
+    expect(res.status).toBe(403);
+  });
+
+  it('proxies uploads to contributor inbox album and invalidates caches (201)', async () => {
+    mockUploadViaShare.mockResolvedValueOnce({ assetId: UPLOADED_ASSET_ID, status: 'created' });
+    const s = await session({
+      reviewers: ['Ralf', 'Julia'],
+      contributorAlbums: [
+        {
+          albumId: INBOX_ALBUM_ID,
+          label: 'Julia',
+          shareKey: 'JuliaShareKey123',
+        },
+      ],
+    });
+
+    const res = await uploadPost(uploadRequest(s.token, 'test_reviewer=Julia'), ctx(s.token));
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json).toEqual({
+      ok: true,
+      id: `tok-${UPLOADED_ASSET_ID}`,
+      status: 'created',
+    });
+    expect(mockInvalidateAlbum).toHaveBeenCalledWith(INBOX_ALBUM_ID);
+    expect(mockMarkPublished).toHaveBeenCalledWith(UPLOADED_ASSET_ID);
+  });
+
+  it('rejects uploads after session submission (409)', async () => {
+    const s = await session({
+      contributorAlbums: [
+        {
+          albumId: INBOX_ALBUM_ID,
+          label: 'Julia',
+          shareKey: 'JuliaShareKey123',
+        },
+      ],
+    });
+    await put(s.token, ['tok-a1']);
+    await submit(s.token);
+
+    const res = await uploadPost(uploadRequest(s.token), ctx(s.token));
+    expect(res.status).toBe(409);
+  });
+
+  it('blocks uploads and hides uploadTargets when guest uploads are disabled in settings (403)', async () => {
+    mockConfig.mockReturnValue({
+      siteUrl: null,
+      proofing: { enabled: true, allowMailto: true, allowGuestUploads: false },
+    });
+    const s = await session({
+      contributorAlbums: [
+        {
+          albumId: INBOX_ALBUM_ID,
+          label: 'Julia',
+          shareKey: 'JuliaShareKey123',
+        },
+      ],
+    });
+
+    const uploadRes = await uploadPost(uploadRequest(s.token), ctx(s.token));
+    expect(uploadRes.status).toBe(403);
+    expect(mockUploadViaShare).not.toHaveBeenCalled();
+
+    const stateRes = await stateGet(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/state`),
+      ctx(s.token),
+    );
+    expect(stateRes.status).toBe(200);
+    const stateJson = await stateRes.json();
+    expect(stateJson.unchanged).toBe(false);
+    expect(stateJson.uploadTargets).toEqual([]);
   });
 });

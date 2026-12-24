@@ -1,0 +1,294 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import type { PhotoItem } from '@/app/[...path]/PhotoGrid';
+import type { ClientProofCluster } from '@/lib/proofClustering';
+import { ProofClusterWorkspace } from '../[token]/ProofClusterWorkspace';
+import { Lightbox } from '@/components/Lightbox';
+import { ProofingProvider } from '@/components/ProofingContext';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
+vi.mock('next/image', () => ({
+  default: ({ src, alt }: { src: string; alt: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} />
+  ),
+}));
+
+const photo = (id: string, contributor?: string, type: 'image' | 'video' = 'image'): PhotoItem => ({
+  id,
+  type,
+  thumbUrl: `/t/${id}`,
+  previewUrl: `/p/${id}`,
+  ...(type === 'video' ? { videoUrl: `/v/${id}` } : {}),
+  exifUrl: `/e/${id}`,
+  aspectRatio: 1.5,
+  ...(contributor ? { contributor } : {}),
+});
+
+const MIXED_IMAGES: PhotoItem[] = [photo('a1'), photo('a2', 'Julia'), photo('a3', 'Julia')];
+
+const CLUSTERS: ClientProofCluster[] = [
+  {
+    id: 'doha',
+    kind: 'stage',
+    label: 'Doha',
+    country: 'Qatar',
+    startDate: '2025-06-08',
+    endDate: '2025-06-08',
+    lat: 25.28,
+    lng: 51.53,
+    coverThumbUrl: '/p/a1',
+    assetCount: 2,
+    assetTokens: ['a1', 'a2'],
+    subGroups: [
+      {
+        id: 'doha-1',
+        date: '2025-06-08',
+        dayPart: 'all-day',
+        assetTokens: ['a1', 'a2'],
+      },
+    ],
+  },
+  {
+    id: 'desert',
+    kind: 'stage',
+    label: 'Musayid',
+    country: 'Qatar',
+    startDate: '2025-06-10',
+    endDate: '2025-06-10',
+    lat: 24.99,
+    lng: 51.55,
+    coverThumbUrl: '/p/a3',
+    assetCount: 1,
+    assetTokens: ['a3'],
+    subGroups: [
+      {
+        id: 'desert-1',
+        date: '2025-06-10',
+        dayPart: 'all-day',
+        assetTokens: ['a3'],
+      },
+    ],
+  },
+];
+
+beforeEach(() => {
+  window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
+  window.history.replaceState(null, '', '/proof/test-token');
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('ProofClusterWorkspace contributor labels and source filter', () => {
+  it('hides the source filter bar when there are no contributor photos', () => {
+    render(
+      <ProofClusterWorkspace
+        albumName="Qatar 2025"
+        images={[photo('a1')]}
+        clusters={[]}
+        defaultToClusters={false}
+        showClusteringControls={false}
+        clientName="Ralf & Julia"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'test-token',
+          selected: [],
+          submitted: false,
+          download: 'none',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          reviewers: ['Ralf', 'Julia'],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+        }}
+      />,
+    );
+
+    expect(screen.queryByRole('group', { name: 'Filter by source' })).toBeNull();
+    expect(screen.queryByLabelText(/Hide videos/)).toBeNull();
+  });
+
+  it('shows contributor labels, places source filter before status filter, hides map button, and filters stages + photos', () => {
+    render(
+      <ProofClusterWorkspace
+        albumName="Qatar 2025"
+        images={MIXED_IMAGES}
+        clusters={CLUSTERS}
+        defaultToClusters
+        showClusteringControls
+        clientName="Ralf & Julia"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'test-token',
+          selected: ['a3'],
+          submitted: false,
+          download: 'none',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          reviewers: ['Ralf', 'Julia'],
+          activeReviewer: 'Ralf',
+          bookVotes: { a3: ['Ralf'] },
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+        }}
+      />,
+    );
+
+    const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
+    const statusGroup = screen.getByRole('group', { name: 'Filter photos' });
+
+    // Source filter sits above status filter in DOM order; map button is removed.
+    expect(
+      sourceGroup.compareDocumentPosition(statusGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
+
+    expect(within(sourceGroup).getByRole('button', { name: /All sources\s*3/ })).toBeTruthy();
+    expect(within(sourceGroup).getByRole('button', { name: /Main album\s*1/ })).toBeTruthy();
+    expect(within(sourceGroup).getByRole('button', { name: /Julia\s*2/ })).toBeTruthy();
+
+    // Filtering by Main album hides Musayid (only has Julia's a3).
+    fireEvent.click(within(sourceGroup).getByRole('button', { name: /Main album/ }));
+    expect(screen.getByText('Doha')).toBeTruthy();
+    expect(screen.queryByText('Musayid')).toBeNull();
+
+    // Switch to All photos view and filter by Julia + In photo book.
+    fireEvent.click(screen.getByRole('button', { name: 'All photos' }));
+    fireEvent.click(within(sourceGroup).getByRole('button', { name: /Julia/ }));
+
+    expect(screen.getAllByTitle('Uploaded by Julia')).toHaveLength(2);
+    expect(document.querySelector('img[src="/t/a1"]')).toBeNull();
+
+    fireEvent.click(within(statusGroup).getByRole('button', { name: /In photo book/ }));
+    expect(screen.getAllByTitle('Uploaded by Julia')).toHaveLength(1);
+    expect(document.querySelector('img[src="/t/a3"]')).toBeTruthy();
+  });
+
+  it('shows Hide videos checkbox when videos exist and excludes videos across views', () => {
+    const mixedWithVideo: PhotoItem[] = [
+      photo('a1'),
+      photo('a2', 'Julia', 'video'),
+      photo('a3', 'Julia'),
+    ];
+    render(
+      <ProofClusterWorkspace
+        albumName="Qatar 2025"
+        images={mixedWithVideo}
+        clusters={CLUSTERS}
+        defaultToClusters={false}
+        showClusteringControls
+        clientName="Ralf & Julia"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'test-token',
+          selected: [],
+          submitted: false,
+          download: 'none',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: false,
+          reviewers: [],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+        }}
+      />,
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: /Hide videos/ });
+    expect(document.querySelector('img[src="/t/a2"]')).toBeTruthy();
+
+    fireEvent.click(checkbox);
+    expect(document.querySelector('img[src="/t/a2"]')).toBeNull();
+    expect(document.querySelector('img[src="/t/a1"]')).toBeTruthy();
+    expect(document.querySelector('img[src="/t/a3"]')).toBeTruthy();
+
+    fireEvent.click(checkbox);
+    expect(document.querySelector('img[src="/t/a2"]')).toBeTruthy();
+  });
+});
+
+describe('Lightbox contributor badge', () => {
+  it('renders uploaded-by badge in desktop and mobile proofing bars only for contributor assets', () => {
+    render(
+      <ProofingProvider
+        albumName="Qatar 2025"
+        session={{
+          token: 'test-token',
+          selected: [],
+          submitted: false,
+          download: 'none',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          reviewers: ['Ralf', 'Julia'],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+        }}
+      >
+        <Lightbox
+          assets={[photo('a1'), photo('a2', 'Julia')]}
+          currentIndex={1}
+          onClose={() => {}}
+          onNext={() => {}}
+          onPrev={() => {}}
+        />
+      </ProofingProvider>,
+    );
+
+    expect(screen.getAllByTitle('Uploaded by Julia')).toHaveLength(2);
+
+    cleanup();
+
+    render(
+      <ProofingProvider
+        albumName="Qatar 2025"
+        session={{
+          token: 'test-token',
+          selected: [],
+          submitted: false,
+          download: 'none',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          reviewers: ['Ralf', 'Julia'],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+        }}
+      >
+        <Lightbox
+          assets={[photo('a1'), photo('a2', 'Julia')]}
+          currentIndex={0}
+          onClose={() => {}}
+          onNext={() => {}}
+          onPrev={() => {}}
+        />
+      </ProofingProvider>,
+    );
+
+    expect(screen.queryByTitle('Uploaded by Julia')).toBeNull();
+  });
+});

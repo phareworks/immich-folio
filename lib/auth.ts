@@ -89,6 +89,7 @@ import nodeFs from 'fs';
 import { parseFrontmatter } from './journal';
 import { resolveJournalFilePath } from './admin/journal-service';
 import { readPageSync } from './admin/pages-service';
+import type { ProofSession } from './proofSessions';
 
 function cookieName(key: string, type: ProtectedType): string {
   if (type === 'subpage') return `lb_auth_${key}`;
@@ -423,4 +424,134 @@ export function siteLockResponse(request: Request): Response | null {
     // own dialog for an image request.
     { status: 401, headers: { 'Cache-Control': 'no-store' } },
   );
+}
+
+/* ── Collaborative proofing reviewer cookies ────────────────────
+ *
+ * Uses the same zero-DB HMAC cookie mechanism for private proofing sessions
+ * that configure reviewer identities and/or a session PIN.
+ * Cookie name uses the non-secret `session.id` (never the link token).
+ */
+
+const PROOF_COOKIE_EXPIRY_DAYS = 7;
+
+export function proofReviewerCookieName(sessionId: string): string {
+  return `lb_proof_${sessionId}`;
+}
+
+function proofSignature(
+  sessionId: string,
+  reviewer: string,
+  passwordHash: string,
+  expiresAt: number,
+): string {
+  return hmac(`proof:${sessionId}:${reviewer}:${passwordHash}:${expiresAt}`);
+}
+
+type ProofAuthSession = Pick<ProofSession, 'id' | 'clientName' | 'reviewers' | 'passwordHash'>;
+
+/**
+ * Validate a proofing reviewer selection and optional session PIN/password,
+ * returning a signed HttpOnly Set-Cookie header and canonical reviewer name.
+ */
+export async function authenticateProofReviewer(
+  session: ProofAuthSession,
+  reviewer: string | undefined,
+  password: string | undefined,
+  secure = true,
+): Promise<{ cookie: string; reviewer: string } | null> {
+  const configured = session.reviewers ?? [];
+  let resolvedReviewer: string | null = null;
+
+  if (configured.length > 0) {
+    const wanted = reviewer?.trim().toLowerCase();
+    if (wanted) {
+      resolvedReviewer = configured.find((r) => r.toLowerCase() === wanted) ?? null;
+    }
+  } else {
+    resolvedReviewer = session.clientName;
+  }
+
+  if (session.passwordHash) {
+    if (!resolvedReviewer || !password) {
+      await burnScrypt(password ?? '');
+      return null;
+    }
+    const valid = await verifyScrypt(password, session.passwordHash);
+    if (!valid) return null;
+  } else if (!resolvedReviewer) {
+    await burnScrypt(password ?? '');
+    return null;
+  }
+
+  const maxAge = PROOF_COOKIE_EXPIRY_DAYS * 24 * 60 * 60;
+  const expiresAt = Date.now() + maxAge * 1000;
+  const encodedReviewer = Buffer.from(resolvedReviewer, 'utf8').toString('base64url');
+  const sig = proofSignature(session.id, resolvedReviewer, session.passwordHash ?? '', expiresAt);
+  const secureFlag = secure ? '; Secure' : '';
+  const cookie = `${proofReviewerCookieName(session.id)}=${expiresAt}.${encodedReviewer}.${sig}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Strict${secureFlag}`;
+
+  return { cookie, reviewer: resolvedReviewer };
+}
+
+/** Expire the proofing reviewer cookie immediately (used when switching reviewers). */
+export function clearProofReviewerCookie(sessionId: string, secure = true): string {
+  const secureFlag = secure ? '; Secure' : '';
+  return `${proofReviewerCookieName(sessionId)}=; HttpOnly; Path=/; Max-Age=0; SameSite=Strict${secureFlag}`;
+}
+
+/**
+ * Verify the active reviewer cookie for a proofing session.
+ * Returns `session.clientName` directly when the session has neither
+ * configured reviewers nor a password gate.
+ */
+export function getProofReviewer(
+  session: ProofAuthSession,
+  getCookie: (name: string) => string | undefined,
+): string | null {
+  const configured = session.reviewers ?? [];
+  const needsGate = configured.length > 0 || Boolean(session.passwordHash);
+  if (!needsGate) return session.clientName;
+
+  const cookie = getCookie(proofReviewerCookieName(session.id));
+  if (!cookie) return null;
+
+  const parts = cookie.split('.');
+  if (parts.length !== 3) return null;
+  const [expStr, encodedReviewer, sigHex] = parts;
+
+  const expiresAt = Number(expStr);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;
+
+  let reviewer: string;
+  try {
+    reviewer = Buffer.from(encodedReviewer, 'base64url').toString('utf8');
+  } catch {
+    return null;
+  }
+  if (!reviewer) return null;
+
+  if (configured.length > 0) {
+    if (!configured.includes(reviewer)) return null;
+  } else if (reviewer !== session.clientName) {
+    return null;
+  }
+
+  const expected = proofSignature(session.id, reviewer, session.passwordHash ?? '', expiresAt);
+  try {
+    const a = Buffer.from(sigHex, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length) return null;
+    return crypto.timingSafeEqual(a, b) ? reviewer : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getProofReviewerFromRequest(
+  session: ProofAuthSession,
+  request: Request,
+): string | null {
+  const header = request.headers.get('cookie') ?? '';
+  return getProofReviewer(session, (name) => readCookieHeader(header, name));
 }

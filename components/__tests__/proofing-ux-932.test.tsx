@@ -104,11 +104,14 @@ describe('Submitted proofing lock (#932)', () => {
         />
       </ProofingProvider>,
     );
-    const favBtn = screen.getByRole('button', {
+    const favBtns = screen.getAllByRole('button', {
       name: 'This selection has been submitted and can no longer be changed.',
-    }) as HTMLButtonElement;
-    expect(favBtn.disabled).toBe(true);
-    expect(favBtn.getAttribute('aria-pressed')).toBe('true');
+    }) as HTMLButtonElement[];
+    expect(favBtns.length).toBeGreaterThanOrEqual(1);
+    for (const btn of favBtns) {
+      expect(btn.disabled).toBe(true);
+      expect(btn.getAttribute('aria-pressed')).toBe('true');
+    }
   });
 });
 

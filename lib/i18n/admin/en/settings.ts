@@ -137,6 +137,9 @@ export const settings = {
     proofingEmailPlaceholder: 'Defaults to the footer contact email',
     proofingEmailHint:
       'Where “Email to photographer” sends a selection. Falls back to the footer contact email; when neither is set, the button is hidden.',
+    proofingGuestUploads: 'Guest uploads',
+    proofingGuestUploadsDesc:
+      'Allow proofing guests to upload photos into separate Immich shared-link albums (off by default)',
 
     privacyGroup: 'What visitors learn about you',
     privacyGroupDesc: 'What each photo reveals, and what is counted about a visit.',

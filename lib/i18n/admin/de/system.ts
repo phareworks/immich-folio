@@ -29,6 +29,9 @@ export const system: AdminDictionary['system'] = {
         'Nur wo der Zoom eingeschaltet ist (Einstellungen, Seite oder Album) und das Foto in voller Auflösung vorliegt.',
       shortcutZoomReset:
         'Zurück zum ganzen Foto. Esc tut zunächst dasselbe, bevor es die Lightbox schließt.',
+      shortcutBookVote: 'Nur in einer Kundenauswahl (/proof/<token>).',
+      shortcutNeedsEdit: 'Nur in einer Kundenauswahl (/proof/<token>).',
+      shortcutComment: 'Nur in einer Kundenauswahl (/proof/<token>).',
     },
     diagnostics: 'Diagnose',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */

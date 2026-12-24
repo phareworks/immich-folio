@@ -100,7 +100,9 @@ export const settingsSchema = z.looseObject({
   analytics: bool,
   zoom: bool,
 
-  proofing: z.looseObject({ enabled: bool, allowMailto: bool, email: str }).optional(),
+  proofing: z
+    .looseObject({ enabled: bool, allowMailto: bool, allowGuestUploads: bool, email: str })
+    .optional(),
 
   // Checked separately in validateSettings — see themeObjectSchema.
   theme: z.unknown().optional(),

@@ -3,17 +3,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  agreedAssetIds,
+  buildClientProofSnapshot,
   claimDownload,
   createSession,
   deleteSession,
   downloadsRemaining,
   findSessionByToken,
   getSessionById,
+  isCollaborative,
   isExpired,
   isTokenShaped,
   listSessions,
   newToken,
+  patchProofAsset,
   ProofError,
+  requiresProofGate,
   saveSelection,
   sessionInputSchema,
   sessionPatchSchema,
@@ -194,5 +199,75 @@ describe('store', () => {
     // …and the queue is not stuck behind the failure.
     fs.writeFileSync(storePath(), '{"sessions":[]}');
     await expect(createSession(input())).resolves.toBeTruthy();
+  });
+
+  it('supports collaborative reviewers, scrypt PIN, atomic per-asset mutations, and consensus', async () => {
+    const created = await createSession(
+      input({
+        reviewers: ['Anna', 'Ben', 'anna'],
+        password: 'my-secret-pin',
+        clustering: 'always',
+      }),
+    );
+
+    expect(created.reviewers).toEqual(['Anna', 'Ben']);
+    expect(created.passwordHash).toMatch(/^scrypt:/);
+    expect(created.clustering).toBe('always');
+    expect(isCollaborative(created)).toBe(true);
+    expect(requiresProofGate(created)).toBe(true);
+
+    // Concurrent votes from Anna and Ben on different/same assets never clobber each other.
+    await Promise.all([
+      patchProofAsset(created.token, { op: 'toggleBookVote', assetId: 'a1', reviewer: 'Anna' }),
+      patchProofAsset(created.token, { op: 'toggleBookVote', assetId: 'a1', reviewer: 'Ben' }),
+      patchProofAsset(created.token, { op: 'toggleBookVote', assetId: 'a2', reviewer: 'Anna' }),
+      patchProofAsset(created.token, { op: 'toggleNeedsEdit', assetId: 'a2', value: true }),
+      patchProofAsset(created.token, {
+        op: 'addComment',
+        assetId: 'a1',
+        author: 'Ben',
+        text: 'Cover shot',
+      }),
+    ]);
+
+    const updated = (await getSessionById(created.id))!;
+    expect(updated.bookVotes?.a1).toEqual(expect.arrayContaining(['Anna', 'Ben']));
+    expect(updated.bookVotes?.a2).toEqual(['Anna']);
+    expect(updated.selection).toEqual(expect.arrayContaining(['a1', 'a2']));
+    expect(agreedAssetIds(updated)).toEqual(['a1']);
+    expect(updated.needsEdit).toEqual(['a2']);
+    expect(updated.comments?.a1).toHaveLength(1);
+    expect(updated.revision).toBe(5);
+
+    const snapshot = buildClientProofSnapshot(
+      updated,
+      [{ id: 'a1' }, { id: 'a2' }],
+      (id) => `tok-${id}`,
+    );
+    expect(snapshot.bookVotes['tok-a2']).toEqual(['Anna']);
+    expect(snapshot.needsEdit).toEqual(['tok-a2']);
+    expect(snapshot.comments['tok-a1'][0].text).toBe('Cover shot');
+
+    // Only author can delete their own comment.
+    const commentId = updated.comments!.a1[0].id;
+    await patchProofAsset(created.token, {
+      op: 'deleteComment',
+      assetId: 'a1',
+      commentId,
+      author: 'Anna',
+    });
+    expect((await getSessionById(created.id))?.comments?.a1).toHaveLength(1);
+    await patchProofAsset(created.token, {
+      op: 'deleteComment',
+      assetId: 'a1',
+      commentId,
+      author: 'Ben',
+    });
+    expect((await getSessionById(created.id))?.comments).toBeUndefined();
+
+    // Clearing password via null patch removes passwordHash.
+    const cleared = await updateSession(created.id, { password: null, clustering: 'auto' });
+    expect(cleared.passwordHash).toBeUndefined();
+    expect(cleared.clustering).toBeUndefined();
   });
 });
