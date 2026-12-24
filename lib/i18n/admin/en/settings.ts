@@ -367,7 +367,7 @@ export const settings = {
     siteUrl: 'Site URL',
     /** {sitemap}: the file name sitemap.xml. */
     siteUrlHint:
-      'Needed for {sitemap}, the feed and structured data — those are generated without a request, so the address cannot be derived from it. Leave empty and the sitemap stays empty rather than guessing.',
+      'Used for {sitemap}, the feed, structured data, and copied album or proofing links. If left empty, copied links fall back to your current browser address and the sitemap stays empty rather than guessing.',
     /** {variable}: SITE_URL; {value}: the URL it holds. */
     siteUrlFromEnv:
       'Currently supplied by the {variable} environment variable ({value}). A value entered here takes precedence once saved.',

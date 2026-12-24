@@ -321,7 +321,7 @@ export const settings = {
     snippetDesc: '精选摄影作品集。',
     siteUrl: '站点 URL',
     siteUrlHint:
-      '用于生成 {sitemap}、订阅源和结构化数据（后台无请求上下文时无法推断域名）。留空则站点地图保持为空。',
+      '用于生成 {sitemap}、订阅源、结构化数据以及复制的相册/选片链接。留空时，复制的链接会使用当前浏览器地址，站点地图则保持为空。',
     siteUrlFromEnv: '当前由环境变量 {variable} ({value}) 提供。在此输入并保存后会优先使用新值。',
     metaTitle: 'SEO 元标题',
     metaTitlePlaceholder: '覆盖搜索结果中的默认站点标题',

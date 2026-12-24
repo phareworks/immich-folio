@@ -364,7 +364,7 @@ export const settings: AdminDictionary['settings'] = {
     siteUrl: 'Site-URL',
     /** {sitemap}: the file name sitemap.xml. */
     siteUrlHint:
-      'Nodig voor {sitemap}, de feed en gestructureerde data — die worden zonder verzoek gegenereerd, dus het adres kan daar niet uit worden afgeleid. Laat je het leeg, dan blijft de sitemap leeg in plaats van te gokken.',
+      'Gebruikt voor {sitemap}, de feed, gestructureerde data en gekopieerde album- of selectielinks. Laat je dit veld leeg, dan gebruiken gekopieerde links het huidige browseradres en blijft de sitemap leeg in plaats van te gokken.',
     /** {variable}: SITE_URL; {value}: the URL it holds. */
     siteUrlFromEnv:
       'Nu ingesteld via de omgevingsvariabele {variable} ({value}). Een waarde die je hier invult, gaat voor zodra die is opgeslagen.',
