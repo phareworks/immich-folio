@@ -161,6 +161,19 @@
   border-radius: 4px;
 }
 
+.picker-pinned-badge {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0.08rem 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1.4;
+  vertical-align: middle;
+  color: var(--admin-accent);
+  border: 1px solid var(--admin-accent);
+  border-radius: 4px;
+}
+
 .picker-select-badge {
   font-size: 0.7rem;
   color: var(--admin-success);

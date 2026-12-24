@@ -20,6 +20,7 @@ interface ImmichSearchResult {
       fileCreatedAt: string;
       isFavorite: boolean;
     }>;
+    nextCursor?: string | null;
     nextPage: string | null;
   };
 }
@@ -74,6 +75,17 @@ export const GET = withAdmin(async (request: NextRequest) => {
   if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
     return NextResponse.json({ error: 'Invalid page' }, { status: 400 });
   }
+  const rawCursor = searchParams.get('cursor');
+  const cursor =
+    rawCursor !== null &&
+    rawCursor.length > 0 &&
+    rawCursor.length <= 512 &&
+    !/[\r\n\0]/.test(rawCursor)
+      ? rawCursor
+      : null;
+  if (rawCursor !== null && !cursor) {
+    return NextResponse.json({ error: 'Invalid cursor' }, { status: 400 });
+  }
   const favoritesOnly = searchParams.get('favorites') === 'true';
   const q = (searchParams.get('q') ?? '').trim();
   if (q.length > MAX_QUERY_LENGTH) {
@@ -88,8 +100,13 @@ export const GET = withAdmin(async (request: NextRequest) => {
         query: q,
         type: 'IMAGE',
         size: PAGE_SIZE,
-        page,
       };
+      // Prefer keyset cursor (Immich 4.0+ on /search/smart); fall back to page on 3.x.
+      if (cursor) {
+        smartBody.cursor = cursor;
+      } else if (page > 1) {
+        smartBody.page = page;
+      }
       if (favoritesOnly) smartBody.isFavorite = true;
       const smartRes = await fetch(`${config.immich.apiUrl}/search/smart`, {
         method: 'POST',
@@ -108,9 +125,14 @@ export const GET = withAdmin(async (request: NextRequest) => {
           fileCreatedAt: asset.fileCreatedAt,
           isFavorite: asset.isFavorite,
         }));
+        const nextCursor =
+          typeof smartData.assets?.nextCursor === 'string' && smartData.assets.nextCursor.length > 0
+            ? smartData.assets.nextCursor
+            : null;
         return NextResponse.json({
           assets,
-          nextPage: smartData.assets?.nextPage ? page + 1 : null,
+          nextPage: nextCursor || smartData.assets?.nextPage ? page + 1 : null,
+          nextCursor,
         });
       }
       smartFallback = true;
@@ -122,7 +144,6 @@ export const GET = withAdmin(async (request: NextRequest) => {
   const base: Record<string, unknown> = {
     type: 'IMAGE',
     size: PAGE_SIZE,
-    page,
     order: 'desc',
     isNotInAlbum: false,
   };
@@ -139,6 +160,16 @@ export const GET = withAdmin(async (request: NextRequest) => {
           { ...base, description: q },
         ]
       : [base];
+
+  if (bodies.length === 1) {
+    if (cursor) {
+      bodies[0].cursor = cursor;
+    } else if (page > 1) {
+      bodies[0].page = page;
+    }
+  } else if (page > 1) {
+    for (const body of bodies) body.page = page;
+  }
 
   try {
     const results = await Promise.all(
@@ -172,9 +203,20 @@ export const GET = withAdmin(async (request: NextRequest) => {
         isFavorite: asset.isFavorite,
       }));
 
+    const singleCursor =
+      bodies.length === 1 &&
+      typeof results[0].assets.nextCursor === 'string' &&
+      results[0].assets.nextCursor.length > 0
+        ? results[0].assets.nextCursor
+        : null;
+    const hasMore =
+      singleCursor !== null ||
+      results.some((r) => Boolean(r.assets.nextPage || r.assets.nextCursor));
+
     return NextResponse.json({
       assets,
-      nextPage: results.some((r) => r.assets.nextPage) ? page + 1 : null,
+      nextPage: hasMore ? page + 1 : null,
+      nextCursor: singleCursor,
       ...(smartFallback ? { smartFallback: true } : {}),
     });
   } catch (err) {

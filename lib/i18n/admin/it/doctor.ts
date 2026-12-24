@@ -247,6 +247,21 @@ export const doctor: AdminDictionary['doctor'] = {
     okTitle: 'Immich risponde a ogni chiamata di Folio',
   },
 
+  immichVersion: {
+    okTitle: (version: string) => `Connesso a Immich v${version}`,
+    okDetail: 'Versione di Immich supportata (3.0 o successiva).',
+    unsupportedTitle: (version: string) => `Immich v${version} non è supportato`,
+    unsupportedDetail:
+      'Immich Folio richiede Immich 3.0 o successivo. Sui server più vecchi gli album si caricano senza foto e la mappa resta vuota.',
+  },
+
+  previewFormat: {
+    jxlTitle: 'Immich serve anteprime JPEG XL',
+    jxlDetail:
+      'Le anteprime JPEG XL non si visualizzano nei browser senza supporto JXL e fanno ripiegare le card social delle singole foto sul solo testo. ' +
+      'In Immich, imposta Administration › Settings › Image Settings › Preview image › Format su JPEG (che genera comunque anteprime Ultra HDR in Immich 4.0+), poi rigenera le miniature.',
+  },
+
   contentPages: {
     takenTitle: (n: number) =>
       `${n} ${n === 1 ? 'pagina di contenuto ha' : 'pagine di contenuto hanno'} uno slug già occupato`,

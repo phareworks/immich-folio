@@ -47,6 +47,7 @@ interface FeedState {
   key: string;
   assets: FilmstripAsset[];
   page: number;
+  nextCursor: string | null;
   hasMore: boolean;
   error: string | null;
   smartFallback: boolean;
@@ -125,6 +126,7 @@ export function FilmstripPanel({
     key: '',
     assets: [],
     page: 1,
+    nextCursor: null,
     hasMore: false,
     error: null,
     smartFallback: false,
@@ -173,6 +175,7 @@ export function FilmstripPanel({
     adminGet<{
       assets: Array<FilmstripAsset & { type?: string }>;
       nextPage: unknown;
+      nextCursor?: string | null;
       smartFallback?: boolean;
     }>(url, dict.shell).then((r) => {
       if (!live) return;
@@ -181,6 +184,7 @@ export function FilmstripPanel({
           key: requestKey,
           assets: [],
           page: 1,
+          nextCursor: null,
           hasMore: false,
           error: r.error,
           smartFallback: false,
@@ -213,11 +217,17 @@ export function FilmstripPanel({
           onMetaLoadedRef.current(metaMap);
         }
       }
+      const incomingCursor =
+        typeof r.data.nextCursor === 'string' && r.data.nextCursor.length > 0
+          ? r.data.nextCursor
+          : null;
       setFeed({
         key: requestKey,
         assets: incoming,
         page: 1,
-        hasMore: r.data.nextPage !== null && r.data.nextPage !== undefined,
+        nextCursor: incomingCursor,
+        hasMore:
+          Boolean(incomingCursor) || (r.data.nextPage !== null && r.data.nextPage !== undefined),
         error: null,
         smartFallback: Boolean(r.data.smartFallback),
       });
@@ -245,6 +255,7 @@ export function FilmstripPanel({
       page: nextPage.toString(),
       favorites: tab === 'favorites' ? 'true' : 'false',
     });
+    if (feed.nextCursor) params.set('cursor', feed.nextCursor);
     if (serverQuery) {
       params.set('q', serverQuery);
       if (searchMode === 'smart') params.set('mode', 'smart');
@@ -252,6 +263,7 @@ export function FilmstripPanel({
     const r = await adminGet<{
       assets: FilmstripAsset[];
       nextPage: unknown;
+      nextCursor?: string | null;
       smartFallback?: boolean;
     }>(`/api/admin/assets?${params}`, dict.shell);
     setLoadingMore(false);
@@ -259,10 +271,16 @@ export function FilmstripPanel({
     setFeed((prev) => {
       if (prev.key !== requestKey) return prev;
       const seen = new Set(prev.assets.map((a) => a.id));
+      const incomingCursor =
+        typeof r.data.nextCursor === 'string' && r.data.nextCursor.length > 0
+          ? r.data.nextCursor
+          : null;
       return {
         ...prev,
         page: nextPage,
-        hasMore: r.data.nextPage !== null && r.data.nextPage !== undefined,
+        nextCursor: incomingCursor,
+        hasMore:
+          Boolean(incomingCursor) || (r.data.nextPage !== null && r.data.nextPage !== undefined),
         assets: [...prev.assets, ...(r.data.assets ?? []).filter((a) => !seen.has(a.id))],
       };
     });

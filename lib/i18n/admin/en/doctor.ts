@@ -240,6 +240,21 @@ export const doctor = {
     okTitle: 'Immich answers every call Folio makes',
   },
 
+  immichVersion: {
+    okTitle: (version: string) => `Connected to Immich v${version}`,
+    okDetail: 'Supported Immich version (3.0 or newer).',
+    unsupportedTitle: (version: string) => `Immich v${version} is not supported`,
+    unsupportedDetail:
+      'Immich Folio requires Immich 3.0 or newer. On older servers, albums load without photos and the map stays empty.',
+  },
+
+  previewFormat: {
+    jxlTitle: 'Immich serves JPEG XL previews',
+    jxlDetail:
+      'JPEG XL previews do not render in browsers without JXL support and make single-photo social preview cards fall back to text. ' +
+      'In Immich, set Administration › Settings › Image Settings › Preview image › Format to JPEG (which still produces Ultra HDR previews in Immich 4.0+), then regenerate thumbnails.',
+  },
+
   contentPages: {
     takenTitle: (n: number) =>
       `${n} content ${n === 1 ? 'page has' : 'pages have'} a slug that is already taken`,

@@ -103,6 +103,7 @@ export default function AssetPicker({
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [queryInput, setQueryInput] = useState('');
   const [query, setQuery] = useState('');
@@ -145,7 +146,7 @@ export default function AssetPicker({
   const serverQuery = tab === 'album' ? '' : query;
 
   const loadAssets = useCallback(
-    async (pageNum: number, append: boolean = false) => {
+    async (pageNum: number, append: boolean = false, cursorParam: string | null = null) => {
       // A fresh list starts a generation; a further page belongs to the current one.
       const gen = append ? generation.current : ++generation.current;
       const current = () => gen === generation.current;
@@ -166,6 +167,7 @@ export default function AssetPicker({
           page: pageNum.toString(),
           favorites: tab === 'favorites' ? 'true' : 'false',
         });
+        if (cursorParam) params.set('cursor', cursorParam);
         if (serverQuery) {
           params.set('q', serverQuery);
           if (searchMode === 'smart') params.set('mode', 'smart');
@@ -175,6 +177,7 @@ export default function AssetPicker({
       const r = await adminGet<{
         assets: AssetInfo[];
         nextPage: unknown;
+        nextCursor?: string | null;
         smartFallback?: boolean;
       }>(url, dict.shell);
       if (!current()) return;
@@ -183,6 +186,10 @@ export default function AssetPicker({
       } else {
         const data = r.data;
         const incoming = data.assets ?? [];
+        const incomingCursor =
+          typeof data.nextCursor === 'string' && data.nextCursor.length > 0
+            ? data.nextCursor
+            : null;
         setAssets((prev) => {
           if (!append) return incoming;
           // Merged filename + description pages can overlap across pages.
@@ -190,7 +197,8 @@ export default function AssetPicker({
           return [...prev, ...incoming.filter((a) => !seen.has(a.id))];
         });
         setSmartFallback(Boolean(data.smartFallback));
-        setHasMore(data.nextPage !== null);
+        setNextCursor(incomingCursor);
+        setHasMore(Boolean(incomingCursor) || data.nextPage !== null);
         setPage(pageNum);
       }
       setLoading(false);
@@ -203,6 +211,7 @@ export default function AssetPicker({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a new source starts an empty list and loads it; paging appends to it, so it stays a function (#821)
     setAssets([]);
     setPage(1);
+    setNextCursor(null);
     setHasMore(false);
     loadAssets(1);
   }, [loadAssets]);
@@ -214,7 +223,7 @@ export default function AssetPicker({
     if (!listRef.current || loadingMore || !hasMore) return;
     const { scrollTop, scrollHeight, clientHeight } = listRef.current;
     if (scrollHeight - scrollTop - clientHeight < 200) {
-      loadAssets(page + 1, true);
+      loadAssets(page + 1, true, nextCursor);
     }
   }
 

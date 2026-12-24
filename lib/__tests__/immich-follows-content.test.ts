@@ -64,7 +64,7 @@ const json = (body: unknown) => ({
 });
 
 const listRequests = () =>
-  fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/albums?shared=true')).length;
+  fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/albums')).length;
 
 beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'production');
@@ -82,7 +82,7 @@ beforeEach(() => {
   ];
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string) => {
-    if (String(url).endsWith('/albums?shared=true')) return json(immichAlbums);
+    if (String(url).endsWith('/albums')) return json(immichAlbums);
     return { ok: false, status: 404, headers: { get: () => 'application/json' } };
   });
   vi.stubGlobal('fetch', fetchMock);

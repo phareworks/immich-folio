@@ -36,11 +36,11 @@
  *   - IPTC IIM (Photoshop APP13): the sub-location (2:92) is overwritten with
  *     spaces. The rest of the record stays.
  *   - APPn segments not on a short allowlist (JFIF, ICC, MPF, FlashPix,
- *     Adobe, EXIF/XMP, Photoshop, non-C2PA APP11) are zeroed whole: vendor
- *     segments such as GoPro's GPMF carry their own GPS records. So are
- *     extended XMP and C2PA/JUMBF manifests: a manifest can carry an EXIF
- *     assertion with coordinates, and changing any byte breaks its hash
- *     binding anyway.
+ *     ISO 21496-1 HDR gain map metadata, Adobe, EXIF/XMP, Photoshop, non-C2PA
+ *     APP11) are zeroed whole: vendor segments such as GoPro's GPMF carry
+ *     their own GPS records. So are extended XMP and C2PA/JUMBF manifests: a
+ *     manifest can carry an EXIF assertion with coordinates, and changing any
+ *     byte breaks its hash binding anyway.
  *   - APPn segments between the scans of a progressive JPEG, and JPEGs
  *     embedded further down the file (MPF secondary images, EXIF thumbnails),
  *     get the same treatment as the primary image's head.
@@ -604,11 +604,13 @@ function walkJpegHead(b: Uint8Array, soi: number, limit: number, scrub: boolean)
  * APPn segments that are kept as they are, by marker and payload signature.
  * Vendor segments outside this list (GoPro APP6 GPMF, Kodak APP3 `Meta`, FLIR,
  * …) can carry their own GPS records and are zeroed whole. MPF stays: it
- * indexes the secondary images.
+ * indexes the secondary images. ISO 21496-1 (`urn:iso:std:iso:ts:21496:-1\0`)
+ * carries binary numeric HDR gain map parameters only (no location data), so
+ * Ultra HDR JPEGs from cameras and Immich 4.0+ keep their HDR rendition.
  */
 const KEPT_APP_SEGMENTS: Record<number, string[]> = {
   0xe0: ['JFIF\0', 'JFXX\0'],
-  0xe2: ['ICC_PROFILE\0', 'MPF\0', 'FPXR\0'],
+  0xe2: ['ICC_PROFILE\0', 'MPF\0', 'FPXR\0', 'urn:iso:std:iso:ts:21496:-1\0'],
   0xee: ['Adobe'],
 };
 

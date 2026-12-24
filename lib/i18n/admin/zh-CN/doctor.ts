@@ -194,6 +194,21 @@ export const doctor = {
     okTitle: 'Immich 正常响应了 Folio 的全部请求',
   },
 
+  immichVersion: {
+    okTitle: (version: string) => `已连接到 Immich v${version}`,
+    okDetail: '受支持的 Immich 版本（3.0 或更高）。',
+    unsupportedTitle: (version: string) => `不支持 Immich v${version}`,
+    unsupportedDetail:
+      'Immich Folio 需要 Immich 3.0 或更高版本。在旧版服务器上，相册会无法加载照片，地图也会保持空白。',
+  },
+
+  previewFormat: {
+    jxlTitle: 'Immich 正在提供 JPEG XL 预览图',
+    jxlDetail:
+      'JPEG XL 预览图在不支持 JXL 的浏览器中无法显示，并会导致单张照片的社交分享卡片回退为纯文本。' +
+      '请在 Immich 中将 Administration › Settings › Image Settings › Preview image › Format 设为 JPEG（Immich 4.0+ 仍会生成 Ultra HDR 预览图），然后重新生成缩略图。',
+  },
+
   contentPages: {
     takenTitle: (n: number) => `有 ${n} 个内容页面的别名已被占用`,
     takenDetail: (reasons: string, missing: string) =>

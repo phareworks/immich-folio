@@ -65,7 +65,7 @@ Prefer a curated visual tour you can flip through offline? The **Immich Folio Sh
 
 ## Quick start
 
-You need an Immich server (3.0 or newer) and Node.js 20+, or just Docker. [Immich setup](docs/immich-setup.md) covers the API key and its permissions.
+You need an Immich server (3.0 or newer, including 4.x) and Node.js 20+, or just Docker. [Immich setup](docs/immich-setup.md) covers the API key and its permissions.
 
 ```bash
 git clone https://github.com/phareworks/immich-folio.git

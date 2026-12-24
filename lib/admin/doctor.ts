@@ -214,6 +214,8 @@ export interface AlbumRef {
   albumName: string;
   /** Whether Immich reports the album as shared. */
   shared?: boolean;
+  /** Cover asset UUID, used by the API doctor to sample one preview rendition. */
+  albumThumbnailAssetId?: string | null;
 }
 
 /**
@@ -256,8 +258,8 @@ export function checkAlbumIds(
 /**
  * Published albums that are not shared in Immich.
  *
- * A warning, never an error: the `?shared=true` request filter has no effect on
- * current Immich (#515), so publishing an unshared album has always worked.
+ * A warning, never an error: `GET /albums` returns every album regardless of
+ * sharing status (#515), so publishing an unshared album has always worked.
  * Naming them restores the accident-prevention this was meant to give.
  */
 export function checkAlbumsShared(
@@ -721,14 +723,42 @@ export function checkWritable(unwritable: string[], text: DoctorText = doctorEn)
   return { id: 'content-writable', level: 'ok', title: t.okTitle, detail: t.okDetail };
 }
 
+export interface ImmichVersion {
+  major: number;
+  minor: number;
+  patch: number;
+}
+
 export interface ImmichProbe {
   calls: Array<{ endpoint: string; ok: boolean }>;
   /** The album list, when `/albums` answered with one; else empty. */
   albums: AlbumRef[];
+  /** Server version from `GET /server/version`, or null when unreadable. */
+  version: ImmichVersion | null;
+}
+
+function parseImmichVersion(raw: unknown): ImmichVersion | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const v = raw as Record<string, unknown>;
+  if (
+    typeof v.major !== 'number' ||
+    !Number.isInteger(v.major) ||
+    v.major < 0 ||
+    typeof v.minor !== 'number' ||
+    !Number.isInteger(v.minor) ||
+    v.minor < 0 ||
+    typeof v.patch !== 'number' ||
+    !Number.isInteger(v.patch) ||
+    v.patch < 0
+  ) {
+    return null;
+  }
+  return { major: v.major, minor: v.minor, patch: v.patch };
 }
 
 /**
- * Makes the three requests Folio depends on, for checkImmichCalls() to judge.
+ * Makes the three requests Folio depends on, for checkImmichCalls() to judge,
+ * plus a best-effort `GET /server/version` read for checkImmichVersion().
  *
  * Shared by the admin route and `npm run doctor`, so both probe the same calls.
  * `base` already ends in `/api`. Never throws: a request that fails or times
@@ -762,7 +792,7 @@ export async function probeImmich(
   await call('/search/metadata', {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ size: 1, page: 1 }),
+    body: JSON.stringify({ size: 1 }),
   });
 
   let albums: AlbumRef[] = [];
@@ -775,7 +805,69 @@ export async function probeImmich(
     }
   }
 
-  return { calls, albums };
+  let version: ImmichVersion | null = null;
+  try {
+    const versionRes = await fetch(`${base}/server/version`, {
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (versionRes.ok) {
+      version = parseImmichVersion(await versionRes.json());
+    }
+  } catch {
+    // Best-effort: version reporting must never fail the doctor.
+  }
+
+  return { calls, albums, version };
+}
+
+/**
+ * Whether the connected Immich server meets Folio's minimum version (3.0+).
+ * Returns null when the version could not be read.
+ */
+export function checkImmichVersion(
+  version: ImmichVersion | null,
+  text: DoctorText = doctorEn,
+): DoctorFinding | null {
+  if (!version) return null;
+  const t = text.immichVersion;
+  const label = `${version.major}.${version.minor}.${version.patch}`;
+
+  if (version.major < 3) {
+    return {
+      id: 'immich-version',
+      level: 'error',
+      title: t.unsupportedTitle(label),
+      detail: t.unsupportedDetail,
+    };
+  }
+
+  return {
+    id: 'immich-version',
+    level: 'ok',
+    title: t.okTitle(label),
+    detail: t.okDetail,
+  };
+}
+
+/**
+ * Warns when Immich serves JPEG XL previews, which break browsers without JXL
+ * support and cause single-photo social preview cards to fall back to text.
+ */
+export function checkPreviewFormat(
+  contentType: string | null,
+  text: DoctorText = doctorEn,
+): DoctorFinding | null {
+  if (!contentType) return null;
+  const mime = contentType.toLowerCase().split(';')[0].trim();
+  if (mime !== 'image/jxl') return null;
+  const t = text.previewFormat;
+  return {
+    id: 'preview-format',
+    level: 'warn',
+    title: t.jxlTitle,
+    detail: t.jxlDetail,
+  };
 }
 
 /**

@@ -24,6 +24,7 @@ export const pickers = {
     clear: 'Clear',
     addAlbums: (count: number) => (count > 1 ? `Add ${count} albums` : 'Add album'),
     selectedBadge: 'Selected',
+    pinned: 'Pinned',
   },
 
   assetPicker: {

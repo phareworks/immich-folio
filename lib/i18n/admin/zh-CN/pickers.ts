@@ -17,6 +17,7 @@ export const pickers = {
     clear: '清空',
     addAlbums: (count: number) => `添加 ${count} 个相册`,
     selectedBadge: '已选',
+    pinned: '已置顶',
   },
 
   assetPicker: {

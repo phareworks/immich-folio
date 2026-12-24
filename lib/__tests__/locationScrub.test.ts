@@ -648,6 +648,7 @@ describe('vendor APPn segments', () => {
   const GOPRO = cat(ascii('GoPro\0'), ascii('GPS5 52.520095 13.401577'));
   const KODAK = cat(ascii('Meta\0\0'), ascii('GPS 52.520095'));
   const MPF = cat(ascii('MPF\0'), ascii('MM'), bytes(0, 42), be32(8), ascii('mp-index'));
+  const ISO_HDR = cat(ascii('urn:iso:std:iso:ts:21496:-1\0'), bytes(0, 0, 0, 0, 1, 2, 3, 4));
   const ADOBE = cat(ascii('Adobe'), bytes(0, 100, 0, 0, 0, 0, 1));
 
   const head = () =>
@@ -655,6 +656,7 @@ describe('vendor APPn segments', () => {
       seg(0xe0, JFIF),
       seg(0xe2, MPF),
       seg(0xe2, ICC),
+      seg(0xe2, ISO_HDR),
       seg(0xe3, KODAK),
       seg(0xe6, GOPRO),
       seg(0xe0, ascii('AVI1\0GPS 52.520095')),
@@ -667,13 +669,14 @@ describe('vendor APPn segments', () => {
     expect(payload(0xe0)).toEqual(JFIF);
     expect(payload(0xe2, 0)).toEqual(MPF);
     expect(payload(0xe2, 1)).toEqual(ICC);
+    expect(payload(0xe2, 2)).toEqual(ISO_HDR);
     expect(payload(0xee)).toEqual(ADOBE);
     for (const zeroed of [payload(0xe3), payload(0xe6), payload(0xe0, 1)]) {
       expect(zeroed.every((x) => x === 0)).toBe(true);
     }
   };
 
-  it('zeroes APPn segments off the allowlist and keeps JFIF, ICC, MPF and Adobe', async () => {
+  it('zeroes APPn segments off the allowlist and keeps JFIF, ICC, MPF, ISO HDR gain map and Adobe', async () => {
     const primary = cat(bytes(0xff, 0xd8), head(), SOS, SCAN, EOI);
     const secondary = cat(bytes(0xff, 0xd8), head(), SOS, SCAN, EOI);
     const file = cat(primary, secondary);
