@@ -1,14 +1,14 @@
 import type { ShowbookCopy } from '../types.ts';
 
 export const es: ShowbookCopy = {
-  editionLabel: 'SHOWBOOK · V0.24.0',
+  editionLabel: 'SHOWBOOK · V0.25.0',
   runningBrand: 'IMMICH FOLIO',
   cover: {
     kicker: 'PORTAFOLIO FOTOGRÁFICO AUTOALOJADO',
     titleLines: ['TU', 'IMMICH', 'EN', 'ESCENA.'],
     subtitle:
       'Publica álbumes seleccionados de Immich como un portafolio y diario fotográfico con estética de galería — mientras tu servidor Immich permanece privado en tu red local.',
-    metaLeft: 'EDICIÓN V0.24.0 · STUDIO MODERN',
+    metaLeft: 'EDICIÓN V0.25.0 · STUDIO MODERN',
     metaRight: 'FOTOGRAFÍA · ARQUITECTURA · GUÍA',
     exifLabel: '',
   },
@@ -417,7 +417,7 @@ export const es: ShowbookCopy = {
     statement: 'TU ARCHIVO SIGUE SIENDO TUYO. TU OBRA RECIBE LA LUZ QUE MERECE.',
     plateLabel: 'LÁMINA FINAL · ',
     meta: [
-      { label: 'PROYECTO', value: 'Immich Folio · Versión v0.24.0' },
+      { label: 'PROYECTO', value: 'Immich Folio · Versión v0.25.0' },
       {
         label: 'CÓDIGO FUENTE',
         value: 'github.com/phareworks/immich-folio',

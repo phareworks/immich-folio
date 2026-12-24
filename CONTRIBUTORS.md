@@ -37,6 +37,11 @@ easier to live with.
   globe renderer for `/map` in v0.24.0, complete with a globe/Mercator toggle,
   dark and light mode support, a self-hosted same-origin worker, and the EOX
   Sentinel-2 cloudless satellite basemap option.
+- **[@Dracco61](https://github.com/Dracco61)** — reported that copied album
+  and client proofing links ignored the configured public domain behind a
+  reverse proxy, which turned into Site URL support across Admin copy links
+  in v0.25.0 (#922), and earlier caught a live-preview mismatch in v0.23.0
+  (#921).
 - **[Jules](https://jules.google.com)** — an automated reviewer that has been
   quietly hardening the project in the background: better screen-reader support
   in the photo grid, and a series of fixes keeping the public endpoints from
