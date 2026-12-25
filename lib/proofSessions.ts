@@ -82,6 +82,12 @@ export interface ProofSession {
   selection: string[];
   /** Optional list of reviewer names for collaborative curation. */
   reviewers?: string[];
+  /** When true, guests can join with their own free-text name (event / wedding mode). */
+  allowOpenGuests?: boolean;
+  /** When false, guests cannot submit & lock the selection (default true). */
+  allowSubmit?: boolean;
+  /** Per-asset uploader attribution (assetId -> guest name) for shared inbox albums. */
+  uploadedBy?: Record<string, string>;
   /** Optional scrypt hash of a session PIN/password. */
   passwordHash?: string;
   /** Visual geo/time clustering mode for the proofing gallery. */
@@ -116,20 +122,36 @@ export const MAX_COMMENT_LENGTH = 500;
 /** Maximum comments stored on a single asset. */
 export const MAX_COMMENTS_PER_ASSET = 50;
 
+/** Maximum configured reviewer names per session. */
+export const MAX_REVIEWERS = 50;
+
+/** Maximum contributor albums merged into a session. */
+export const MAX_CONTRIBUTOR_ALBUMS = 25;
+
+/** Maximum per-asset uploader attribution entries stored per session. */
+export const MAX_UPLOADED_BY = 5000;
+
 // ── Pure helpers ────────────────────────────────────────────────────
 
 export type ProofState = 'open' | 'submitted' | 'expired';
 
-/** Whether this session has configured collaborative reviewers. */
-export function isCollaborative(session: Pick<ProofSession, 'reviewers'>): boolean {
-  return Boolean(session.reviewers && session.reviewers.length > 0);
+/** Whether this session uses collaborative reviewer identities. */
+export function isCollaborative(
+  session: Pick<ProofSession, 'reviewers' | 'allowOpenGuests'>,
+): boolean {
+  return Boolean((session.reviewers && session.reviewers.length > 0) || session.allowOpenGuests);
 }
 
 /** Whether opening this session requires passing the reviewer/PIN gate. */
 export function requiresProofGate(
-  session: Pick<ProofSession, 'reviewers' | 'passwordHash'>,
+  session: Pick<ProofSession, 'reviewers' | 'passwordHash' | 'allowOpenGuests'>,
 ): boolean {
   return isCollaborative(session) || Boolean(session.passwordHash);
+}
+
+/** Whether guests are allowed to submit and lock the session. */
+export function isSubmitAllowed(session: Pick<ProofSession, 'allowSubmit'>): boolean {
+  return session.allowSubmit !== false;
 }
 
 /**
@@ -148,7 +170,7 @@ export function agreedAssetIds(session: Pick<ProofSession, 'reviewers' | 'bookVo
   return out;
 }
 
-/** Trim and case-insensitively deduplicate reviewer names (max 10). */
+/** Trim and case-insensitively deduplicate reviewer names (max `MAX_REVIEWERS`). */
 export function normalizeReviewers(input?: readonly string[] | null): string[] | undefined {
   if (!input || input.length === 0) return undefined;
   const seen = new Set<string>();
@@ -160,7 +182,7 @@ export function normalizeReviewers(input?: readonly string[] | null): string[] |
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(trimmed.slice(0, 40));
-    if (out.length >= 10) break;
+    if (out.length >= MAX_REVIEWERS) break;
   }
   return out.length > 0 ? out : undefined;
 }
@@ -205,7 +227,7 @@ function normalizeContributorAlbums(
       ...(shareKey ? { shareKey } : {}),
       ...(shareSlug ? { shareSlug } : {}),
     });
-    if (out.length >= 10) break;
+    if (out.length >= MAX_CONTRIBUTOR_ALBUMS) break;
   }
 
   return out.length > 0 ? out : undefined;
@@ -288,10 +310,12 @@ export const sessionInputSchema = z.object({
     .optional(),
   download: z.enum(['none', 'selection', 'album']).default('none'),
   downloadLimit: z.number().int().min(1).max(1000).nullable().optional(),
-  reviewers: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+  reviewers: z.array(z.string().trim().min(1).max(40)).max(MAX_REVIEWERS).optional(),
+  allowOpenGuests: z.boolean().optional(),
+  allowSubmit: z.boolean().optional(),
   password: z.string().min(4).max(120).nullable().optional(),
   clustering: z.enum(['auto', 'always', 'off']).optional(),
-  contributorAlbums: z.array(contributorAlbumInputSchema).max(10).optional(),
+  contributorAlbums: z.array(contributorAlbumInputSchema).max(MAX_CONTRIBUTOR_ALBUMS).optional(),
 });
 
 export type SessionInput = z.infer<typeof sessionInputSchema>;
@@ -300,8 +324,12 @@ export const sessionPatchSchema = sessionInputSchema
   .omit({ albumId: true })
   .partial()
   .extend({
-    reviewers: z.array(z.string().trim().min(1).max(40)).max(10).nullable().optional(),
-    contributorAlbums: z.array(contributorAlbumInputSchema).max(10).nullable().optional(),
+    reviewers: z.array(z.string().trim().min(1).max(40)).max(MAX_REVIEWERS).nullable().optional(),
+    contributorAlbums: z
+      .array(contributorAlbumInputSchema)
+      .max(MAX_CONTRIBUTOR_ALBUMS)
+      .nullable()
+      .optional(),
     /** Unlock a submitted selection so the client can change it again. */
     reopen: z.literal(true).optional(),
     /** Reset the download counter, e.g. after a failed download. */
@@ -388,7 +416,14 @@ export async function findSessionByToken(token: string): Promise<ProofSession | 
 export class ProofError extends Error {
   constructor(
     public readonly code:
-      'not-found' | 'expired' | 'submitted' | 'limit' | 'too-many' | 'empty' | 'invalid',
+      | 'not-found'
+      | 'expired'
+      | 'submitted'
+      | 'limit'
+      | 'too-many'
+      | 'empty'
+      | 'invalid'
+      | 'forbidden',
     message: string,
   ) {
     super(message);
@@ -417,6 +452,8 @@ export async function createSession(input: SessionInput): Promise<ProofSession> 
       selection: [],
       ...(contributorAlbums ? { contributorAlbums } : {}),
       ...(reviewers ? { reviewers } : {}),
+      ...(input.allowOpenGuests ? { allowOpenGuests: true } : {}),
+      ...(input.allowSubmit === false ? { allowSubmit: false } : {}),
       ...(passwordHash ? { passwordHash } : {}),
       ...(input.clustering && input.clustering !== 'auto' ? { clustering: input.clustering } : {}),
     };
@@ -447,6 +484,10 @@ export async function updateSession(id: string, patch: SessionPatch): Promise<Pr
       if (normalized) session.reviewers = normalized;
       else delete session.reviewers;
     }
+    if (patch.allowOpenGuests === true) session.allowOpenGuests = true;
+    else if (patch.allowOpenGuests === false) delete session.allowOpenGuests;
+    if (patch.allowSubmit === false) session.allowSubmit = false;
+    else if (patch.allowSubmit === true) delete session.allowSubmit;
     if (patch.password === null) {
       delete session.passwordHash;
     } else if (passwordHash !== undefined) {
@@ -711,6 +752,30 @@ export function buildClientProofSnapshot(
 }
 
 /**
+ * Record the guest name that uploaded an asset into a shared contributor album.
+ * Stored inside the session write lock so concurrent wedding uploads never clobber.
+ */
+export async function recordUploadedAsset(
+  token: string,
+  assetId: string,
+  uploaderName: string,
+): Promise<void> {
+  const cleanName = uploaderName.trim().slice(0, 40);
+  if (!cleanName || !assetId) return;
+  await mutate((store) => {
+    const session = openSession(store, token);
+    if (session.submittedAt) return;
+    const uploadedBy = { ...(session.uploadedBy ?? {}) };
+    if (Object.hasOwn(uploadedBy, assetId) || Object.keys(uploadedBy).length < MAX_UPLOADED_BY) {
+      uploadedBy[assetId] = cleanName;
+      session.uploadedBy = uploadedBy;
+      session.updatedAt = new Date().toISOString();
+      session.revision = (session.revision ?? 0) + 1;
+    }
+  });
+}
+
+/**
  * Lock the selection. Returns the session and whether this call was the one
  * that submitted it, so a double click notifies the photographer only once.
  */
@@ -719,6 +784,9 @@ export async function submitSelection(
 ): Promise<{ session: ProofSession; firstSubmit: boolean }> {
   return mutate((store) => {
     const session = openSession(store, token);
+    if (!isSubmitAllowed(session)) {
+      throw new ProofError('forbidden', 'Submitting is disabled for this session.');
+    }
     if (session.submittedAt) return { session, firstSubmit: false };
     // Checked here, under the write lock: a save of an empty selection racing
     // the submit would otherwise lock nothing and still fire the webhook.

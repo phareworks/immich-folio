@@ -44,6 +44,7 @@ vi.mock('@/lib/publishedAssets', () => ({
 }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: vi.fn(() => ({ success: true, resetAt: 0 })),
+  peekRateLimit: vi.fn(() => ({ success: true, resetAt: 0 })),
   getClientIp: vi.fn(() => '127.0.0.1'),
   retryAfterSeconds: vi.fn(() => 60),
 }));
@@ -103,6 +104,7 @@ import { uploadFileViaShareLink } from '@/lib/proofUpload';
 import { markPublishedAsset } from '@/lib/publishedAssets';
 import { notifySubmitted } from '@/lib/proofWebhook';
 import { siteLockResponse } from '@/lib/auth';
+import { peekRateLimit } from '@/lib/rate-limit';
 import { createSession, getSessionById, sessionInputSchema } from '@/lib/proofSessions';
 
 const mockConfig = getConfig as unknown as ReturnType<typeof vi.fn>;
@@ -526,5 +528,57 @@ describe('POST upload', () => {
     expect(stateRes.status).toBe(200);
     expect(await stateRes.json()).toMatchObject({ unchanged: true });
     expect(mockAlbum).not.toHaveBeenCalled();
+  });
+
+  it('rejects /submit with 403 when allowSubmit is false', async () => {
+    const s = await session({ allowSubmit: false });
+    const res = await POST(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/submit`, { method: 'POST' }),
+      ctx(s.token),
+    );
+    expect(res.status).toBe(403);
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
+
+  it('records uploaderName in session.uploadedBy on successful guest upload', async () => {
+    const s = await session({
+      allowOpenGuests: true,
+      contributorAlbums: [
+        {
+          albumId: INBOX_ALBUM_ID,
+          label: 'Wedding Guests',
+          shareKey: 'GuestShareKey123',
+        },
+      ],
+    });
+    mockUploadViaShare.mockResolvedValueOnce({ assetId: 'asset-guest-1', status: 'created' });
+
+    const form = new FormData();
+    form.set('file', new File(['img'], 'toast.jpg', { type: 'image/jpeg' }));
+    form.set('uploaderName', 'Lisa & Tom');
+    const req = new NextRequest(`https://folio.example/api/proof/${s.token}/upload`, {
+      method: 'POST',
+      body: form,
+    });
+    const res = await uploadPost(req, ctx(s.token));
+    expect(res.status).toBe(201);
+    const updated = await getSessionById(s.id);
+    expect(updated?.uploadedBy?.['asset-guest-1']).toBe('Lisa & Tom');
+  });
+
+  it('returns 429 from /auth when the failed-attempts bucket is exhausted', async () => {
+    const s = await session({ reviewers: ['Anna'] });
+    const mockPeek = peekRateLimit as unknown as ReturnType<typeof vi.fn>;
+    mockPeek.mockReturnValueOnce({ success: false, resetAt: Date.now() + 30_000 });
+
+    const res = await authPost(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/auth`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ reviewer: 'Anna' }),
+      }),
+      ctx(s.token),
+    );
+    expect(res.status).toBe(429);
   });
 });

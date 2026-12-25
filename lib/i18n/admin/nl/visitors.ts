@@ -79,6 +79,11 @@ export const visitors: AdminDictionary['visitors'] = {
       unlimited: 'Onbeperkt',
       reviewers: 'Reviewers (optioneel, kommagescheiden)',
       reviewersPlaceholder: 'Sanne, Bram',
+      presetLabel: 'Sessiemodus',
+      presetSelection: 'Fotoboek / selectie',
+      presetEvent: 'Evenement / gastuploads',
+      allowOpenGuests: 'Gasten mogen hun eigen naam invullen (geen vaste lijst)',
+      allowSubmit: 'Gasten mogen de selectie indienen en vergrendelen',
       pin: 'Toegangscode / wachtwoord (optioneel)',
       pinPlaceholder: 'Min. 4 tekens…',
       clustering: 'Reisclustering',
@@ -98,6 +103,13 @@ export const visitors: AdminDictionary['visitors'] = {
       submitted: (date: string) => `verstuurd op ${date}`,
       copied: 'Gekopieerd',
       copyLink: 'Link kopiëren',
+      copyInvite: 'Uitnodiging kopiëren',
+      openGuestsBadge: 'Open gasten',
+      noSubmitBadge: 'Open verzameling',
+      inviteSelectionText: (url: string) =>
+        `Kies hier samen jullie favoriete foto’s uit:\n${url}\n\nKies je naam en tik op het boekicoon — alles wordt automatisch opgeslagen.`,
+      inviteEventText: (url: string, uploadUrl: string) =>
+        `Bekijk en deel de evenementfoto’s hier:\n${url}\n\nUpload direct je eigen foto’s:\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Kopiëren:',
       open: 'Openen',

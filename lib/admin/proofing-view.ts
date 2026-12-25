@@ -8,6 +8,7 @@ import { imageUrl } from '@/lib/urls';
 import {
   agreedAssetIds,
   downloadsRemaining,
+  isSubmitAllowed,
   sessionState,
   type ProofClusteringMode,
   type ProofComment,
@@ -40,6 +41,8 @@ export interface AdminProofSession {
   downloadsRemaining: number | null;
   selected: number;
   reviewers: string[];
+  allowOpenGuests: boolean;
+  allowSubmit: boolean;
   hasPassword: boolean;
   clustering: ProofClusteringMode;
   agreedCount: number;
@@ -120,6 +123,8 @@ export function toAdminSession(
     downloadsRemaining: downloadsRemaining(session),
     selected: session.selection.length,
     reviewers: session.reviewers ?? [],
+    allowOpenGuests: Boolean(session.allowOpenGuests),
+    allowSubmit: isSubmitAllowed(session),
     hasPassword: Boolean(session.passwordHash),
     clustering: session.clustering ?? 'auto',
     agreedCount: agreedAssetIds(session).length,

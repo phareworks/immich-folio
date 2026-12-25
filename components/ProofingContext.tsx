@@ -22,8 +22,12 @@ export interface ProofSessionInit {
   downloadsRemaining: number | null;
   /** Enable atomic PATCH /asset mutations & background sync polling. */
   useAtomic?: boolean;
-  /** True when the session has configured collaborative reviewers. */
+  /** True when the session has configured collaborative reviewers or open guests. */
   collaborative?: boolean;
+  /** True when guests can enter their own free-text name (event / wedding mode). */
+  allowOpenGuests?: boolean;
+  /** When false, guests cannot submit and lock the session (default true). */
+  allowSubmit?: boolean;
   reviewers?: string[];
   activeReviewer?: string;
   bookVotes?: Record<string, string[]>;
@@ -63,6 +67,8 @@ export interface ProofSessionState {
   uploadTargets: ProofClientUploadTarget[];
   /** Collaborative & extended curation fields */
   collaborative: boolean;
+  allowOpenGuests: boolean;
+  allowSubmit: boolean;
   reviewers: string[];
   activeReviewer: string;
   bookVotes: Record<string, string[]>;
@@ -914,6 +920,8 @@ export function ProofingProvider({
             token: sessionInit.token,
             uploadTargets: sessionInit.uploadTargets ?? [],
             collaborative,
+            allowOpenGuests: Boolean(sessionInit.allowOpenGuests),
+            allowSubmit: sessionInit.allowSubmit !== false,
             reviewers,
             activeReviewer,
             bookVotes,

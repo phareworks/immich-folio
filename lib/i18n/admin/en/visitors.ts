@@ -77,6 +77,11 @@ export const visitors = {
       unlimited: 'Unlimited',
       reviewers: 'Reviewers (optional, comma-separated)',
       reviewersPlaceholder: 'Anna, Ben',
+      presetLabel: 'Session mode',
+      presetSelection: 'Photobook / selection',
+      presetEvent: 'Event / guest uploads',
+      allowOpenGuests: 'Allow guests to enter their own name (no fixed list needed)',
+      allowSubmit: 'Allow guests to submit and lock the selection',
       pin: 'Access PIN / password (optional)',
       pinPlaceholder: 'Min. 4 characters…',
       clustering: 'Trip clustering',
@@ -96,6 +101,13 @@ export const visitors = {
       submitted: (date: string) => `submitted ${date}`,
       copied: 'Copied',
       copyLink: 'Copy link',
+      copyInvite: 'Copy invite',
+      openGuestsBadge: 'Open guests',
+      noSubmitBadge: 'Open gathering',
+      inviteSelectionText: (url: string) =>
+        `You can pick your favourite photos together here:\n${url}\n\nChoose your name and tap the book icon on the photos you want — everything saves automatically.`,
+      inviteEventText: (url: string, uploadUrl: string) =>
+        `View and share your event photos here:\n${url}\n\nUpload your own photos directly:\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Copy:',
       open: 'Open',

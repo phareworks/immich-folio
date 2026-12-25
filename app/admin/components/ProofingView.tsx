@@ -52,6 +52,7 @@ function ContributorAlbumsEditor({
   primaryAlbumId,
   albums,
   guestUploadsEnabled,
+  forceOpen = false,
   value,
   onChange,
 }: {
@@ -59,6 +60,7 @@ function ContributorAlbumsEditor({
   primaryAlbumId: string;
   albums: AlbumOption[] | undefined;
   guestUploadsEnabled: boolean;
+  forceOpen?: boolean;
   value: DraftContributorAlbum[];
   onChange: (next: DraftContributorAlbum[]) => void;
 }) {
@@ -137,7 +139,10 @@ function ContributorAlbumsEditor({
 
   return (
     <div className="proofing-contributors">
-      <details className="proofing-contributors-details" open={value.length > 0 || undefined}>
+      <details
+        className="proofing-contributors-details"
+        open={value.length > 0 || forceOpen || undefined}
+      >
         <summary className="proofing-contributors-summary">
           <span className="admin-field-label">
             {guestUploadsEnabled ? c.contributorsTitle : c.contributorsReadOnlyTitle}
@@ -303,6 +308,9 @@ function CreateForm({
   const [download, setDownload] = useState<Download>('none');
   const [limit, setLimit] = useState('');
   const [reviewersText, setReviewersText] = useState('');
+  const [allowOpenGuests, setAllowOpenGuests] = useState(false);
+  const [allowSubmit, setAllowSubmit] = useState(true);
+  const [contributorsOpenHint, setContributorsOpenHint] = useState(false);
   const [password, setPassword] = useState('');
   const [clustering, setClustering] = useState<Clustering>('auto');
   const [contributors, setContributors] = useState<DraftContributorAlbum[]>([]);
@@ -326,6 +334,8 @@ function CreateForm({
           download,
           downloadLimit: download !== 'none' && limit ? Number(limit) : null,
           ...(reviewers.length > 0 ? { reviewers } : {}),
+          ...(allowOpenGuests ? { allowOpenGuests: true } : {}),
+          ...(allowSubmit === false ? { allowSubmit: false } : {}),
           ...(password.trim() ? { password: password.trim() } : {}),
           ...(clustering !== 'auto' ? { clustering } : {}),
           ...(contributors.length > 0
@@ -339,6 +349,9 @@ function CreateForm({
       setDownload('none');
       setLimit('');
       setReviewersText('');
+      setAllowOpenGuests(false);
+      setAllowSubmit(true);
+      setContributorsOpenHint(false);
       setPassword('');
       setClustering('auto');
       setContributors([]);
@@ -356,6 +369,31 @@ function CreateForm({
         <h3>
           <Icons.IconPlus size={16} /> {t.title}
         </h3>
+      </div>
+      <div className="proofing-presets" role="group" aria-label={t.presetLabel}>
+        <button
+          type="button"
+          className={`admin-btn admin-btn-sm ${!allowOpenGuests && allowSubmit ? 'admin-btn-primary' : 'admin-btn-ghost'}`}
+          aria-pressed={!allowOpenGuests && allowSubmit}
+          onClick={() => {
+            setAllowOpenGuests(false);
+            setAllowSubmit(true);
+          }}
+        >
+          {t.presetSelection}
+        </button>
+        <button
+          type="button"
+          className={`admin-btn admin-btn-sm ${allowOpenGuests && !allowSubmit ? 'admin-btn-primary' : 'admin-btn-ghost'}`}
+          aria-pressed={allowOpenGuests && !allowSubmit}
+          onClick={() => {
+            setAllowOpenGuests(true);
+            setAllowSubmit(false);
+            setContributorsOpenHint(true);
+          }}
+        >
+          {t.presetEvent}
+        </button>
       </div>
       <div className="proofing-create-primary">
         <div className="admin-field">
@@ -474,11 +512,30 @@ function CreateForm({
           </select>
         </div>
       </div>
+      <div className="proofing-create-flags">
+        <label className="proofing-checkbox-label">
+          <input
+            type="checkbox"
+            checked={allowOpenGuests}
+            onChange={(e) => setAllowOpenGuests(e.target.checked)}
+          />
+          {t.allowOpenGuests}
+        </label>
+        <label className="proofing-checkbox-label">
+          <input
+            type="checkbox"
+            checked={allowSubmit}
+            onChange={(e) => setAllowSubmit(e.target.checked)}
+          />
+          {t.allowSubmit}
+        </label>
+      </div>
       <ContributorAlbumsEditor
         idPrefix="proof-create"
         primaryAlbumId={albumId}
         albums={albums}
         guestUploadsEnabled={guestUploadsEnabled}
+        forceOpen={contributorsOpenHint}
         value={contributors}
         onChange={setContributors}
       />
@@ -528,9 +585,9 @@ function SessionCard({
     `${session.selected}:${session.needsEditCount ?? 0}:${session.commentCount ?? 0}:${session.submittedAt}`,
   );
   const picks = picksLoad.data?.picks ?? null;
-  const [copied, setCopied] = useState<'link' | 'lightroom' | 'needs-edit' | null>(null);
+  const [copied, setCopied] = useState<'link' | 'invite' | 'lightroom' | 'needs-edit' | null>(null);
   const [manualCopy, setManualCopy] = useState<{
-    kind: 'link' | 'lightroom' | 'needs-edit';
+    kind: 'link' | 'invite' | 'lightroom' | 'needs-edit';
     text: string;
   } | null>(null);
   const [pickFilter, setPickFilter] = useState<
@@ -544,6 +601,8 @@ function SessionCard({
     session.downloadLimit != null ? String(session.downloadLimit) : '',
   );
   const [editReviewers, setEditReviewers] = useState((session.reviewers ?? []).join(', '));
+  const [editAllowOpenGuests, setEditAllowOpenGuests] = useState(Boolean(session.allowOpenGuests));
+  const [editAllowSubmit, setEditAllowSubmit] = useState(session.allowSubmit !== false);
   const [editPassword, setEditPassword] = useState('');
   const [clearPassword, setClearPassword] = useState(false);
   const [editClustering, setEditClustering] = useState<Clustering>(session.clustering ?? 'auto');
@@ -554,7 +613,7 @@ function SessionCard({
   const [savingEdit, setSavingEdit] = useState(false);
   const linkUrl = buildPublicLink(siteUrl, session.link);
 
-  const copy = (kind: 'link' | 'lightroom' | 'needs-edit', text: string) => {
+  const copy = (kind: 'link' | 'invite' | 'lightroom' | 'needs-edit', text: string) => {
     if (!navigator.clipboard) {
       setManualCopy({ kind, text });
       return;
@@ -590,6 +649,8 @@ function SessionCard({
     setEditDownload(session.download);
     setEditLimit(session.downloadLimit != null ? String(session.downloadLimit) : '');
     setEditReviewers((session.reviewers ?? []).join(', '));
+    setEditAllowOpenGuests(Boolean(session.allowOpenGuests));
+    setEditAllowSubmit(session.allowSubmit !== false);
     setEditPassword('');
     setClearPassword(false);
     setEditClustering(session.clustering ?? 'auto');
@@ -604,6 +665,8 @@ function SessionCard({
     const initialReviewers = (session.reviewers ?? []).join(', ');
     const parsedReviewers = parseReviewersInput(editReviewers);
     const reviewersChanged = editReviewers !== initialReviewers;
+    const openGuestsChanged = editAllowOpenGuests !== Boolean(session.allowOpenGuests);
+    const allowSubmitChanged = editAllowSubmit !== (session.allowSubmit !== false);
     const clusteringChanged = editClustering !== (session.clustering ?? 'auto');
     const ok = await patch({
       expiresOn: editExpires || null,
@@ -612,6 +675,8 @@ function SessionCard({
       ...(reviewersChanged
         ? { reviewers: parsedReviewers.length > 0 ? parsedReviewers : null }
         : {}),
+      ...(openGuestsChanged ? { allowOpenGuests: editAllowOpenGuests } : {}),
+      ...(allowSubmitChanged ? { allowSubmit: editAllowSubmit } : {}),
       ...(clearPassword
         ? { password: null }
         : editPassword.trim()
@@ -704,6 +769,10 @@ function SessionCard({
             <span className={`proofing-badge proofing-badge--${session.state}`}>
               {p.states[session.state]}
             </span>
+            {session.allowOpenGuests && <span className="proofing-badge">{t.openGuestsBadge}</span>}
+            {session.allowSubmit === false && (
+              <span className="proofing-badge">{t.noSubmitBadge}</span>
+            )}
           </h3>
           <p className="analytics-subtitle">{summary}</p>
           <p className="analytics-subtitle">
@@ -721,6 +790,20 @@ function SessionCard({
           >
             {copied === 'link' ? <Icons.IconCheck size={14} /> : <Icons.IconCopy size={14} />}{' '}
             {copied === 'link' ? t.copied : t.copyLink}
+          </button>
+          <button
+            type="button"
+            className="admin-btn admin-btn-ghost admin-btn-sm"
+            onClick={() => {
+              const hasUploads = (session.contributorAlbums ?? []).some((c) => c.canUpload);
+              const inviteText = hasUploads
+                ? t.inviteEventText(linkUrl, `${linkUrl}?upload=1`)
+                : t.inviteSelectionText(linkUrl);
+              copy('invite', inviteText);
+            }}
+          >
+            {copied === 'invite' ? <Icons.IconCheck size={14} /> : <Icons.IconFileText size={14} />}{' '}
+            {copied === 'invite' ? t.copied : t.copyInvite}
           </button>
           <a
             className="admin-btn admin-btn-ghost admin-btn-sm"
@@ -955,6 +1038,24 @@ function SessionCard({
                     ))}
                   </select>
                 </div>
+              </div>
+              <div className="proofing-create-flags">
+                <label className="proofing-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={editAllowOpenGuests}
+                    onChange={(e) => setEditAllowOpenGuests(e.target.checked)}
+                  />
+                  {p.create.allowOpenGuests}
+                </label>
+                <label className="proofing-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={editAllowSubmit}
+                    onChange={(e) => setEditAllowSubmit(e.target.checked)}
+                  />
+                  {p.create.allowSubmit}
+                </label>
               </div>
               <ContributorAlbumsEditor
                 idPrefix={`proof-edit-${session.id}`}

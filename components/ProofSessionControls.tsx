@@ -122,6 +122,17 @@ export function ProofSessionControls() {
   const selectionSaved =
     !session.unsaved && session.saveState !== 'saving' && session.saveState !== 'error';
   const isDownloading = downloadingScope !== null;
+  const showReviewButton = session.allowSubmit || canDownload;
+
+  if (
+    !showReviewButton &&
+    !status &&
+    session.saveState !== 'error' &&
+    !isFilterActive &&
+    count === 0
+  ) {
+    return null;
+  }
 
   return (
     <>
@@ -187,21 +198,23 @@ export function ProofSessionControls() {
             {p.retrySave}
           </button>
         )}
-        <button
-          type="button"
-          className="proof-session-bar__review"
-          onClick={() => setOpen(true)}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'inherit',
-            fontWeight: 600,
-            cursor: 'pointer',
-            textDecoration: 'underline',
-          }}
-        >
-          {session.submitted ? p.modalTitle(count) : p.review}
-        </button>
+        {showReviewButton && (
+          <button
+            type="button"
+            className="proof-session-bar__review"
+            onClick={() => setOpen(true)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'inherit',
+              fontWeight: 600,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            {session.submitted ? p.modalTitle(count) : p.review}
+          </button>
+        )}
       </div>
 
       {open && (
@@ -295,7 +308,7 @@ export function ProofSessionControls() {
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {!session.submitted && (
+              {!session.submitted && session.allowSubmit && (
                 <button
                   type="button"
                   onClick={handleSubmit}

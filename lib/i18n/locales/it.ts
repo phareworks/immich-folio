@@ -292,6 +292,14 @@ export const it: Dictionary = {
     gatePinLabel: 'PIN di accesso',
     gatePinPlaceholder: 'Inserisci il PIN…',
     gateContinue: 'Apri galleria',
+    gateOpenGuestSubtitle: 'Inserisci il tuo nome per entrare nella galleria.',
+    gateNameLabel: 'Il tuo nome',
+    gateNamePlaceholder: 'Inserisci il tuo nome…',
+    gateOrEnterName: 'Oppure inserisci un altro nome',
+    gateHintOwnVotes:
+      'Le tue scelte vengono salvate con il tuo nome — nessuno sovrascrive gli altri.',
+    gateHintAutoSave: 'Ogni modifica si salva automaticamente su tutti i dispositivi.',
+    gateHintUploads: 'Puoi anche caricare le tue foto in un album ospiti separato.',
     gateInvalid: 'Nome o PIN non valido.',
     reviewingAs: (name: string) => `Attivo: ${name}`,
     switchReviewer: 'Cambia',
@@ -344,6 +352,8 @@ export const it: Dictionary = {
     uploadDoneRefresh: 'Fatto e aggiorna galleria',
     uploadCancel: 'Ferma coda',
     uploadClose: 'Chiudi',
+    uploadNameLabel: 'Il tuo nome (facoltativo)',
+    uploadNamePlaceholder: 'Mostrato sulle foto caricate',
     uploadPickMore: 'Aggiungi altri file',
     uploadInProgress: 'Caricamento…',
     uploadUploading: (done: number, total: number) =>

@@ -193,6 +193,47 @@ function estimate(entry: RateLimitEntry, now: number): number {
 }
 
 /**
+ * Read-only check against the rate limiter without incrementing the counter.
+ * Used to block already-exhausted brute-force buckets before hashing without
+ * penalizing valid guests sharing the same NAT/Wi-Fi IP.
+ */
+export function peekRateLimit(
+  ip: string,
+  maxRpm: number,
+): { success: boolean; remaining: number; resetAt: number } {
+  cleanup();
+
+  const now = Date.now();
+  const entry = store.get(`rl:${ip}`);
+  if (!entry) {
+    return { success: true, remaining: maxRpm, resetAt: now + WINDOW_MS };
+  }
+
+  const elapsed = now - entry.windowStart;
+  if (elapsed >= 2 * WINDOW_MS) {
+    return { success: true, remaining: maxRpm, resetAt: now + WINDOW_MS };
+  }
+
+  let effectivePrev = entry.prevCount;
+  let effectiveCount = entry.count;
+  let effectiveStart = entry.windowStart;
+  if (elapsed >= WINDOW_MS) {
+    effectiveStart += WINDOW_MS;
+    effectivePrev = entry.count;
+    effectiveCount = 0;
+  }
+
+  const weight = Math.max(0, (WINDOW_MS - (now - effectiveStart)) / WINDOW_MS);
+  const current = effectivePrev * weight + effectiveCount;
+  const resetAt = effectiveStart + WINDOW_MS;
+
+  if (current >= maxRpm) {
+    return { success: false, remaining: 0, resetAt };
+  }
+  return { success: true, remaining: Math.max(0, Math.floor(maxRpm - current)), resetAt };
+}
+
+/**
  * Check if a request should be allowed.
  * @param ip - Client IP address
  * @param maxRpm - Maximum requests per minute

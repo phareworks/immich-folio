@@ -448,7 +448,10 @@ function proofSignature(
   return hmac(`proof:${sessionId}:${reviewer}:${passwordHash}:${expiresAt}`);
 }
 
-type ProofAuthSession = Pick<ProofSession, 'id' | 'clientName' | 'reviewers' | 'passwordHash'>;
+type ProofAuthSession = Pick<
+  ProofSession,
+  'id' | 'clientName' | 'reviewers' | 'passwordHash' | 'allowOpenGuests'
+>;
 
 /**
  * Validate a proofing reviewer selection and optional session PIN/password,
@@ -467,7 +470,13 @@ export async function authenticateProofReviewer(
     const wanted = reviewer?.trim().toLowerCase();
     if (wanted) {
       resolvedReviewer = configured.find((r) => r.toLowerCase() === wanted) ?? null;
+      if (!resolvedReviewer && session.allowOpenGuests === true) {
+        resolvedReviewer = reviewer!.trim().slice(0, 40);
+      }
     }
+  } else if (session.allowOpenGuests === true) {
+    const trimmed = reviewer?.trim();
+    if (trimmed) resolvedReviewer = trimmed.slice(0, 40);
   } else {
     resolvedReviewer = session.clientName;
   }
@@ -510,7 +519,8 @@ export function getProofReviewer(
   getCookie: (name: string) => string | undefined,
 ): string | null {
   const configured = session.reviewers ?? [];
-  const needsGate = configured.length > 0 || Boolean(session.passwordHash);
+  const needsGate =
+    configured.length > 0 || Boolean(session.allowOpenGuests) || Boolean(session.passwordHash);
   if (!needsGate) return session.clientName;
 
   const cookie = getCookie(proofReviewerCookieName(session.id));
@@ -531,7 +541,9 @@ export function getProofReviewer(
   }
   if (!reviewer) return null;
 
-  if (configured.length > 0) {
+  if (session.allowOpenGuests === true) {
+    if (reviewer.length > 40) return null;
+  } else if (configured.length > 0) {
     if (!configured.includes(reviewer)) return null;
   } else if (reviewer !== session.clientName) {
     return null;

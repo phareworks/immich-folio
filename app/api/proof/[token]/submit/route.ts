@@ -35,6 +35,9 @@ export async function POST(
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err) {
+    if (err instanceof ProofError && err.code === 'forbidden') {
+      return proofError(403, 'Submitting is disabled for this session.');
+    }
     if (err instanceof ProofError && err.code === 'empty') {
       return proofError(400, 'Nothing selected');
     }
