@@ -150,6 +150,12 @@ export const settings: AdminDictionary['settings'] = {
       'Los visitantes con prefers-reduced-motion ven automáticamente el mapa 2D.',
     mapTileProviderCustom: 'Servidor de teselas personalizado',
     mapTileCustomApiKey: 'Clave API de teselas',
+    mapTileCustomApiKeyPlaceholder: 'Opcional si MAP_TILE_API_KEY está definida',
+    /** {variable}: MAP_TILE_API_KEY / CARTO_API_KEY. */
+    mapTileCustomApiKeyHint:
+      'Enviada por el navegador de los visitantes en las URL de teselas — usa una clave pública restringida al dominio de tu sitio. {variable} reemplaza este campo.',
+    mapTileApiKeyMissing:
+      'Sin clave API — el mapa usa OpenStreetMap como respaldo hasta que introduzcas una clave o definas MAP_TILE_API_KEY.',
     mapTileUrl: 'Plantilla de URL de teselas',
     mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
     mapTileUrlHint: 'Solo HTTPS. Debe incluir {z}, {x} y {y} (opcional {r} y {key}).',

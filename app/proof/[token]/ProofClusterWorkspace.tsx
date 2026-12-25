@@ -98,6 +98,7 @@ function formatDayHeading(
 interface ProofTileProps {
   asset: PhotoItem;
   indexLabel: number;
+  lightboxIndex: number;
   hasVote: boolean;
   voters: readonly string[];
   reviewerCount: number;
@@ -114,6 +115,7 @@ interface ProofTileProps {
 const ProofTile = memo(function ProofTile({
   asset,
   indexLabel,
+  lightboxIndex,
   hasVote,
   voters,
   reviewerCount,
@@ -134,6 +136,7 @@ const ProofTile = memo(function ProofTile({
       <button
         type="button"
         className="proof-tile__trigger"
+        data-lightbox-index={lightboxIndex}
         onClick={() => onOpenAsset(asset.id)}
         aria-label={t.lightbox.openPhoto(indexLabel)}
         aria-haspopup="dialog"
@@ -169,17 +172,20 @@ const ProofTile = memo(function ProofTile({
           {agreed && (
             <span className="proof-tile__badge proof-tile__badge--agreed" title={p.filterAgreed}>
               <IconCheck size={11} aria-hidden="true" />
+              <span className="sr-only">{p.filterAgreed}: </span>
               {voters.length}/{reviewerCount}
             </span>
           )}
           {needsEdit && (
             <span className="proof-tile__badge proof-tile__badge--edit" title={p.needsEditShort}>
               <IconPencil size={11} aria-hidden="true" />
+              <span className="sr-only">{p.filterNeedsEdit}</span>
             </span>
           )}
           {commentCount > 0 && (
             <span className="proof-tile__badge" title={p.commentsTitle}>
               <IconMessageSquare size={11} aria-hidden="true" />
+              <span className="sr-only">{p.commentsTitle}: </span>
               {commentCount}
             </span>
           )}
@@ -204,9 +210,10 @@ const ProofTile = memo(function ProofTile({
       </div>
 
       {collaborative && voters.length > 0 && (
-        <div className="proof-tile__voters" aria-hidden="true">
+        <div className="proof-tile__voters">
+          <span className="sr-only">{p.votedBy(voters.join(', '))}</span>
           {voters.map((name) => (
-            <span key={name} className="proof-tile__voter-dot" title={name}>
+            <span key={name} className="proof-tile__voter-dot" title={name} aria-hidden="true">
               {initials(name)}
             </span>
           ))}
@@ -227,12 +234,14 @@ type ProofSessionContextValue = NonNullable<ReturnType<typeof useProofing>>['ses
 
 function DayPhotoGrid({
   items,
+  lightboxOffset,
   eager,
   session,
   onOpenAsset,
   onToggleVote,
 }: {
   items: { item: PhotoItem; position: number }[];
+  lightboxOffset: number;
   eager: boolean;
   session: ProofSessionContextValue | undefined;
   onOpenAsset: (assetId: string) => void;
@@ -281,12 +290,13 @@ function DayPhotoGrid({
 
   return (
     <>
-      <div className="proof-photo-grid" data-lightbox-group>
-        {items.slice(0, effectiveCount).map(({ item, position }) => (
+      <div className="proof-photo-grid">
+        {items.slice(0, effectiveCount).map(({ item, position }, idx) => (
           <ProofTile
             key={item.id}
             asset={item}
             indexLabel={position}
+            lightboxIndex={lightboxOffset + idx}
             hasVote={session ? session.hasBookVote(item.id) : false}
             voters={session ? (session.bookVotes[item.id] ?? EMPTY_VOTERS) : EMPTY_VOTERS}
             reviewerCount={session ? session.reviewers.length : 0}
@@ -343,6 +353,8 @@ function ProofClusterWorkspaceInner({
   const [activatedGroups, setActivatedGroups] = useState<Set<string>>(() => new Set());
   const [activeDayKey, setActiveDayKey] = useState<string | null>(null);
   const dayGroupsRef = useRef<HTMLDivElement | null>(null);
+  const lastStageIdRef = useRef<string | null>(null);
+  const stageBackBtnRef = useRef<HTMLButtonElement | null>(null);
   const [flatLimit, setFlatLimit] = useState(FLAT_PAGE_SIZE);
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [hideVideos, setHideVideos] = useState(false);
@@ -369,6 +381,7 @@ function ProofClusterWorkspaceInner({
     (stageId: string) => {
       const target = clusters.find((c) => c.id === stageId);
       if (!target) return;
+      lastStageIdRef.current = stageId;
       setViewMode('clusters');
       setActiveStageId(stageId);
       setCollapsedGroups(new Set());
@@ -378,11 +391,13 @@ function ProofClusterWorkspaceInner({
       url.searchParams.set('stage', stageId);
       url.searchParams.delete('photo');
       window.history.pushState(null, '', url.pathname + url.search);
+      window.requestAnimationFrame(() => stageBackBtnRef.current?.focus());
     },
     [clusters],
   );
 
   const closeStage = useCallback(() => {
+    const returnId = activeStageId ?? lastStageIdRef.current;
     setActiveStageId(null);
     setCollapsedGroups(new Set());
     setActivatedGroups(new Set());
@@ -391,7 +406,15 @@ function ProofClusterWorkspaceInner({
     url.searchParams.delete('stage');
     url.searchParams.delete('photo');
     window.history.pushState(null, '', url.pathname + url.search);
-  }, []);
+    if (returnId) {
+      window.requestAnimationFrame(() => {
+        const trigger = Array.from(
+          document.querySelectorAll<HTMLButtonElement>('button.proof-stage-card__trigger'),
+        ).find((el) => el.dataset.stageId === returnId);
+        trigger?.focus();
+      });
+    }
+  }, [activeStageId]);
 
   // Initial URL deep-link sync (?stage= and ?photo=) + popstate listener.
   const didInitUrl = useRef(false);
@@ -870,6 +893,7 @@ function ProofClusterWorkspaceInner({
     session?.setFilter('all');
     setSourceFilter('all');
     setHideVideos(false);
+    setCollapsedGroups(new Set());
     setFlatLimit(FLAT_PAGE_SIZE);
   }, [session]);
 
@@ -1042,6 +1066,7 @@ function ProofClusterWorkspaceInner({
                     aria-pressed={activeSourceFilter === opt.id}
                     onClick={() => {
                       setSourceFilter(opt.id);
+                      setCollapsedGroups(new Set());
                       setFlatLimit(FLAT_PAGE_SIZE);
                     }}
                   >
@@ -1059,6 +1084,7 @@ function ProofClusterWorkspaceInner({
                   checked={hideVideos}
                   onChange={(e) => {
                     setHideVideos(e.target.checked);
+                    setCollapsedGroups(new Set());
                     setFlatLimit(FLAT_PAGE_SIZE);
                   }}
                 />
@@ -1078,6 +1104,7 @@ function ProofClusterWorkspaceInner({
               aria-pressed={activeFilter === opt.id}
               onClick={() => {
                 session?.setFilter(opt.id);
+                setCollapsedGroups(new Set());
                 setFlatLimit(FLAT_PAGE_SIZE);
               }}
             >
@@ -1134,12 +1161,7 @@ function ProofClusterWorkspaceInner({
                 const coverColor = sourceCover?.dominantColor ?? cluster.coverDominantColor;
 
                 return (
-                  <button
-                    key={cluster.id}
-                    type="button"
-                    className="proof-stage-card"
-                    onClick={() => openStage(cluster.id)}
-                  >
+                  <article key={cluster.id} className="proof-stage-card">
                     <div
                       className="proof-stage-card__media"
                       style={coverColor ? { backgroundColor: coverColor } : undefined}
@@ -1147,7 +1169,7 @@ function ProofClusterWorkspaceInner({
                       {coverUrl && (
                         <Image
                           src={coverUrl}
-                          alt={stageName(cluster)}
+                          alt=""
                           fill
                           loading="lazy"
                           sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 33vw"
@@ -1163,7 +1185,16 @@ function ProofClusterWorkspaceInner({
                     </div>
                     <div className="proof-stage-card__body">
                       <div className="proof-stage-card__title-row">
-                        <h2 className="proof-stage-card__title">{stageName(cluster)}</h2>
+                        <h2 className="proof-stage-card__title">
+                          <button
+                            type="button"
+                            className="proof-stage-card__trigger"
+                            data-stage-id={cluster.id}
+                            onClick={() => openStage(cluster.id)}
+                          >
+                            {stageName(cluster)}
+                          </button>
+                        </h2>
                         <span className="proof-stage-card__count">
                           {t.common.photos(stageCount)}
                         </span>
@@ -1184,7 +1215,7 @@ function ProofClusterWorkspaceInner({
                         {stageNeedsEdit > 0 && <span>· {p.statNeedsEdit(stageNeedsEdit)}</span>}
                       </div>
                     </div>
-                  </button>
+                  </article>
                 );
               })}
             </div>
@@ -1197,7 +1228,12 @@ function ProofClusterWorkspaceInner({
         <>
           <div className="proof-stage-bar">
             <div className="proof-stage-bar__left">
-              <button type="button" className="proof-back-btn" onClick={closeStage}>
+              <button
+                ref={stageBackBtnRef}
+                type="button"
+                className="proof-back-btn"
+                onClick={closeStage}
+              >
                 &larr; {p.backToStages}
               </button>
               <div>
@@ -1206,14 +1242,14 @@ function ProofClusterWorkspaceInner({
                   {[
                     activeStage.country,
                     formatDateSpan(activeStage.startDate, activeStage.endDate, t.dateLocale),
-                    t.common.photos(activeStage.assetCount),
+                    t.common.photos(activeStageLinearAssets.length),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
               </div>
             </div>
-            {activeStageGroups.length > 1 && activeFilter === 'all' && (
+            {activeStageGroups.length > 1 && (
               <div className="proof-stage-bar__actions">
                 <button
                   type="button"
@@ -1270,9 +1306,12 @@ function ProofClusterWorkspaceInner({
               </div>
             </div>
           ) : (
-            <div className="proof-day-groups" ref={dayGroupsRef}>
+            <div className="proof-day-groups" ref={dayGroupsRef} data-lightbox-group>
               {activeStageGroups.map((group, groupIndex) => {
-                const isOpen = hasActiveFilter || !collapsedGroups.has(group.id);
+                const isOpen = !collapsedGroups.has(group.id);
+                const lightboxOffset = activeStageGroups
+                  .slice(0, groupIndex)
+                  .reduce((sum, prev) => sum + prev.items.length, 0);
                 const heading = formatDayHeading(group.date, group.dayPart, t.dateLocale, p);
                 const dayKey = group.date ?? '__undated__';
                 let groupBook = 0;
@@ -1344,6 +1383,7 @@ function ProofClusterWorkspaceInner({
                       <div className="proof-day-group__body">
                         <DayPhotoGrid
                           items={group.items}
+                          lightboxOffset={lightboxOffset}
                           eager={
                             groupIndex === 0 || hasActiveFilter || activatedGroups.has(group.id)
                           }
@@ -1376,11 +1416,12 @@ function ProofClusterWorkspaceInner({
           ) : (
             <>
               <div className="proof-photo-grid" data-lightbox-group>
-                {flatFilteredAssets.slice(0, flatLimit).map((item) => (
+                {flatFilteredAssets.slice(0, flatLimit).map((item, idx) => (
                   <ProofTile
                     key={item.id}
                     asset={item}
                     indexLabel={assetById.get(item.id)?.position ?? 1}
+                    lightboxIndex={idx}
                     hasVote={session ? session.hasBookVote(item.id) : false}
                     voters={session ? (session.bookVotes[item.id] ?? EMPTY_VOTERS) : EMPTY_VOTERS}
                     reviewerCount={session ? session.reviewers.length : 0}

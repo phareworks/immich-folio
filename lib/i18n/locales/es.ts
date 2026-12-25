@@ -29,6 +29,9 @@ export const es: Dictionary = {
     backTo: (label: string) => `Volver a ${label}`,
     backToGallery: 'Volver a la galería',
     backToJournal: 'Volver al diario',
+    demoBannerLabel: 'Aviso de modo demo',
+    demoBanner:
+      'Modo demo — estás explorando fotografías de ejemplo incluidas sin servidor Immich conectado.',
     email: 'Correo electrónico',
     website: 'Sitio web',
     home: 'Inicio',

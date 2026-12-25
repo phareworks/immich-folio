@@ -141,6 +141,7 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       `Vorwärmen läuft im Hintergrund (${warmed} geladen, ${queued} in Warteschlange).`,
     diskCachePrewarmed: (warmed: number, skipped: number) =>
       `Letztes Vorwärmen: ${warmed} geladen, ${skipped} bereits gecacht.`,
+    diskCachePrewarmFailed: (failed: number) => `${failed} beim Vorwärmen fehlgeschlagen.`,
     clearing: 'Wird neu geladen…',
     clearCache: 'Neu laden',
     clearCacheSuccess: 'Cache geleert und Konfiguration neu geladen.',

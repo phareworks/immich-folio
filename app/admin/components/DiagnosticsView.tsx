@@ -631,7 +631,15 @@ export default function DiagnosticsView() {
                   </div>
                 </div>
               </li>
-              <li className="diag-check diag-check--ok">
+              <li
+                className={`diag-check ${
+                  !status?.cache?.disk?.enabled
+                    ? 'diag-check--unknown'
+                    : (status.cache.prewarm?.failed ?? 0) > 0
+                      ? 'diag-check--warn'
+                      : 'diag-check--ok'
+                }`}
+              >
                 <div className="diag-check-row">
                   <span className="diag-dot" aria-hidden="true" />
                   <div className="diag-check-body">
@@ -662,6 +670,9 @@ export default function DiagnosticsView() {
                                   status.cache.prewarm.skipped,
                                 )}`
                               : null}
+                          {(status.cache.prewarm?.failed ?? 0) > 0
+                            ? ` ${t.storage.diskCachePrewarmFailed(status.cache.prewarm!.failed)}`
+                            : null}
                         </>
                       ) : (
                         t.storage.diskCacheOffDetail

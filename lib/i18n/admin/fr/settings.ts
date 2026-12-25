@@ -146,6 +146,12 @@ export const settings: AdminDictionary['settings'] = {
       'Les visiteurs avec prefers-reduced-motion voient automatiquement la carte 2D.',
     mapTileProviderCustom: 'Serveur de tuiles personnalisé',
     mapTileCustomApiKey: 'Clé API de tuiles',
+    mapTileCustomApiKeyPlaceholder: 'Facultatif si MAP_TILE_API_KEY est définie',
+    /** {variable}: MAP_TILE_API_KEY / CARTO_API_KEY. */
+    mapTileCustomApiKeyHint:
+      'Envoyée par le navigateur des visiteurs dans les URL de tuiles — utilisez une clé publique restreinte au domaine de votre site. {variable} remplace ce champ.',
+    mapTileApiKeyMissing:
+      'Aucune clé API définie — la carte revient à OpenStreetMap tant qu’aucune clé n’est saisie ou définie via MAP_TILE_API_KEY.',
     mapTileUrl: 'Modèle d’URL des tuiles',
     mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
     mapTileUrlHint: 'HTTPS uniquement. Doit contenir {z}, {x} et {y} ({r} et {key} en option).',

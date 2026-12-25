@@ -115,6 +115,7 @@ export const visitors = {
       filterAgreed: '双方一致',
       filterNeedsEdit: '需修图',
       filterCommented: '有备注',
+      filterEmpty: '没有符合此筛选条件的照片。',
       noteBadge: '备注',
       contributorsTitle: '附加与访客上传相册（可选）',
       contributorsHint:

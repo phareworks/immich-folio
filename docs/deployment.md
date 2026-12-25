@@ -90,9 +90,10 @@ server, so a typo cannot leave you with an "installed" site that loads no photos
 
 `IMMICH_API_URL`, `IMMICH_API_KEY`, `AUTH_SECRET` and `ADMIN_PASSWORD` override
 anything in `install.json`, so any of them can be rotated by setting the variable
-— no need to touch the file. `SITE_PASSWORD` works the same way over
-`sitePassword` in `settings.yaml`, and so does `CONTACT_NOTIFY_URL` over
-`contact.notifyUrl`.
+— no need to touch the file. `SITE_PASSWORD` works the same way over `sitePassword` in `settings.yaml`,
+`CONTACT_NOTIFY_URL` over `contact.notifyUrl`, `MAP_TILE_API_KEY` (or legacy
+`CARTO_API_KEY`) over `mapTiles.apiKey`, and `PROOFING_ALLOW_GUEST_UPLOADS`
+over `proofing.allowGuestUploads`.
 
 Set all of them up front and the wizard never appears, which is the usual choice
 for an infrastructure-as-code deployment.
@@ -122,8 +123,11 @@ TRUSTED_PROXY_HOPS=1                   # reverse proxies in front, default: 0
 ADMIN_PASSWORD=your-secure-password   # enables /admin panel
 WEBHOOK_SECRET=long-random-string     # enables POST /api/webhook cache invalidation
 CDN_URL=https://cdn.example.com       # serve photos and videos through a pull CDN
+CARTO_API_KEY=your-carto-api-key      # optional API key for CARTO map tiles (overrides settings.yaml)
+MAP_TILE_API_KEY=your-tile-api-key    # generic API key for CARTO & custom `{key}` tiles (wins over CARTO_API_KEY)
 CONTACT_NOTIFY_URL=https://ntfy.sh/x  # push for new contact form messages, overrides settings.yaml
 PROOFING_WEBHOOK_URL=https://…         # notify on submitted client proofing selections
+PROOFING_ALLOW_GUEST_UPLOADS=false    # opt-in guest uploads into separate contributor albums, overrides settings.yaml
 ```
 
 > Login and setup endpoints have their own, much lower limits that `RATE_LIMIT_RPM` does not raise — see [Rate Limiting](security.md#rate-limiting).
@@ -412,6 +416,10 @@ volumes:
   bumps map to distinct SHA-256 cache keys. Pressing **Reload** under
   **Admin → Diagnostics** clears both the in-memory cache and the disk cache
   without removing the mounted directory itself.
+- **Background pre-warming.** When `CACHE_DIR` is enabled, published albums are
+  automatically pre-warmed in the background after startup, reloads, and admin
+  saves. Pre-warming stops at 90% of `CACHE_MAX_MB` to leave headroom for live
+  traffic; progress and any failure counts appear under **Admin → Diagnostics**.
 - **Response header.** When `CACHE_DIR` is active, `/api/image/*` sets
   `X-Folio-Cache: HIT` or `X-Folio-Cache: MISS` for easy verification.
 

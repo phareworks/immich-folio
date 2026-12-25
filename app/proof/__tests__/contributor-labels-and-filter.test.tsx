@@ -223,6 +223,87 @@ describe('ProofClusterWorkspace contributor labels and source filter', () => {
     fireEvent.click(checkbox);
     expect(document.querySelector('img[src="/t/a2"]')).toBeTruthy();
   });
+
+  it('uses semantic article/h2/button stage cards, keeps day accordions collapsible when filtered, and tags tiles with data-lightbox-index', () => {
+    const multiDayClusters: ClientProofCluster[] = [
+      {
+        id: 'doha',
+        kind: 'stage',
+        label: 'Doha',
+        country: 'Qatar',
+        startDate: '2025-06-08',
+        endDate: '2025-06-09',
+        lat: 25.28,
+        lng: 51.53,
+        coverThumbUrl: '/p/a1',
+        assetCount: 2,
+        assetTokens: ['a1', 'a2'],
+        subGroups: [
+          {
+            id: 'doha-1',
+            date: '2025-06-08',
+            dayPart: 'all-day',
+            assetTokens: ['a1'],
+          },
+          {
+            id: 'doha-2',
+            date: '2025-06-09',
+            dayPart: 'all-day',
+            assetTokens: ['a2'],
+          },
+        ],
+      },
+    ];
+
+    render(
+      <ProofClusterWorkspace
+        albumName="Qatar 2025"
+        images={[photo('a1'), photo('a2', 'Julia')]}
+        clusters={multiDayClusters}
+        defaultToClusters
+        showClusteringControls
+        clientName="Ralf & Julia"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'test-token',
+          selected: ['a1', 'a2'],
+          submitted: false,
+          download: 'none',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          reviewers: ['Ralf', 'Julia'],
+          activeReviewer: 'Ralf',
+          bookVotes: { a1: ['Ralf'], a2: ['Ralf'] },
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+        }}
+      />,
+    );
+
+    const heading = screen.getByRole('heading', { level: 2, name: 'Doha' });
+    const stageBtn = within(heading).getByRole('button', { name: 'Doha' });
+    expect(stageBtn.className).toContain('proof-stage-card__trigger');
+    expect(heading.closest('article.proof-stage-card')).not.toBeNull();
+
+    fireEvent.click(stageBtn);
+
+    const statusGroup = screen.getByRole('group', { name: 'Filter photos' });
+    fireEvent.click(within(statusGroup).getByRole('button', { name: /In photo book/ }));
+
+    expect(screen.getByRole('button', { name: 'Collapse all' })).toBeTruthy();
+    const tiles = document.querySelectorAll('button.proof-tile__trigger[data-lightbox-index]');
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0].getAttribute('data-lightbox-index')).toBe('0');
+    expect(tiles[1].getAttribute('data-lightbox-index')).toBe('1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(document.querySelectorAll('button.proof-tile__trigger')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+    expect(document.querySelectorAll('button.proof-tile__trigger')).toHaveLength(2);
+  });
 });
 
 describe('Lightbox contributor badge', () => {

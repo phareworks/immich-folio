@@ -127,6 +127,12 @@ export const settings = {
     mapRendererMotionHint: '启用减少动态效果的访客将自动看到平面 2D 地图。',
     mapTileProviderCustom: '自定义瓦片服务器',
     mapTileCustomApiKey: '瓦片 API 密钥',
+    mapTileCustomApiKeyPlaceholder: '已设置 MAP_TILE_API_KEY 时可选',
+    /** {variable}: MAP_TILE_API_KEY / CARTO_API_KEY. */
+    mapTileCustomApiKeyHint:
+      '由访客浏览器随瓦片 URL 发送——请使用已限制为您站点域名的公开密钥。{variable} 会覆盖此字段。',
+    mapTileApiKeyMissing:
+      '尚未设置 API 密钥 — 在填写密钥或设置 MAP_TILE_API_KEY 之前，地图将回退至 OpenStreetMap。',
     mapTileUrl: '瓦片 URL 模板',
     mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
     mapTileUrlHint: '仅限 HTTPS。必须包含 {z}、{x} 和 {y}（可选 {r} 和 {key}）。',

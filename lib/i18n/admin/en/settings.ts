@@ -133,7 +133,7 @@ export const settings = {
     mapTileApiKeyHint:
       'Sent by visitors’ browsers in tile requests — restrict the key to your site’s domain in your CARTO account. {variable} overrides this field.',
     mapDisabledJournalNote:
-      '/map is turned off, but journal map blocks still use the renderer provider configured below.',
+      '/map is turned off, but journal map blocks still use the tile provider configured below.',
     mapConfigSummary: 'Map renderer & tile server',
     mapRenderer: 'Map renderer',
     mapRendererLeaflet: 'Flat 2D (Leaflet)',
@@ -144,6 +144,12 @@ export const settings = {
       'Visitors with prefers-reduced-motion automatically see the flat 2D map.',
     mapTileProviderCustom: 'Custom tile server',
     mapTileCustomApiKey: 'Tile API key',
+    mapTileCustomApiKeyPlaceholder: 'Optional when MAP_TILE_API_KEY is set',
+    /** {variable}: MAP_TILE_API_KEY / CARTO_API_KEY. */
+    mapTileCustomApiKeyHint:
+      'Sent by visitors’ browsers in tile URLs — use a public key restricted to your site’s domain. {variable} overrides this field.',
+    mapTileApiKeyMissing:
+      'No API key set — the map falls back to OpenStreetMap until you enter a key or set MAP_TILE_API_KEY.',
     mapTileUrl: 'Tile URL template',
     mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
     mapTileUrlHint: 'HTTPS only. Must include {z}, {x}, and {y} (optional {r} and {key}).',

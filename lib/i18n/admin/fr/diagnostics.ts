@@ -140,6 +140,7 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       `Préchauffage en arrière-plan (${warmed} chargées, ${queued} en attente).`,
     diskCachePrewarmed: (warmed: number, skipped: number) =>
       `Dernier préchauffage : ${warmed} chargées, ${skipped} déjà en cache.`,
+    diskCachePrewarmFailed: (failed: number) => `${failed} échec(s) pendant le préchauffage.`,
     clearing: 'Rechargement…',
     clearCache: 'Recharger',
     clearCacheSuccess: 'Cache vidé et configuration rechargée.',

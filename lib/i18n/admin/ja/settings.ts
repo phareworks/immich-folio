@@ -131,6 +131,12 @@ export const settings = {
       'prefers-reduced-motion の訪問者には自動的に平面 2D 地図が表示されます。',
     mapTileProviderCustom: 'カスタムタイルサーバー',
     mapTileCustomApiKey: 'タイル API キー',
+    mapTileCustomApiKeyPlaceholder: 'MAP_TILE_API_KEY 設定時は任意',
+    /** {variable}: MAP_TILE_API_KEY / CARTO_API_KEY. */
+    mapTileCustomApiKeyHint:
+      '訪問者のブラウザからタイル URL に含めて送信されます。自サイトドメインに制限した公開キーを使用してください。{variable} が設定されている場合はそちらが優先されます。',
+    mapTileApiKeyMissing:
+      'API キーが未設定のため、キーを入力するか MAP_TILE_API_KEY を設定するまで OpenStreetMap にフォールバックします。',
     mapTileUrl: 'タイル URL テンプレート',
     mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
     mapTileUrlHint: 'HTTPS のみ。{z}、{x}、{y} が必須です（{r} と {key} は任意）。',

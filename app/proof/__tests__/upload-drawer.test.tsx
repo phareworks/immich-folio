@@ -296,6 +296,60 @@ describe('ProofUploadDrawer upload feedback', () => {
       needsRefresh: false,
     });
   });
+
+  it('places dialog semantics on the sheet, omits aria-live on the queue list, and blocks accidental close while uploading', async () => {
+    let resolveUpload!: (res: Response) => void;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveUpload = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const onClose = vi.fn();
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={onClose}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('proof-upload-sheet');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+
+    addFilesViaInput([makeFile('active.jpg')]);
+    await screen.findByText('Uploading… (0 of 1 done)');
+
+    expect(screen.getByRole('list').getAttribute('aria-live')).toBeNull();
+
+    const closeBtns = screen.getAllByRole('button', { name: 'Close' });
+    expect(closeBtns).toHaveLength(2);
+    for (const btn of closeBtns) {
+      expect((btn as HTMLButtonElement).disabled).toBe(true);
+    }
+    const backdrop = dialog.parentElement as HTMLElement;
+    fireEvent.click(backdrop);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    resolveUpload(
+      new Response(JSON.stringify({ ok: true, id: 'asset-active', status: 'created' }), {
+        status: 201,
+      }),
+    );
+    await screen.findByText('1 file uploaded');
+
+    const doneBtn = screen.getByRole('button', { name: 'Done & refresh gallery' });
+    expect((doneBtn as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ProofClusterWorkspace post-upload notice', () => {

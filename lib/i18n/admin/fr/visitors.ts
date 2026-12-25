@@ -138,6 +138,7 @@ export const visitors: AdminDictionary['visitors'] = {
       filterAgreed: 'Accord commun',
       filterNeedsEdit: 'À retoucher',
       filterCommented: 'Avec notes',
+      filterEmpty: 'Aucune photo ne correspond à ce filtre.',
       noteBadge: 'remarque(s)',
       contributorsTitle: 'Albums supplémentaires et d’envoi (facultatif)',
       contributorsHint:

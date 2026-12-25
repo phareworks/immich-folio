@@ -29,6 +29,8 @@ export const en = {
     backTo: (label: string) => `Back to ${label}`,
     backToGallery: 'Back to gallery',
     backToJournal: 'Back to journal',
+    demoBannerLabel: 'Demo mode notice',
+    demoBanner: 'Demo mode — browsing bundled sample photographs with no Immich server connected.',
     /** Footer contact links, read out by screen readers. */
     email: 'Email',
     website: 'Website',

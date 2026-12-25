@@ -119,6 +119,7 @@ export const diagnostics = {
       `バックグラウンドで事前読み込み中 (${warmed}件完了, ${queued}件待機)。`,
     diskCachePrewarmed: (warmed: number, skipped: number) =>
       `前回の事前読み込み: ${warmed}件完了, ${skipped}件はキャッシュ済み。`,
+    diskCachePrewarmFailed: (failed: number) => `事前読み込みで ${failed} 件失敗しました。`,
     clearing: '再読み込み中…',
     clearCache: '再読み込み',
     clearCacheSuccess: 'キャッシュを消去し、設定を再読み込みしました。',

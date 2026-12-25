@@ -147,6 +147,12 @@ export const settings: AdminDictionary['settings'] = {
       'I visitatori con prefers-reduced-motion vedono automaticamente la mappa 2D.',
     mapTileProviderCustom: 'Server tasselli personalizzato',
     mapTileCustomApiKey: 'Chiave API tasselli',
+    mapTileCustomApiKeyPlaceholder: 'Facoltativa se MAP_TILE_API_KEY è impostata',
+    /** {variable}: MAP_TILE_API_KEY / CARTO_API_KEY. */
+    mapTileCustomApiKeyHint:
+      'Inviata dal browser dei visitatori negli URL dei tasselli — usa una chiave pubblica limitata al dominio del tuo sito. {variable} prevale su questo campo.',
+    mapTileApiKeyMissing:
+      'Nessuna chiave API impostata — la mappa ripiega su OpenStreetMap finché non inserisci una chiave o imposti MAP_TILE_API_KEY.',
     mapTileUrl: 'Modello URL tasselli',
     mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
     mapTileUrlHint: 'Solo HTTPS. Deve contenere {z}, {x} e {y} (opzionali {r} e {key}).',

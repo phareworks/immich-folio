@@ -27,6 +27,8 @@ export const ja: Dictionary = {
     backTo: (label: string) => `${label}に戻る`,
     backToGallery: 'ギャラリーに戻る',
     backToJournal: 'ジャーナルに戻る',
+    demoBannerLabel: 'デモモードの案内',
+    demoBanner: 'デモモード — Immich サーバー未接続で同梱のサンプル写真を表示しています。',
     email: 'メール',
     website: 'ウェブサイト',
     home: 'ホーム',

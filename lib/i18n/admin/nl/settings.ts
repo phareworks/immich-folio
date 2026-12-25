@@ -144,6 +144,12 @@ export const settings: AdminDictionary['settings'] = {
       'Bezoekers met prefers-reduced-motion krijgen automatisch de platte 2D-kaart.',
     mapTileProviderCustom: 'Aangepaste tegelserver',
     mapTileCustomApiKey: 'Tegel-API-sleutel',
+    mapTileCustomApiKeyPlaceholder: 'Optioneel als MAP_TILE_API_KEY is ingesteld',
+    /** {variable}: MAP_TILE_API_KEY / CARTO_API_KEY. */
+    mapTileCustomApiKeyHint:
+      'Wordt door de browser van bezoekers in tegel-URL’s meegestuurd — gebruik een openbare sleutel die tot het domein van je site is beperkt. {variable} overschrijft dit veld.',
+    mapTileApiKeyMissing:
+      'Geen API-sleutel ingesteld — de kaart valt terug op OpenStreetMap totdat je een sleutel invult of MAP_TILE_API_KEY instelt.',
     mapTileUrl: 'Tegel-URL-sjabloon',
     mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
     mapTileUrlHint: 'Alleen HTTPS. Moet {z}, {x} en {y} bevatten (optioneel {r} en {key}).',

@@ -130,6 +130,7 @@ export const visitors: AdminDictionary['visitors'] = {
       filterAgreed: 'Beide einig',
       filterNeedsEdit: 'Bearbeiten',
       filterCommented: 'Mit Notiz',
+      filterEmpty: 'Keine Fotos entsprechen diesem Filter.',
       noteBadge: 'Notiz(en)',
       contributorsTitle: 'Zusatz- & Gäste-Upload-Alben (optional)',
       contributorsHint:

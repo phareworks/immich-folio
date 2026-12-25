@@ -208,7 +208,7 @@
   letter-spacing: 0.03em;
 }
 
-.admin-field input,
+.admin-field input:not([type='checkbox']):not([type='radio']),
 .admin-field select,
 .admin-field textarea {
   width: 100%;

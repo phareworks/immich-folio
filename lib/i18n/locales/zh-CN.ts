@@ -27,6 +27,8 @@ export const zhCN: Dictionary = {
     backTo: (label: string) => `返回${label}`,
     backToGallery: '返回画廊',
     backToJournal: '返回日志',
+    demoBannerLabel: '演示模式提示',
+    demoBanner: '演示模式 — 当前未连接 Immich 服务器，正在浏览内置示例照片。',
     email: '电子邮箱',
     website: '网站',
     home: '首页',

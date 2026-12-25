@@ -45,7 +45,7 @@ A self-hosted portfolio powered by [Immich](https://immich.app). It acts as a **
 
 ## Showbook
 
-Prefer a curated visual tour you can flip through offline? The **Immich Folio Showbook** is a 16-page, 4:3 digital monograph showcasing the gallery layouts, fourteen theme presets, 3D album cover styles, photo essays, client proofing, and admin studio — available as a ~2 MB PDF in all six supported languages.
+Prefer a curated visual tour you can flip through offline? The **Immich Folio Showbook** is a 16-page, 4:3 digital monograph showcasing the gallery layouts, fourteen theme presets, 3D album cover styles, photo essays, client proofing, and admin studio — available as a ~2 MB PDF in six languages.
 
 <p align="center">
   <a href="https://github.com/phareworks/immich-folio/releases/latest/download/immich-folio-showbook-en.pdf">

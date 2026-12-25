@@ -115,6 +115,7 @@ export const diagnostics = {
       `正在后台预热（已加载 ${warmed} 张，排队 ${queued} 张）。`,
     diskCachePrewarmed: (warmed: number, skipped: number) =>
       `上次预热：已加载 ${warmed} 张，${skipped} 张已缓存。`,
+    diskCachePrewarmFailed: (failed: number) => `预热期间有 ${failed} 张失败。`,
     clearing: '正在重新加载…',
     clearCache: '重新加载',
     clearCacheSuccess: '缓存已清空，配置已重新加载。',

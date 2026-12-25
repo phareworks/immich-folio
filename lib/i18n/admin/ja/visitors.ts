@@ -118,6 +118,7 @@ export const visitors = {
       filterAgreed: '両方合意',
       filterNeedsEdit: '要レタッチ',
       filterCommented: 'メモあり',
+      filterEmpty: 'この条件に一致する写真はありません。',
       noteBadge: 'メモ',
       contributorsTitle: '追加・ゲストアップロード用アルバム（任意）',
       contributorsHint:
