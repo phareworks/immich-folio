@@ -31,7 +31,7 @@ vi.mock('@/lib/auth', () => ({
 
 const config = vi.hoisted(() => ({
   subpages: [] as { slug: string; hidden?: boolean }[],
-  hiddenAlbums: [] as string[],
+  albumSettings: {} as Record<string, { hidden?: boolean }>,
   seo: { noFollow: false },
 }));
 vi.mock('@/lib/config', async (importOriginal) => {
@@ -62,7 +62,7 @@ const meta = (path: string[]) =>
 
 beforeEach(() => {
   config.subpages = [{ slug: 'trip' }];
-  config.hiddenAlbums = [];
+  config.albumSettings = {};
   config.seo.noFollow = false;
   immich.isSubpageSlug.mockImplementation((slug: string) => slug === 'trip');
   immich.getSubpageAlbums.mockImplementation(async (slug: string) => ({

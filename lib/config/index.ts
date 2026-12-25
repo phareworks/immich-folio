@@ -7,7 +7,7 @@ import { resolveSiteUrl } from '../siteUrl';
 import { getInstallCredentials, installFilePath } from '../install';
 import { loadYaml, clearYamlCache, validateUuid } from './parser';
 import { resolveTheme, isAlbumCardStyle, VALID_LAYOUTS, DEFAULT_PRESET } from './theme';
-import { ALBUM_SORT_MODES, isAlbumSortMode, type AlbumSortMode } from '../albumSort';
+import { ALBUM_SORT_MODES, isAlbumSortMode } from '../albumSort';
 import { LOCATION_PRECISIONS, isLocationPrecision, type LocationPrecision } from '../mapPrecision';
 import {
   slugify,
@@ -21,6 +21,7 @@ import {
   PHOTO_GRID_GAP_MAX,
   AppConfig,
   AlbumEntryObject,
+  AlbumSettings,
   SubpageConfig,
   SubpageSectionConfig,
   SubpageObjectValue,
@@ -269,24 +270,10 @@ export function resolveContact(
 export interface GalleryDerivation {
   albums: string[];
   standaloneAlbums: string[];
-  /** Standalone albums marked `hidden: true`, reachable by direct link only. */
-  hiddenAlbums: string[];
-  /** Custom slug per standalone album id. Absent means derived from its title. */
-  albumSlugs: Record<string, string>;
   subpages: SubpageConfig[];
   nav: NavEntry[];
-  albumOverrides: Record<string, string>;
-  albumDescriptions: Record<string, string>;
-  albumPasswords: Record<string, string>;
-  albumHeroImages: Record<string, string>;
-  albumSortModes: Record<string, AlbumSortMode>;
-  albumManualOrders: Record<string, string[]>;
-  albumGrids: Record<string, Partial<GridConfig>>;
-  albumCoverPositions: Record<string, string>;
-  albumDownloads: Record<string, boolean>;
-  /** Album zoom overrides on the standalone entries; subpages carry their own. */
-  standaloneAlbumZoom: Record<string, boolean>;
-  albumLocationPrecision: Record<string, LocationPrecision>;
+  /** Per-album overrides and options keyed by album UUID (#896). */
+  albumSettings: Record<string, AlbumSettings>;
 }
 
 /**
@@ -302,61 +289,36 @@ export interface GalleryDerivation {
  * would leave a window where other requests read the broken config.
  */
 export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
-  const albumOverrides: Record<string, string> = {};
-  const albumDescriptions: Record<string, string> = {};
-  const albumPasswords: Record<string, string> = {};
-  const albumHeroImages: Record<string, string> = {};
-  const albumSortModes: Record<string, AlbumSortMode> = {};
-  const albumManualOrders: Record<string, string[]> = {};
-  const albumGrids: Record<string, Partial<GridConfig>> = {};
-  const albumCoverPositions: Record<string, string> = {};
-  const albumDownloads: Record<string, boolean> = {};
-  /**
-   * Per-album zoom overrides (#467), one map per route: the standalone entries
-   * here, each subpage's (sections included) on the subpage. An album listed on
-   * two pages can be zoomable on one and not the other; a single map would let
-   * whichever entry came last decide for both.
-   */
-  const standaloneAlbumZoom: Record<string, boolean> = {};
-  /**
-   * Unlisted standalone albums, in entry order. A sink like `zoomSink` so the
-   * same parser can read top-level and subpage entries, and only the former
-   * can make an album unlisted: hiding a subpage already hides its albums.
-   */
-  const hiddenAlbums: string[] = [];
-  /**
-   * Custom slugs for standalone albums, also a per-route sink: a subpage
-   * album's URL is built from its page and title, so only top-level entries
-   * can set one.
-   */
-  const albumSlugs: Record<string, string> = {};
-  const albumLocationPrecision: Record<string, LocationPrecision> = {};
+  const albumSettings: Record<string, AlbumSettings> = {};
+  const ensure = (id: string): AlbumSettings => (albumSettings[id] ??= {});
 
   /** Returns null for an entry whose album ID is not a UUID; callers drop it. */
   function processAlbumEntry(
     entry: string | Record<string, string | AlbumEntryObject>,
     context: string,
     inheritedLocation?: LocationPrecision,
-    zoomSink?: Record<string, boolean>,
-    hiddenSink?: string[],
-    slugSink?: Record<string, string>,
+    subpageZoomSink?: Record<string, boolean>,
+    isStandalone = false,
   ): string | null {
     if (typeof entry === 'string') {
-      if (inheritedLocation) albumLocationPrecision[entry] = inheritedLocation;
-      return validateUuid(entry, context);
+      const validatedUuid = validateUuid(entry, context);
+      if (validatedUuid && inheritedLocation) {
+        ensure(validatedUuid).locationPrecision = inheritedLocation;
+      }
+      return validatedUuid;
     }
     const [uuid, value] = Object.entries(entry)[0];
     const validatedUuid = validateUuid(uuid, context);
     if (!validatedUuid) return null;
     // The subpage's setting applies unless the album states its own below.
-    if (inheritedLocation) albumLocationPrecision[validatedUuid] = inheritedLocation;
+    if (inheritedLocation) ensure(validatedUuid).locationPrecision = inheritedLocation;
 
     if (typeof value === 'string') {
-      albumOverrides[validatedUuid] = value;
+      ensure(validatedUuid).name = value;
     } else {
-      if (value.title) albumOverrides[validatedUuid] = value.title;
-      if (value.description) albumDescriptions[validatedUuid] = value.description;
-      if (value.password) albumPasswords[validatedUuid] = value.password;
+      if (value.title) ensure(validatedUuid).name = value.title;
+      if (value.description) ensure(validatedUuid).description = value.description;
+      if (value.password) ensure(validatedUuid).password = value.password;
       // The album ID (the key) is validated above; the hero asset ID is a
       // separate UUID and was previously stored raw. It flows to encodeAssetId
       // via app/[...path]/page.tsx, which encrypts whatever it is handed — so a
@@ -370,7 +332,7 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
         );
         // Dropped rather than defaulted: without one the album falls back to its
         // Immich cover, which is a better answer than a request that 400s.
-        if (heroId) albumHeroImages[validatedUuid] = heroId;
+        if (heroId) ensure(validatedUuid).heroImage = heroId;
       }
 
       // Throw rather than fall back to the default: a typo would otherwise be
@@ -387,13 +349,13 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
               `Valid values are: ${ALBUM_SORT_MODES.join(', ')}.`,
           );
         }
-        albumSortModes[validatedUuid] = value.sort;
+        ensure(validatedUuid).sort = value.sort;
       }
 
       // Kept regardless of the mode, so switching manual → newest → manual does
       // not silently destroy a hand-curated order.
       if (value.assetOrder?.length) {
-        albumManualOrders[validatedUuid] = value.assetOrder
+        ensure(validatedUuid).manualOrder = value.assetOrder
           .map((assetId, i) =>
             validateUuid(assetId, `${context} assetOrder[${i}] for album ${validatedUuid}`),
           )
@@ -404,7 +366,7 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
       // normalisation so unknown layouts degrade identically.
       if (value.grid) {
         const built = buildSubpageGrid(value.grid);
-        if ('grid' in built) albumGrids[validatedUuid] = built.grid;
+        if ('grid' in built) ensure(validatedUuid).grid = built.grid;
       }
 
       // EXPERIMENTAL: coverPosition lands in a style attribute, so only a
@@ -420,22 +382,27 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
               `Use two percentages ("50% 25%") or CSS keywords ("top", "center bottom").`,
           );
         }
-        albumCoverPositions[validatedUuid] = pos;
+        ensure(validatedUuid).coverPosition = pos;
       }
 
       // Opt-in per album, never global: a public portfolio must not start
       // handing out full-resolution originals because one client gallery
       // needed to (#475).
-      if (value.download === true) albumDownloads[validatedUuid] = true;
+      if (value.download === true) ensure(validatedUuid).download = true;
       // Both values mean something: `false` switches zoom off here even where
       // the subpage or the site has it on (#467). Anything else is ignored.
       // Written to the route this entry is on. Listed twice on one route (two
       // sections of a page), the cautious answer wins: `false` stays `false`.
-      if (zoomSink && typeof value.zoom === 'boolean') {
-        zoomSink[validatedUuid] = zoomSink[validatedUuid] !== false && value.zoom;
+      if (typeof value.zoom === 'boolean') {
+        if (subpageZoomSink) {
+          subpageZoomSink[validatedUuid] = subpageZoomSink[validatedUuid] !== false && value.zoom;
+        } else if (isStandalone) {
+          const settings = ensure(validatedUuid);
+          settings.zoom = settings.zoom !== false && value.zoom;
+        }
       }
-      if (hiddenSink && value.hidden === true) hiddenSink.push(validatedUuid);
-      if (slugSink && value.slug != null) {
+      if (isStandalone && value.hidden === true) ensure(validatedUuid).hidden = true;
+      if (isStandalone && value.slug != null) {
         const custom = value.slug.trim();
         if (custom) {
           if (!isValidSlug(custom)) {
@@ -444,11 +411,11 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
                 `Use letters, digits, "-" and "_" only.`,
             );
           }
-          slugSink[validatedUuid] = custom;
+          ensure(validatedUuid).slug = custom;
         }
       }
       const location = parseLocation(value.location, `${context}: album ${validatedUuid} location`);
-      if (location) albumLocationPrecision[validatedUuid] = location;
+      if (location) ensure(validatedUuid).locationPrecision = location;
     }
     return validatedUuid;
   }
@@ -458,13 +425,12 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
     entries: Array<string | Record<string, string | AlbumEntryObject>>,
     context: string,
     inheritedLocation?: LocationPrecision,
-    zoomSink?: Record<string, boolean>,
-    hiddenSink?: string[],
-    slugSink?: Record<string, string>,
+    subpageZoomSink?: Record<string, boolean>,
+    isStandalone = false,
   ): string[] {
     return entries
       .map((entry) =>
-        processAlbumEntry(entry, context, inheritedLocation, zoomSink, hiddenSink, slugSink),
+        processAlbumEntry(entry, context, inheritedLocation, subpageZoomSink, isStandalone),
       )
       .filter((id): id is string => id !== null);
   }
@@ -489,9 +455,8 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
     gallery.albums ?? [],
     'gallery.yaml albums',
     undefined,
-    standaloneAlbumZoom,
-    hiddenAlbums,
-    albumSlugs,
+    undefined,
+    true,
   );
 
   let subpages: SubpageConfig[] = [];
@@ -639,6 +604,17 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
   const allAlbumIds = [...new Set([...standaloneAlbumIds, ...subpageAlbumIds])];
   const standaloneAlbums = standaloneAlbumIds.filter((id) => !subpageAlbumIds.has(id));
 
+  const standaloneSet = new Set(standaloneAlbums);
+  for (const [id, settings] of Object.entries(albumSettings)) {
+    if (!standaloneSet.has(id)) {
+      delete settings.hidden;
+      delete settings.slug;
+    }
+    if (Object.keys(settings).length === 0) {
+      delete albumSettings[id];
+    }
+  }
+
   // Every consumer that resolves a slug takes the first match — getAlbumBySlug,
   // the sitemap, findPassword — so two subpages that slugify alike leave the
   // second unreachable and its password / albums resolved from the first
@@ -667,7 +643,7 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
   // check, run against the live album list, is for.
   const checkAlbumOverrideCollisions = (context: string, ids: string[]) => {
     const named = ids
-      .map((id) => ({ id, name: albumOverrides[id] }))
+      .map((id) => ({ id, name: albumSettings[id]?.name }))
       .filter((a): a is { id: string; name: string } => !!a.name);
     for (const { slug, albums } of findAlbumSlugCollisions(named)) {
       throw new Error(
@@ -685,10 +661,10 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
   // subpage's address (the subpage wins), and not shared with another
   // standalone album. The names of albums that keep their Immich title are
   // unknown here; the doctor's live check covers those.
-  const displayName = (id: string) => albumOverrides[id] ?? albumSlugs[id] ?? id;
+  const displayName = (id: string) => albumSettings[id]?.name ?? albumSettings[id]?.slug ?? id;
   const knownSlugOwners = new Map<string, string>();
   for (const id of standaloneAlbums) {
-    const custom = albumSlugs[id];
+    const custom = albumSettings[id]?.slug;
     if (custom) {
       if (RESERVED_PAGE_SLUGS.includes(custom)) {
         throw new Error(
@@ -704,7 +680,8 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
         );
       }
     }
-    const effective = custom ?? (albumOverrides[id] ? albumSlug(albumOverrides[id], id) : null);
+    const nameOverride = albumSettings[id]?.name;
+    const effective = custom ?? (nameOverride ? albumSlug(nameOverride, id) : null);
     if (!effective) continue;
     const owner = knownSlugOwners.get(effective);
     if (owner) {
@@ -719,23 +696,9 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
   return {
     albums: allAlbumIds,
     standaloneAlbums,
-    hiddenAlbums: [...new Set(hiddenAlbums)].filter((id) => standaloneAlbums.includes(id)),
-    albumSlugs: Object.fromEntries(
-      Object.entries(albumSlugs).filter(([id]) => standaloneAlbums.includes(id)),
-    ),
     subpages,
     nav,
-    albumOverrides,
-    albumDescriptions,
-    albumPasswords,
-    albumHeroImages,
-    albumSortModes,
-    albumManualOrders,
-    albumGrids,
-    albumCoverPositions,
-    albumDownloads,
-    standaloneAlbumZoom,
-    albumLocationPrecision,
+    albumSettings,
   };
 }
 
@@ -834,8 +797,6 @@ function deriveConfig(): AppConfig {
       authSecret,
       albums: [],
       standaloneAlbums: [],
-      hiddenAlbums: [],
-      albumSlugs: {},
       subpages: [],
       nav: [],
       siteTitle: env.SITE_TITLE || 'Immich Folio',
@@ -873,17 +834,7 @@ function deriveConfig(): AppConfig {
       proofing: { enabled: false, allowMailto: false, allowGuestUploads: false },
       aboutEnabled: true,
       zoom: false,
-      albumOverrides: {},
-      albumDescriptions: {},
-      albumPasswords: {},
-      albumHeroImages: {},
-      albumSortModes: {},
-      albumManualOrders: {},
-      albumGrids: {},
-      albumCoverPositions: {},
-      albumDownloads: {},
-      standaloneAlbumZoom: {},
-      albumLocationPrecision: {},
+      albumSettings: {},
       navLinks: [],
       cacheTtl: env.CACHE_TTL * 1000,
       staleMaxAge: env.STALE_MAX_AGE * 1000,
@@ -901,21 +852,9 @@ function deriveConfig(): AppConfig {
   const {
     albums: allAlbumIds,
     standaloneAlbums,
-    hiddenAlbums,
-    albumSlugs,
     subpages,
     nav,
-    albumOverrides,
-    albumDescriptions,
-    albumPasswords,
-    albumHeroImages,
-    albumSortModes,
-    albumManualOrders,
-    albumGrids,
-    albumCoverPositions,
-    albumDownloads,
-    standaloneAlbumZoom,
-    albumLocationPrecision,
+    albumSettings,
   } = deriveGallery(gallery);
 
   // Last-resort title in the site's own language rather than a hardcoded
@@ -930,8 +869,6 @@ function deriveConfig(): AppConfig {
     authSecret,
     albums: allAlbumIds,
     standaloneAlbums,
-    hiddenAlbums,
-    albumSlugs,
     subpages,
     nav,
     siteTitle: settings.title ?? defaultTitle,
@@ -1014,17 +951,7 @@ function deriveConfig(): AppConfig {
     // Opt-in: zoom serves originals, which a portfolio must not start doing
     // because an upgrade added the feature (#467).
     zoom: settings.zoom === true,
-    albumOverrides,
-    albumDescriptions,
-    albumPasswords,
-    albumHeroImages,
-    albumSortModes,
-    albumManualOrders,
-    albumGrids,
-    albumCoverPositions,
-    albumDownloads,
-    standaloneAlbumZoom,
-    albumLocationPrecision,
+    albumSettings,
     navLinks: sanitizeNavLinks(settings.navLinks),
     cacheTtl: env.CACHE_TTL * 1000,
     staleMaxAge: env.STALE_MAX_AGE * 1000,

@@ -32,10 +32,15 @@ import { strictestPrecision, type LocationPrecision } from './mapPrecision';
  * again. A configured album that Immich no longer has is already a warning in
  * the config doctor.
  */
+function restrictedAlbums(): Array<[string, LocationPrecision]> {
+  return Object.entries(getConfig().albumSettings).flatMap(([albumId, settings]) => {
+    const level = settings.locationPrecision;
+    return level && level !== 'exact' ? [[albumId, level]] : [];
+  });
+}
+
 export async function assetLocationPrecision(assetId: string): Promise<LocationPrecision> {
-  const restricted = Object.entries(getConfig().albumLocationPrecision).filter(
-    ([, level]) => level !== 'exact',
-  );
+  const restricted = restrictedAlbums();
   if (restricted.length === 0) return 'exact';
 
   const levels = await Promise.all(
@@ -72,9 +77,7 @@ export async function assetLocationPrecisionMap(
   const result = new Map<string, LocationPrecision>();
   if (assetIds.length === 0) return result;
 
-  const restricted = Object.entries(getConfig().albumLocationPrecision).filter(
-    ([, level]) => level !== 'exact',
-  );
+  const restricted = restrictedAlbums();
   if (restricted.length === 0) return result;
 
   const fetched = await Promise.all(

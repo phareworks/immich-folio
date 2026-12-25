@@ -168,8 +168,8 @@ async function build(): Promise<Set<string>> {
   );
 
   config.heroImages.forEach(add);
-  for (const [albumId, assetId] of Object.entries(config.albumHeroImages)) {
-    if (online.has(albumId)) add(assetId);
+  for (const [albumId, settings] of Object.entries(config.albumSettings)) {
+    if (settings.heroImage && online.has(albumId)) add(settings.heroImage);
   }
   add(await aboutPortrait());
 

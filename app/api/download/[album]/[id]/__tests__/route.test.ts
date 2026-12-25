@@ -67,7 +67,7 @@ const download = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockConfig.mockReturnValue({ albums: ['album'], albumDownloads: { album: true } });
+  mockConfig.mockReturnValue({ albums: ['album'], albumSettings: { album: { download: true } } });
   mockGetAlbum.mockResolvedValue(ALBUM);
 });
 

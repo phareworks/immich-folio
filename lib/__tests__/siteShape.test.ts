@@ -4,7 +4,7 @@ vi.mock('@/lib/config', () => ({
   getConfig: () => ({
     subpages: [],
     standaloneAlbums: [],
-    hiddenAlbums: [],
+    albumSettings: {},
     aboutEnabled: false,
     map: false,
   }),

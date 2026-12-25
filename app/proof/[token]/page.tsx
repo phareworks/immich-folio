@@ -114,7 +114,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
     };
   });
 
-  const locationPrecision = config.albumLocationPrecision[session.albumId] ?? 'exact';
+  const locationPrecision = config.albumSettings[session.albumId]?.locationPrecision ?? 'exact';
   const serverClusters = clusterProofAssets(media, { locationPrecision });
 
   const assetById = new Map(media.map((a) => [a.id, a]));

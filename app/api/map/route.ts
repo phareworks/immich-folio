@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
   };
 
   const precisionOf = (albumId: string): LocationPrecision =>
-    config.albumLocationPrecision[albumId] ?? 'exact';
+    config.albumSettings[albumId]?.locationPrecision ?? 'exact';
 
   const publicLocations = locations
     .map((loc) => {

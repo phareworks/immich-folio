@@ -45,7 +45,9 @@ vi.mock('@/lib/auth', () => ({
 vi.mock('@/lib/config', () => ({
   getConfig: () => ({
     map: mocks.mapEnabled,
-    albumLocationPrecision: mocks.precision,
+    albumSettings: Object.fromEntries(
+      Object.entries(mocks.precision).map(([id, locationPrecision]) => [id, { locationPrecision }]),
+    ),
   }),
 }));
 

@@ -104,9 +104,9 @@ describe('deriveGallery accepts valid structures', () => {
       albums: [{ [A]: { title: 'Renamed', description: 'A note', heroImage: B } }],
     } as unknown as GalleryYaml);
 
-    expect(result.albumOverrides[A]).toBe('Renamed');
-    expect(result.albumDescriptions[A]).toBe('A note');
-    expect(result.albumHeroImages[A]).toBe(B);
+    expect(result.albumSettings[A]?.name).toBe('Renamed');
+    expect(result.albumSettings[A]?.description).toBe('A note');
+    expect(result.albumSettings[A]?.heroImage).toBe(B);
   });
 
   it('collects the per-album sort mode', () => {
@@ -114,10 +114,10 @@ describe('deriveGallery accepts valid structures', () => {
       albums: [{ [A]: { title: 'Series', sort: 'filename' } }, B],
     } as unknown as GalleryYaml);
 
-    expect(result.albumSortModes[A]).toBe('filename');
+    expect(result.albumSettings[A]?.sort).toBe('filename');
     // Absent means the default; an explicit entry would make `immich` and
     // "never configured" indistinguishable downstream.
-    expect(result.albumSortModes[B]).toBeUndefined();
+    expect(result.albumSettings[B]?.sort).toBeUndefined();
   });
 
   // A typo would otherwise be invisible: the album would keep rendering in
@@ -142,7 +142,7 @@ describe('deriveGallery accepts valid structures', () => {
       albums: [{ [A]: { sort: 'manual', assetOrder: [B, A] } }],
     } as unknown as GalleryYaml);
 
-    expect(result.albumManualOrders[A]).toEqual([B, A]);
+    expect(result.albumSettings[A]?.manualOrder).toEqual([B, A]);
   });
 
   // Kept regardless of the mode, so toggling manual → newest → manual in the
@@ -152,8 +152,8 @@ describe('deriveGallery accepts valid structures', () => {
       albums: [{ [A]: { sort: 'newest', assetOrder: [B] } }],
     } as unknown as GalleryYaml);
 
-    expect(result.albumSortModes[A]).toBe('newest');
-    expect(result.albumManualOrders[A]).toEqual([B]);
+    expect(result.albumSettings[A]?.sort).toBe('newest');
+    expect(result.albumSettings[A]?.manualOrder).toEqual([B]);
   });
 
   // EXPERIMENTAL: hidden keeps a subpage reachable by direct link while
@@ -193,7 +193,8 @@ describe('deriveGallery accepts valid structures', () => {
 
     // album-1 is only on the subpage now, so only album-2 stays standalone.
     expect(result.standaloneAlbums).toEqual([B]);
-    expect(result.hiddenAlbums).toEqual([B]);
+    expect(result.albumSettings[B]?.hidden).toBe(true);
+    expect(result.albumSettings[A]?.hidden).toBeUndefined();
   });
 
   it('keeps a hidden album in the allowlist so its direct link still loads', () => {
@@ -201,7 +202,7 @@ describe('deriveGallery accepts valid structures', () => {
       albums: [{ [A]: { hidden: true } }],
     } as unknown as GalleryYaml);
 
-    expect(result.hiddenAlbums).toEqual([A]);
+    expect(result.albumSettings[A]?.hidden).toBe(true);
     expect(result.albums).toContain(A);
     expect(result.standaloneAlbums).toContain(A);
   });
@@ -212,7 +213,8 @@ describe('deriveGallery accepts valid structures', () => {
       subpages: [{ name: 'Open', albums: [{ [B]: { slug: 'not-used' } }] }],
     } as unknown as GalleryYaml);
 
-    expect(result.albumSlugs).toEqual({ [A]: 'client-preview' });
+    expect(result.albumSettings[A]?.slug).toBe('client-preview');
+    expect(result.albumSettings[B]?.slug).toBeUndefined();
   });
 
   it('rejects a custom slug that is invalid, reserved or a subpage address', () => {
@@ -249,13 +251,13 @@ describe('deriveGallery accepts valid structures', () => {
       ],
     } as unknown as GalleryYaml);
 
-    expect(result.albumGrids[A]).toEqual({ layout: 'filmstrip', columns: 2 });
-    expect(result.albumGrids[B]).toEqual({ layout: 'masonry' });
+    expect(result.albumSettings[A]?.grid).toEqual({ layout: 'filmstrip', columns: 2 });
+    expect(result.albumSettings[B]?.grid).toEqual({ layout: 'masonry' });
   });
 
-  it('leaves albumGrids empty for entries without a grid', () => {
+  it('leaves albumSettings without grid for entries without a grid', () => {
     const result = deriveGallery({ albums: [A] } as unknown as GalleryYaml);
-    expect(result.albumGrids).toEqual({});
+    expect(result.albumSettings[A]?.grid).toBeUndefined();
   });
 
   // EXPERIMENTAL: coverPosition feeds object-position on cover images, so it
@@ -266,8 +268,8 @@ describe('deriveGallery accepts valid structures', () => {
       albums: [{ [A]: { coverPosition: '50% 25%' } }, { [B]: { coverPosition: 'top' } }],
     } as unknown as GalleryYaml);
 
-    expect(result.albumCoverPositions[A]).toBe('50% 25%');
-    expect(result.albumCoverPositions[B]).toBe('top');
+    expect(result.albumSettings[A]?.coverPosition).toBe('50% 25%');
+    expect(result.albumSettings[B]?.coverPosition).toBe('top');
   });
 
   it('rejects a malformed coverPosition, naming the album', () => {
@@ -283,7 +285,7 @@ describe('deriveGallery accepts valid structures', () => {
       albums: [{ [A]: { sort: 'manual', assetOrder: [] } }],
     } as unknown as GalleryYaml);
 
-    expect(result.albumManualOrders[A]).toBeUndefined();
+    expect(result.albumSettings[A]?.manualOrder).toBeUndefined();
   });
 
   // processAlbumEntry is reached from four places; only the array-subpage path
@@ -294,12 +296,12 @@ describe('deriveGallery accepts valid structures', () => {
         { name: 'Work', sections: [{ title: 'Recent', albums: [{ [A]: { sort: 'oldest' } }] }] },
       ],
     } as unknown as GalleryYaml);
-    expect(sectioned.albumSortModes[A]).toBe('oldest');
+    expect(sectioned.albumSettings[A]?.sort).toBe('oldest');
 
     const mapStyle = deriveGallery({
       subpages: { Trips: { albums: [{ [B]: { sort: 'filename' } }] } },
     } as unknown as GalleryYaml);
-    expect(mapStyle.albumSortModes[B]).toBe('filename');
+    expect(mapStyle.albumSettings[B]?.sort).toBe('filename');
   });
 
   it('parses enabled property on subpages correctly', () => {

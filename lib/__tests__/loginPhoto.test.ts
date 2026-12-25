@@ -26,8 +26,6 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     authSecret: 'x'.repeat(32),
     albums: ['pub-standalone', 'pub-sub'],
     standaloneAlbums: ['pub-standalone', 'hidden-standalone', 'locked-standalone'],
-    hiddenAlbums: ['hidden-standalone'],
-    albumSlugs: {},
     subpages: [
       {
         name: 'Public',
@@ -104,20 +102,11 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     proofing: { enabled: false, allowMailto: false, allowGuestUploads: false },
     aboutEnabled: false,
     zoom: false,
-    albumOverrides: {},
-    albumDescriptions: {},
-    albumPasswords: {
-      'locked-standalone': 'pw-1',
-      'locked-in-sub': 'pw-2',
+    albumSettings: {
+      'hidden-standalone': { hidden: true },
+      'locked-standalone': { password: 'pw-1' },
+      'locked-in-sub': { password: 'pw-2' },
     },
-    albumHeroImages: {},
-    albumSortModes: {},
-    albumManualOrders: {},
-    albumGrids: {},
-    albumCoverPositions: {},
-    albumDownloads: {},
-    standaloneAlbumZoom: {},
-    albumLocationPrecision: {},
     navLinks: [],
     cacheTtl: 300,
     staleMaxAge: 86400,

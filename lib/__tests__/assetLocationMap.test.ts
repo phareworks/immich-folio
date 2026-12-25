@@ -4,7 +4,11 @@ const getAlbum = vi.fn();
 let precisionConfig: Record<string, string> = {};
 
 vi.mock('@/lib/config', () => ({
-  getConfig: () => ({ albumLocationPrecision: precisionConfig }),
+  getConfig: () => ({
+    albumSettings: Object.fromEntries(
+      Object.entries(precisionConfig).map(([id, locationPrecision]) => [id, { locationPrecision }]),
+    ),
+  }),
 }));
 
 vi.mock('@/lib/immich', () => ({

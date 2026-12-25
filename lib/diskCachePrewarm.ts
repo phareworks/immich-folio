@@ -231,8 +231,8 @@ export function schedulePrewarmPublished(reason: string): void {
         }
 
         for (const heroId of config.heroImages) refs.push(heroId);
-        for (const [albumId, heroId] of Object.entries(config.albumHeroImages)) {
-          if (online.has(albumId)) refs.push(heroId);
+        for (const [albumId, settings] of Object.entries(config.albumSettings)) {
+          if (settings.heroImage && online.has(albumId)) refs.push(settings.heroImage);
         }
 
         const entries = await listJournalEntries().catch(() => []);

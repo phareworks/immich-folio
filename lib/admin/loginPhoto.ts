@@ -17,18 +17,18 @@ export function publicLoginAlbumIds(config: AppConfig): string[] {
     return [];
   }
 
-  const hiddenSet = new Set(config.hiddenAlbums);
   const ids = new Set<string>();
 
   for (const albumId of config.standaloneAlbums) {
-    if (hiddenSet.has(albumId) || config.albumPasswords[albumId]) continue;
+    const settings = config.albumSettings[albumId];
+    if (settings?.hidden || settings?.password) continue;
     ids.add(albumId);
   }
 
   for (const sp of config.subpages) {
     if (sp.enabled === false || sp.hidden || sp.password) continue;
     for (const albumId of sp.albumIds) {
-      if (config.albumPasswords[albumId]) continue;
+      if (config.albumSettings[albumId]?.password) continue;
       ids.add(albumId);
     }
   }

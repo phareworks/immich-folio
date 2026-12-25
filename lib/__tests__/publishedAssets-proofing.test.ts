@@ -13,7 +13,7 @@ vi.mock('../config', () => ({
     albums: [],
     standaloneAlbums: [],
     heroImages: [],
-    albumHeroImages: {},
+    albumSettings: {},
     subpages: [],
     cacheTtl: 300,
   }),

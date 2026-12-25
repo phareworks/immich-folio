@@ -69,12 +69,12 @@ export const PUT = withAdmin(async (request: Request) => {
           `Rename one of them.`,
       );
     }
-    const albumClash = Object.entries(derived.albumSlugs ?? {}).find(([, slug]) =>
-      pageSlugs.has(slug),
+    const albumClash = Object.entries(derived.albumSettings).find(
+      ([, s]) => s.slug && pageSlugs.has(s.slug),
     );
     if (albumClash) {
       throw new Error(
-        `Album slug "/${albumClash[1]}" would take the same URL as a content page. ` +
+        `Album slug "/${albumClash[1].slug}" would take the same URL as a content page. ` +
           `Choose another link or rename the page.`,
       );
     }

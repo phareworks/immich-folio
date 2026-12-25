@@ -12,9 +12,8 @@ const config = vi.hoisted(() => ({
   immich: { apiKey: 'k' },
   authSecret: 'test-auth-secret-32-chars-long-min',
   zoom: false,
-  standaloneAlbumZoom: {} as Record<string, boolean>,
   standaloneAlbums: [] as string[],
-  albumPasswords: {} as Record<string, string>,
+  albumSettings: {} as Record<string, { zoom?: boolean; password?: string }>,
   subpages: [] as Array<Record<string, unknown>>,
 }));
 
@@ -34,9 +33,8 @@ async function cookieFor(key: string, password: string, type: 'subpage' | 'album
 function setup(partial: Partial<typeof config>) {
   Object.assign(config, {
     zoom: false,
-    standaloneAlbumZoom: {},
     standaloneAlbums: [],
-    albumPasswords: {},
+    albumSettings: {},
     subpages: [],
     ...partial,
   });
@@ -59,7 +57,7 @@ describe('isAlbumZoomReachable', () => {
   });
 
   it('lets an album switch it off against the site', () => {
-    setup({ zoom: true, standaloneAlbums: [ID(1)], standaloneAlbumZoom: { [ID(1)]: false } });
+    setup({ zoom: true, standaloneAlbums: [ID(1)], albumSettings: { [ID(1)]: { zoom: false } } });
     expect(isAlbumZoomReachable(ID(1), none)).toBe(false);
   });
 
@@ -91,7 +89,11 @@ describe('isAlbumZoomReachable', () => {
   });
 
   it('asks for the album’s own password as well', async () => {
-    setup({ zoom: true, standaloneAlbums: [ID(1)], albumPasswords: { [ID(1)]: 'apw' } });
+    setup({
+      zoom: true,
+      standaloneAlbums: [ID(1)],
+      albumSettings: { [ID(1)]: { password: 'apw' } },
+    });
     expect(isAlbumZoomReachable(ID(1), none)).toBe(false);
     expect(isAlbumZoomReachable(ID(1), await cookieFor(ID(1), 'apw', 'album'))).toBe(true);
   });

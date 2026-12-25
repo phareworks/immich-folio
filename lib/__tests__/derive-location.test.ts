@@ -28,12 +28,12 @@ const B = '22222222-2222-2222-2222-222222222222';
 describe('deriveGallery — location precision (#469)', () => {
   it('leaves an album without a setting absent, meaning exact', () => {
     const gallery: GalleryYaml = { albums: [A] };
-    expect(deriveGallery(gallery).albumLocationPrecision[A]).toBeUndefined();
+    expect(deriveGallery(gallery).albumSettings[A]?.locationPrecision).toBeUndefined();
   });
 
   it('reads a per-album setting', () => {
     const gallery: GalleryYaml = { albums: [{ [A]: { location: 'city' } }] };
-    expect(deriveGallery(gallery).albumLocationPrecision[A]).toBe('city');
+    expect(deriveGallery(gallery).albumSettings[A]?.locationPrecision).toBe('city');
   });
 
   it('applies a subpage setting to every album on it', () => {
@@ -41,8 +41,8 @@ describe('deriveGallery — location precision (#469)', () => {
       subpages: [{ name: 'Gardens', location: 'country', albums: [A, B] }],
     };
     const derived = deriveGallery(gallery);
-    expect(derived.albumLocationPrecision[A]).toBe('country');
-    expect(derived.albumLocationPrecision[B]).toBe('country');
+    expect(derived.albumSettings[A]?.locationPrecision).toBe('country');
+    expect(derived.albumSettings[B]?.locationPrecision).toBe('country');
   });
 
   it("lets an album state its own, overriding the subpage's", () => {
@@ -52,8 +52,8 @@ describe('deriveGallery — location precision (#469)', () => {
       ],
     };
     const derived = deriveGallery(gallery);
-    expect(derived.albumLocationPrecision[A]).toBe('city');
-    expect(derived.albumLocationPrecision[B]).toBe('hidden');
+    expect(derived.albumSettings[A]?.locationPrecision).toBe('city');
+    expect(derived.albumSettings[B]?.locationPrecision).toBe('hidden');
   });
 
   /**

@@ -67,7 +67,7 @@ function configWith(raw?: ExifDisplayYaml, exifOnHover?: boolean) {
     rateLimitRpm: 120,
     // No album restricts its location, so the place comes through as the
     // asset carries it — the shape getConfig() always builds (#469).
-    albumLocationPrecision: {},
+    albumSettings: {},
   };
 }
 
@@ -166,7 +166,12 @@ describe('GET /api/exif/[id] album location precision', () => {
   const carrying = { id: 'album-a', assets: [{ id: 'asset-uuid' }] };
 
   async function respond(precision: Record<string, string>) {
-    mockConfig.mockReturnValue({ ...configWith(), albumLocationPrecision: precision });
+    mockConfig.mockReturnValue({
+      ...configWith(),
+      albumSettings: Object.fromEntries(
+        Object.entries(precision).map(([id, locationPrecision]) => [id, { locationPrecision }]),
+      ),
+    });
     mockAssetInfo.mockResolvedValue(EXIF_ASSET);
     mockGetAlbum.mockResolvedValue(carrying);
     const res = await GET(new NextRequest('http://localhost/api/exif/token'), {

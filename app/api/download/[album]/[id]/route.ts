@@ -86,7 +86,7 @@ export async function GET(
 
   // On the allowlist, and opted in.
   if (!config.albums.includes(albumId)) return notFound();
-  if (!config.albumDownloads[albumId]) return notFound();
+  if (!config.albumSettings[albumId]?.download) return notFound();
 
   // Every gate on every route to the album, not just its own: an album with no
   // password of its own, reachable only through a subpage that has one, was

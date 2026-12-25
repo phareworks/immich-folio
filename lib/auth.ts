@@ -213,7 +213,7 @@ function findPassword(key: string, type: ProtectedType): string | undefined {
     return config.subpages.find((sp) => sp.slug === wanted)?.password;
   }
   if (type === 'album') {
-    return config.albumPasswords[key];
+    return config.albumSettings[key]?.password;
   }
   if (type === 'journal') {
     try {

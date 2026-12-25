@@ -36,7 +36,7 @@ vi.mock('@/lib/auth', () => ({
 
 const config = vi.hoisted(() => ({
   subpages: [] as { slug: string; hidden?: boolean }[],
-  hiddenAlbums: [] as string[],
+  albumSettings: {} as Record<string, { hidden?: boolean }>,
   seo: { noFollow: false },
 }));
 vi.mock('@/lib/config', async (importOriginal) => {
@@ -80,7 +80,7 @@ beforeEach(() => {
     { slug: 'private', hidden: true },
     { slug: 'handover', hidden: true },
   ];
-  config.hiddenAlbums = [];
+  config.albumSettings = {};
   config.seo.noFollow = false;
   immich.isSubpageSlug.mockImplementation((slug: string) => slug in subpages);
   immich.getSubpageAlbums.mockImplementation(async (slug: string) => {
@@ -108,7 +108,7 @@ describe('hidden subpages stay out of search results', () => {
   });
 
   it('marks an unlisted standalone album noindex too', async () => {
-    config.hiddenAlbums = [ICELAND.id];
+    config.albumSettings = { [ICELAND.id]: { hidden: true } };
 
     expect((await meta(['iceland'])).robots).toEqual({ index: false, follow: true });
     // A visible standalone album is untouched.

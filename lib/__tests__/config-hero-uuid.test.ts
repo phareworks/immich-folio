@@ -74,7 +74,7 @@ describe('gallery.yaml per-album heroImage', () => {
   });
 
   it('stores the validated value, keyed by album', () => {
-    expect(getConfig().albumHeroImages[ALBUM_ID]).toBe(HERO_ID);
+    expect(getConfig().albumSettings[ALBUM_ID]?.heroImage).toBe(HERO_ID);
   });
 
   // Same class of ID, same requirement: a pinned asset ID from `sort: manual`
@@ -93,7 +93,7 @@ describe('gallery.yaml per-album heroImage', () => {
 
     const config = getConfig();
 
-    expect(config.albumManualOrders[ALBUM_ID]).toEqual([HERO_ID]);
+    expect(config.albumSettings[ALBUM_ID]?.manualOrder).toEqual([HERO_ID]);
     const call = validateUuidSpy.mock.calls.find((c) => c[0] === HERO_ID);
     expect(call?.[1]).toContain(ALBUM_ID);
   });
