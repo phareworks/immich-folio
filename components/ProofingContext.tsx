@@ -8,7 +8,16 @@ import { ProofingContext } from './useProofing';
 
 export { useProofing } from './useProofing';
 
-export type ProofFilterMode = 'all' | 'unreviewed' | 'book' | 'agreed' | 'needs-edit' | 'commented';
+export type ProofFilterMode =
+  | 'all'
+  | 'unreviewed'
+  | 'book'
+  | 'mine'
+  | 'suggested'
+  | 'agreed'
+  | 'popular'
+  | 'needs-edit'
+  | 'commented';
 
 /** What the server tells a client proofing page about its session. */
 export interface ProofSessionInit {
@@ -869,8 +878,14 @@ export function ProofingProvider({
           return true;
         case 'book':
           return favorites.has(token) || (bookVotes[token]?.length ?? 0) > 0;
+        case 'mine':
+          return hasBookVote(token);
+        case 'suggested':
+          return (bookVotes[token]?.length ?? 0) > 0 && !hasBookVote(token);
         case 'agreed':
           return isAgreed(token);
+        case 'popular':
+          return (bookVotes[token]?.length ?? 0) >= 2;
         case 'needs-edit':
           return needsEditSet.has(token);
         case 'commented':

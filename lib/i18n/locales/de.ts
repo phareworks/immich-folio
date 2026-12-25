@@ -311,6 +311,9 @@ export const de: Dictionary = {
     statInBookLabel: 'im Fotobuch',
     statAgreedLabel: 'einig',
     statNeedsEditLabel: 'bearbeiten',
+    statAllAgreedLabel: 'alle einig',
+    statPopularLabel: 'beliebt',
+    statMyPicksLabel: 'eigene',
     statInBook: (n: number) => `${n} im Fotobuch`,
     statAgreed: (n: number) => `${n} einig`,
     statNeedsEdit: (n: number) => `${n} bearbeiten`,
@@ -319,6 +322,10 @@ export const de: Dictionary = {
     filterUnreviewed: 'Ungeprüft',
     filterInBook: 'Im Fotobuch',
     filterAgreed: 'Beide einig',
+    filterMine: 'Meine Stimmen',
+    filterSuggested: 'Vorschläge für dich',
+    filterAllAgreed: 'Alle einig',
+    filterPopular: 'Beliebt (2+)',
     filterNeedsEdit: 'Bearbeiten',
     filterCommented: 'Mit Notiz',
     filterNoMatches: 'Keine Fotos für diesen Filter.',
@@ -390,6 +397,20 @@ export const de: Dictionary = {
     commentSend: 'Speichern',
     commentDelete: 'Notiz löschen',
     votedBy: (names: string) => `Gewählt: ${names}`,
+    guideToggle: 'So geht’s',
+    guideTitle: 'So funktioniert diese Galerie',
+    guideDismiss: 'Verstanden',
+    guideStepVote:
+      'Tippe aufs Buch-Symbol für deine Fotobuch-Stimme — sie wird unter deinem Namen gespeichert.',
+    guideStepMatch:
+      'Grüne Haken zeigen gemeinsame Favoriten; über „Vorschläge für dich“ siehst du die Auswahl der anderen.',
+    guideStepUpload:
+      'Über den Upload-Button kannst du eigene Fotos unter deinem Namen ins Gäste-Album hochladen.',
+    guideStepDetails:
+      'Tippe ein Foto an für Großansicht, Bearbeiten-Markierung, Notizen und die Tasten B, E, N.',
+    submitUnvotedWarning: (names: string) =>
+      `${names} hat noch keine Fotos ausgewählt — Absenden sperrt die Galerie für alle.`,
+    shortcutHint: 'Tasten: B Buch · E Bearb. · N Notiz',
   },
 
   legal: {

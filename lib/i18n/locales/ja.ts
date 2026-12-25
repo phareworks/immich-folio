@@ -303,6 +303,9 @@ export const ja: Dictionary = {
     statInBookLabel: 'フォトブック候補',
     statAgreedLabel: '両方合意',
     statNeedsEditLabel: '要レタッチ',
+    statAllAgreedLabel: '全員一致',
+    statPopularLabel: '人気',
+    statMyPicksLabel: '自分の選択',
     statInBook: (n: number) => `フォトブック ${n}枚`,
     statAgreed: (n: number) => `合意 ${n}枚`,
     statNeedsEdit: (n: number) => `要レタッチ ${n}枚`,
@@ -311,6 +314,10 @@ export const ja: Dictionary = {
     filterUnreviewed: '未確認',
     filterInBook: 'フォトブック候補',
     filterAgreed: '両方合意',
+    filterMine: '自分の選択',
+    filterSuggested: 'おすすめ提案',
+    filterAllAgreed: '全員一致',
+    filterPopular: '人気 (2+)',
     filterNeedsEdit: '要レタッチ',
     filterCommented: 'メモあり',
     filterNoMatches: 'この条件に一致する写真はありません。',
@@ -383,6 +390,19 @@ export const ja: Dictionary = {
     commentSend: 'メモを保存',
     commentDelete: 'メモを削除',
     votedBy: (names: string) => `投票: ${names}`,
+    guideToggle: '使い方',
+    guideTitle: 'このギャラリーの使い方',
+    guideDismiss: '了解',
+    guideStepVote: '残したい写真の本アイコンをタップすると、自分の名前で選択が保存されます。',
+    guideStepMatch:
+      '緑のバッジは共通のお気に入りです。「おすすめ提案」フィルターで他の人の選択を確認できます。',
+    guideStepUpload:
+      'アップロードボタンから自分の写真を自分の名前付きでゲスト用アルバムに追加できます。',
+    guideStepDetails:
+      '写真を開くと拡大表示、レタッチ指定、メモ、ショートカット B / E / N が使えます。',
+    submitUnvotedWarning: (names: string) =>
+      `${names} はまだ写真を選んでいません — 送信すると全員のギャラリーがロックされます。`,
+    shortcutHint: '操作: B ブック · E 編集 · N メモ',
   },
 
   legal: {

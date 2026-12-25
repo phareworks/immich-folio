@@ -169,13 +169,24 @@ const ProofTile = memo(function ProofTile({
 
       <div className="proof-tile__overlay-top">
         <div className="proof-tile__badges">
-          {agreed && (
-            <span className="proof-tile__badge proof-tile__badge--agreed" title={p.filterAgreed}>
+          {agreed ? (
+            <span
+              className="proof-tile__badge proof-tile__badge--agreed"
+              title={reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}
+            >
               <IconCheck size={11} aria-hidden="true" />
-              <span className="sr-only">{p.filterAgreed}: </span>
+              <span className="sr-only">
+                {reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}:{' '}
+              </span>
               {voters.length}/{reviewerCount}
             </span>
-          )}
+          ) : collaborative && voters.length >= 2 ? (
+            <span className="proof-tile__badge proof-tile__badge--popular" title={p.filterPopular}>
+              <IconUsers size={11} aria-hidden="true" />
+              <span className="sr-only">{p.filterPopular}: </span>
+              {voters.length}
+            </span>
+          ) : null}
           {needsEdit && (
             <span className="proof-tile__badge proof-tile__badge--edit" title={p.needsEditShort}>
               <IconPencil size={11} aria-hidden="true" />
@@ -212,11 +223,20 @@ const ProofTile = memo(function ProofTile({
       {collaborative && voters.length > 0 && (
         <div className="proof-tile__voters">
           <span className="sr-only">{p.votedBy(voters.join(', '))}</span>
-          {voters.map((name) => (
+          {voters.slice(0, 3).map((name) => (
             <span key={name} className="proof-tile__voter-dot" title={name} aria-hidden="true">
               {initials(name)}
             </span>
           ))}
+          {voters.length > 3 && (
+            <span
+              className="proof-tile__voter-dot proof-tile__voter-dot--more"
+              title={voters.slice(3).join(', ')}
+              aria-hidden="true"
+            >
+              +{voters.length - 3}
+            </span>
+          )}
         </div>
       )}
 
@@ -338,6 +358,26 @@ function ProofClusterWorkspaceInner({
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadNotice, setUploadNotice] = useState<ProofUploadSummary | null>(null);
   const [isRefreshingUpload, startRefreshTransition] = useTransition();
+  const guideStorageKey = `immich-folio:proof-guide-dismissed:${session?.token ?? 'default'}`;
+  const [guideOpen, setGuideOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(guideStorageKey) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const dismissGuide = useCallback(() => {
+    setGuideOpen(false);
+    try {
+      window.localStorage.setItem(guideStorageKey, '1');
+    } catch {
+      // Ignore storage errors (private browsing)
+    }
+  }, [guideStorageKey]);
+  const toggleGuide = useCallback(() => {
+    setGuideOpen((prev) => !prev);
+  }, []);
 
   const assetById = useMemo(() => {
     const map = new Map<string, { item: PhotoItem; position: number }>();
@@ -605,7 +645,10 @@ function ProofClusterWorkspaceInner({
       all: sourceScopedTokens.length,
       unreviewed: 0,
       book: 0,
+      mine: 0,
+      suggested: 0,
       agreed: 0,
+      popular: 0,
       'needs-edit': 0,
       commented: 0,
     };
@@ -613,7 +656,10 @@ function ProofClusterWorkspaceInner({
     for (const tok of sourceScopedTokens) {
       if (session.matchesFilter(tok, 'unreviewed')) counts.unreviewed += 1;
       if (session.matchesFilter(tok, 'book')) counts.book += 1;
+      if (session.matchesFilter(tok, 'mine')) counts.mine += 1;
+      if (session.matchesFilter(tok, 'suggested')) counts.suggested += 1;
       if (session.matchesFilter(tok, 'agreed')) counts.agreed += 1;
+      if (session.matchesFilter(tok, 'popular')) counts.popular += 1;
       if (session.matchesFilter(tok, 'needs-edit')) counts['needs-edit'] += 1;
       if (session.matchesFilter(tok, 'commented')) counts.commented += 1;
     }
@@ -653,23 +699,51 @@ function ProofClusterWorkspaceInner({
   // Global stats for the progress header.
   const globalStats = useMemo(() => {
     const total = mediaScopedImages.length;
-    if (!session) return { total, reviewed: 0, inBook: 0, agreed: 0, needsEdit: 0 };
-    let reviewed = 0;
+    if (!session) {
+      return {
+        total,
+        inBook: 0,
+        myPicks: 0,
+        agreed: 0,
+        popular: 0,
+        needsEdit: 0,
+        voterCounts: [] as { name: string; count: number }[],
+      };
+    }
     let inBook = 0;
+    let myPicks = 0;
     let agreed = 0;
+    let popular = 0;
     let needsEdit = 0;
+    const perVoter = new Map<string, number>();
+    for (const r of session.reviewers) perVoter.set(r, 0);
     for (const img of mediaScopedImages) {
-      if (!session.matchesFilter(img.id, 'unreviewed')) reviewed += 1;
       if (session.matchesFilter(img.id, 'book')) inBook += 1;
+      if (session.hasBookVote(img.id)) myPicks += 1;
       if (session.isAgreed(img.id)) agreed += 1;
+      const voters = session.bookVotes[img.id] ?? EMPTY_VOTERS;
+      if (voters.length >= 2) popular += 1;
+      for (const v of voters) {
+        perVoter.set(v, (perVoter.get(v) ?? 0) + 1);
+      }
       if (session.isNeedsEdit(img.id)) needsEdit += 1;
     }
+    const configuredOrder = new Set(session.reviewers);
+    const voterCounts = [
+      ...session.reviewers.map((name) => ({ name, count: perVoter.get(name) ?? 0 })),
+      ...Array.from(perVoter.entries())
+        .filter(([name]) => !configuredOrder.has(name))
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count),
+    ];
     return {
       total,
-      reviewed,
       inBook,
+      myPicks,
       agreed,
+      popular,
       needsEdit,
+      voterCounts,
     };
   }, [mediaScopedImages, session]);
 
@@ -680,14 +754,27 @@ function ProofClusterWorkspaceInner({
       { id: 'book', label: p.filterInBook, count: filterCounts.book },
     ];
     if (session?.collaborative) {
-      opts.push({ id: 'agreed', label: p.filterAgreed, count: filterCounts.agreed });
+      opts.push(
+        { id: 'mine', label: p.filterMine, count: filterCounts.mine },
+        { id: 'suggested', label: p.filterSuggested, count: filterCounts.suggested },
+      );
+      if (!session.allowOpenGuests && session.reviewers.length >= 2) {
+        opts.push({
+          id: 'agreed',
+          label: session.reviewers.length === 2 ? p.filterAgreed : p.filterAllAgreed,
+          count: filterCounts.agreed,
+        });
+      }
+      if (session.allowOpenGuests || session.reviewers.length >= 3) {
+        opts.push({ id: 'popular', label: p.filterPopular, count: filterCounts.popular });
+      }
     }
     opts.push(
       { id: 'needs-edit', label: p.filterNeedsEdit, count: filterCounts['needs-edit'] },
       { id: 'commented', label: p.filterCommented, count: filterCounts.commented },
     );
     return opts;
-  }, [p, filterCounts, session?.collaborative]);
+  }, [p, filterCounts, session]);
 
   // Filtered assets for the flat grid view.
   const flatFilteredAssets = useMemo(() => {
@@ -907,7 +994,9 @@ function ProofClusterWorkspaceInner({
   }, [session]);
 
   const progressPct =
-    globalStats.total > 0 ? Math.round((globalStats.reviewed / globalStats.total) * 100) : 0;
+    globalStats.total > 0
+      ? Math.min(100, Math.round((globalStats.inBook / globalStats.total) * 100))
+      : 0;
 
   return (
     <div className="proof-workspace">
@@ -1003,6 +1092,16 @@ function ProofClusterWorkspaceInner({
                 {p.uploadButton}
               </button>
             )}
+            {session && !session.submitted && (
+              <button
+                type="button"
+                className="proof-guide-toggle"
+                aria-expanded={guideOpen}
+                onClick={toggleGuide}
+              >
+                {p.guideToggle}
+              </button>
+            )}
           </div>
 
           {showClusteringControls && (
@@ -1034,29 +1133,88 @@ function ProofClusterWorkspaceInner({
           )}
         </div>
 
+        {guideOpen && session && !session.submitted && (
+          <section className="proof-guide" aria-label={p.guideTitle}>
+            <div className="proof-guide__head">
+              <strong>{p.guideTitle}</strong>
+              <button type="button" className="proof-guide__dismiss" onClick={dismissGuide}>
+                {p.guideDismiss}
+              </button>
+            </div>
+            <ul className="proof-guide__steps">
+              <li className="proof-guide__step">
+                <IconBook size={15} aria-hidden="true" />
+                <span>{p.guideStepVote}</span>
+              </li>
+              <li className="proof-guide__step">
+                {session.allowOpenGuests && session.uploadTargets.length > 0 ? (
+                  <>
+                    <IconUpload size={15} aria-hidden="true" />
+                    <span>{p.guideStepUpload}</span>
+                  </>
+                ) : (
+                  <>
+                    <IconCheck size={15} aria-hidden="true" />
+                    <span>{p.guideStepMatch}</span>
+                  </>
+                )}
+              </li>
+              <li className="proof-guide__step">
+                <IconPencil size={15} aria-hidden="true" />
+                <span>{p.guideStepDetails}</span>
+              </li>
+            </ul>
+          </section>
+        )}
+
         <div className="proof-progress">
           <div className="proof-progress__stats">
             <span className="proof-progress__stat">
-              <strong>{globalStats.reviewed}</strong> / {globalStats.total} {p.statReviewedLabel} (
-              {progressPct}%)
+              <strong>{globalStats.inBook}</strong> / {globalStats.total} {p.statInBookLabel}
             </span>
-            <span className="proof-progress__stat">
-              <strong>{globalStats.inBook}</strong> {p.statInBookLabel}
-            </span>
-            {session?.collaborative && (
+            {session?.collaborative && globalStats.myPicks > 0 && (
               <span className="proof-progress__stat">
-                <strong>{globalStats.agreed}</strong> {p.statAgreedLabel}
+                <strong>{globalStats.myPicks}</strong> {p.statMyPicksLabel}
               </span>
             )}
+            {session?.collaborative &&
+              !session.allowOpenGuests &&
+              session.reviewers.length >= 2 && (
+                <span className="proof-progress__stat">
+                  <strong>{globalStats.agreed}</strong>{' '}
+                  {session.reviewers.length === 2 ? p.statAgreedLabel : p.statAllAgreedLabel}
+                </span>
+              )}
+            {session?.collaborative &&
+              (session.allowOpenGuests || session.reviewers.length >= 3) &&
+              globalStats.popular > 0 && (
+                <span className="proof-progress__stat">
+                  <strong>{globalStats.popular}</strong> {p.statPopularLabel}
+                </span>
+              )}
             {globalStats.needsEdit > 0 && (
               <span className="proof-progress__stat">
                 <strong>{globalStats.needsEdit}</strong> {p.statNeedsEditLabel}
               </span>
             )}
           </div>
-          <div className="proof-progress__track" aria-hidden="true">
-            <div className="proof-progress__fill" style={{ width: `${progressPct}%` }} />
-          </div>
+          {session?.collaborative && globalStats.voterCounts.length > 0 && (
+            <div className="proof-progress__voters">
+              {globalStats.voterCounts.slice(0, 6).map((v) => (
+                <span key={v.name} className="proof-progress__voter">
+                  {v.name}: {v.count}
+                </span>
+              ))}
+              {globalStats.voterCounts.length > 6 && (
+                <span className="proof-progress__voter">+{globalStats.voterCounts.length - 6}</span>
+              )}
+            </div>
+          )}
+          {globalStats.inBook > 0 && (
+            <div className="proof-progress__track" aria-hidden="true">
+              <div className="proof-progress__fill" style={{ width: `${progressPct}%` }} />
+            </div>
+          )}
         </div>
 
         {(hasContributors || hasVideos) && (
@@ -1461,7 +1619,7 @@ function ProofClusterWorkspaceInner({
         </div>
       )}
 
-      <ProofSessionControls />
+      <ProofSessionControls hideFilterButton />
 
       {session && session.uploadTargets.length > 0 && (
         <ProofUploadDrawer

@@ -311,6 +311,9 @@ export const nl: Dictionary = {
     statInBookLabel: 'in fotoboek',
     statAgreedLabel: 'eens',
     statNeedsEditLabel: 'bewerken',
+    statAllAgreedLabel: 'iedereen eens',
+    statPopularLabel: 'populair',
+    statMyPicksLabel: 'van jou',
     statInBook: (n: number) => `${n} in fotoboek`,
     statAgreed: (n: number) => `${n} eens`,
     statNeedsEdit: (n: number) => `${n} bewerken`,
@@ -319,6 +322,10 @@ export const nl: Dictionary = {
     filterUnreviewed: 'Onbekeken',
     filterInBook: 'In fotoboek',
     filterAgreed: 'Beiden eens',
+    filterMine: 'Mijn keuzes',
+    filterSuggested: 'Voorgesteld voor jou',
+    filterAllAgreed: 'Iedereen eens',
+    filterPopular: 'Populair (2+)',
     filterNeedsEdit: 'Bewerken',
     filterCommented: 'Met notitie',
     filterNoMatches: 'Geen foto’s voor dit filter.',
@@ -390,6 +397,20 @@ export const nl: Dictionary = {
     commentSend: 'Opslaan',
     commentDelete: 'Notitie verwijderen',
     votedBy: (names: string) => `Gekozen door: ${names}`,
+    guideToggle: 'Zo werkt het',
+    guideTitle: 'Zo werkt deze galerij',
+    guideDismiss: 'Begrepen',
+    guideStepVote:
+      'Tik op het boekicoon bij foto’s die je wilt bewaren — keuzes worden onder jouw naam opgeslagen.',
+    guideStepMatch:
+      'Groene badges tonen gedeelde favorieten; gebruik het voorgestelde filter om keuzes van anderen te bekijken.',
+    guideStepUpload:
+      'Gebruik de uploadknop om eigen foto’s onder jouw naam toe te voegen aan het gastenalbum.',
+    guideStepDetails:
+      'Open een foto voor volledig beeld, bewerkingsmarkering, notities en sneltoetsen B, E, N.',
+    submitUnvotedWarning: (names: string) =>
+      `${names} heeft nog geen foto’s gekozen — indienen vergrendelt de galerij voor iedereen.`,
+    shortcutHint: 'Toetsen: B boek · E bewerk · N notitie',
   },
 
   legal: {

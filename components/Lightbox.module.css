@@ -436,6 +436,36 @@
   color: #86efac;
 }
 
+.voterChips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+.voterChip {
+  font-size: 0.7rem;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+
+.proofShortcutHint {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  margin-left: 6px;
+}
+
+@media (max-width: 960px) {
+  .proofShortcutHint {
+    display: none;
+  }
+}
+
 /* Anchors are not buttons; strip the underline so it matches its neighbours. */
 .downloadToggle {
   text-decoration: none;
@@ -1617,6 +1647,18 @@
   .mobileVoteBadge.voteBadgeAgreed {
     background: rgba(34, 197, 94, 0.28);
     color: #86efac;
+  }
+
+  .mobileVoterSummary {
+    font-size: 0.72rem;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.92);
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .overlayProofing .commentPanel,

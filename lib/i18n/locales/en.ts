@@ -315,6 +315,9 @@ export const en = {
     statInBookLabel: 'in photo book',
     statAgreedLabel: 'both agreed',
     statNeedsEditLabel: 'needs editing',
+    statAllAgreedLabel: 'all agreed',
+    statPopularLabel: 'popular',
+    statMyPicksLabel: 'yours',
     statInBook: (n: number) => `${n} in photo book`,
     statAgreed: (n: number) => `${n} agreed`,
     statNeedsEdit: (n: number) => `${n} needs edit`,
@@ -323,6 +326,10 @@ export const en = {
     filterUnreviewed: 'Unreviewed',
     filterInBook: 'In photo book',
     filterAgreed: 'Both agreed',
+    filterMine: 'My picks',
+    filterSuggested: 'Suggested for you',
+    filterAllAgreed: 'All agreed',
+    filterPopular: 'Popular (2+)',
     filterNeedsEdit: 'Needs editing',
     filterCommented: 'With notes',
     filterNoMatches: 'No photos match this filter.',
@@ -391,6 +398,19 @@ export const en = {
     commentSend: 'Save note',
     commentDelete: 'Delete note',
     votedBy: (names: string) => `Voted: ${names}`,
+    guideToggle: 'How it works',
+    guideTitle: 'How this gallery works',
+    guideDismiss: 'Got it',
+    guideStepVote: 'Tap the book icon on photos you want to keep — picks save under your name.',
+    guideStepMatch:
+      'Green badges mark shared favourites; use the suggested filter to review others’ picks.',
+    guideStepUpload:
+      'Use the upload button to add your own photos to the shared guest album under your name.',
+    guideStepDetails:
+      'Open any photo for full view, retouching flags, notes, and shortcuts B, E, N.',
+    submitUnvotedWarning: (names: string) =>
+      `${names} has not picked any photos yet — submitting locks the gallery for everyone.`,
+    shortcutHint: 'Shortcuts: B book · E edit · N notes',
   },
 
   legal: {

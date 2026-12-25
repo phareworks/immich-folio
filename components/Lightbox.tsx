@@ -1039,13 +1039,16 @@ export function Lightbox({
               >
                 <IconBook size={14} aria-hidden="true" />
                 <span>{t.proofSession.bookVoteShort}</span>
-                {proofSession.collaborative && (
-                  <span
-                    className={`${styles.voteBadge}${isAgreedPhoto ? ` ${styles.voteBadgeAgreed}` : ''}`}
-                  >
-                    {currentVotes.length}/{proofSession.reviewers.length}
-                  </span>
-                )}
+                {proofSession.collaborative &&
+                  (!proofSession.allowOpenGuests && proofSession.reviewers.length > 0 ? (
+                    <span
+                      className={`${styles.voteBadge}${isAgreedPhoto ? ` ${styles.voteBadgeAgreed}` : ''}`}
+                    >
+                      {currentVotes.length}/{proofSession.reviewers.length}
+                    </span>
+                  ) : currentVotes.length > 0 ? (
+                    <span className={styles.voteBadge}>{currentVotes.length}</span>
+                  ) : null)}
               </button>
               <button
                 type="button"
@@ -1075,6 +1078,26 @@ export function Lightbox({
                 <IconMessageSquare size={14} aria-hidden="true" />
                 {assetComments.length > 0 && <span>{assetComments.length}</span>}
               </button>
+              {proofSession.collaborative && currentVotes.length > 0 && (
+                <span
+                  className={styles.voterChips}
+                  title={t.proofSession.votedBy(currentVotes.join(', '))}
+                >
+                  {currentVotes.slice(0, 3).map((name) => (
+                    <span key={name} className={styles.voterChip}>
+                      {name}
+                    </span>
+                  ))}
+                  {currentVotes.length > 3 && (
+                    <span className={styles.voterChip}>+{currentVotes.length - 3}</span>
+                  )}
+                </span>
+              )}
+              {!isProofLocked && (
+                <span className={styles.proofShortcutHint} aria-hidden="true">
+                  {t.proofSession.shortcutHint}
+                </span>
+              )}
             </>
           ) : (
             proofing &&
@@ -1126,6 +1149,15 @@ export function Lightbox({
             >
               <IconUpload size={12} aria-hidden="true" />
               <span className={styles.mobileProofContributorName}>{current.contributor}</span>
+            </span>
+          )}
+          {proofSession.collaborative && currentVotes.length > 0 && (
+            <span
+              className={styles.mobileVoterSummary}
+              title={t.proofSession.votedBy(currentVotes.join(', '))}
+            >
+              {currentVotes.slice(0, 2).join(', ')}
+              {currentVotes.length > 2 ? ` +${currentVotes.length - 2}` : ''}
             </span>
           )}
           {canZoom && (
@@ -1195,15 +1227,18 @@ export function Lightbox({
             >
               <IconBook size={18} aria-hidden="true" />
               <span>{t.proofSession.bookVoteShort}</span>
-              {proofSession.collaborative && (
-                <span
-                  className={`${styles.mobileVoteBadge}${
-                    isAgreedPhoto && !hasMyBookVote ? ` ${styles.voteBadgeAgreed}` : ''
-                  }`}
-                >
-                  {currentVotes.length}/{proofSession.reviewers.length}
-                </span>
-              )}
+              {proofSession.collaborative &&
+                (!proofSession.allowOpenGuests && proofSession.reviewers.length > 0 ? (
+                  <span
+                    className={`${styles.mobileVoteBadge}${
+                      isAgreedPhoto && !hasMyBookVote ? ` ${styles.voteBadgeAgreed}` : ''
+                    }`}
+                  >
+                    {currentVotes.length}/{proofSession.reviewers.length}
+                  </span>
+                ) : currentVotes.length > 0 ? (
+                  <span className={styles.mobileVoteBadge}>{currentVotes.length}</span>
+                ) : null)}
             </button>
 
             <button

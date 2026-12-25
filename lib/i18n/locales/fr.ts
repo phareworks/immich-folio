@@ -314,6 +314,9 @@ export const fr: Dictionary = {
     statInBookLabel: 'dans le livre',
     statAgreedLabel: 'unanimité',
     statNeedsEditLabel: 'à retoucher',
+    statAllAgreedLabel: 'tous d’accord',
+    statPopularLabel: 'populaires',
+    statMyPicksLabel: 'les vôtres',
     statInBook: (n: number) => `${n} dans le livre`,
     statAgreed: (n: number) => `${n} unanimes`,
     statNeedsEdit: (n: number) => `${n} à retoucher`,
@@ -322,6 +325,10 @@ export const fr: Dictionary = {
     filterUnreviewed: 'Non vues',
     filterInBook: 'Dans le livre',
     filterAgreed: 'Accord commun',
+    filterMine: 'Mes choix',
+    filterSuggested: 'Suggérées pour vous',
+    filterAllAgreed: 'Tous d’accord',
+    filterPopular: 'Populaires (2+)',
     filterNeedsEdit: 'À retoucher',
     filterCommented: 'Avec notes',
     filterNoMatches: 'Aucune photo ne correspond à ce filtre.',
@@ -393,6 +400,20 @@ export const fr: Dictionary = {
     commentSend: 'Enregistrer',
     commentDelete: 'Supprimer la note',
     votedBy: (names: string) => `Votes : ${names}`,
+    guideToggle: 'Comment ça marche',
+    guideTitle: 'Fonctionnement de cette galerie',
+    guideDismiss: 'Compris',
+    guideStepVote:
+      'Appuyez sur l’icône de livre pour voter — vos choix sont enregistrés sous votre nom.',
+    guideStepMatch:
+      'Les badges verts indiquent vos favoris communs ; utilisez le filtre suggéré pour voir les choix des autres.',
+    guideStepUpload:
+      'Utilisez le bouton d’importation pour ajouter vos photos à l’album invité sous votre nom.',
+    guideStepDetails:
+      'Ouvrez une photo pour le plein écran, le marquage de retouche, les notes et les raccourcis B, E, N.',
+    submitUnvotedWarning: (names: string) =>
+      `${names} n’a encore sélectionné aucune photo — l’envoi verrouille la galerie pour tout le monde.`,
+    shortcutHint: 'Raccourcis : B livre · E retouche · N notes',
   },
 
   legal: {

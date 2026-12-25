@@ -152,7 +152,8 @@ notifies you. Until then, you can watch the picks come in under
 
 **Collaborative proofing & contributor albums.**
 
-- **Named reviewers & access PIN** — assign two or more reviewer names to a link (with an optional access PIN) so each person signs in with their own identity, votes independently on **In photo book** picks, and sees **Both agreed** consensus.
+- **Named reviewers & access PIN** — assign two or more reviewer names to a link (with an optional access PIN) so each person signs in with their own identity, votes independently on **In photo book** picks, and sees **Both agreed** / **All agreed** consensus. Use **My picks**, **Suggested for you**, and **Popular (2+)** filters to compare selections effortlessly.
+- **Event / wedding open-guest mode** — enable `allowOpenGuests` so 20+ guests can join with their own free-text name (no fixed reviewer list required), keep `allowSubmit: false` during an open gathering so nobody locks the gallery early, and share a ready-made invite message or `?upload=1` deep link (ideal for QR codes on table cards). Every uploaded photo records the guest's name in `uploadedBy` even when everyone uploads into a single shared Immich inbox album.
 - **Trip stage & day clustering** — large trips can be grouped into location stages with day-by-day accordions and sticky jump pills (with an **All photos** toggle and media/source filters).
 - **Retouch flags & notes** — mark photos as **Needs editing**, leave per-photo comments, and filter by status or contributor source.
 - **Contributor albums & guest uploads** — merge extra read-only Immich albums into a session, or attach Immich shared-link albums with upload permission so guests can upload directly into separate inbox albums without modifying the main album. Guest uploads are **off by default** and enabled via `proofing.allowGuestUploads: true` (Admin → Settings → General → **Guest uploads**) or `PROOFING_ALLOW_GUEST_UPLOADS=true` (which takes precedence).
