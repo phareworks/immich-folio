@@ -11,7 +11,7 @@ const config = {
   authSecret: 'test-secret-that-is-at-least-32-chars-long',
   sitePassword: '',
   subpages: [] as unknown[],
-  albumPasswords: {} as Record<string, string>,
+  albumSettings: {} as Record<string, { password?: string }>,
 };
 
 vi.mock('@/lib/config', () => ({

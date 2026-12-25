@@ -7,13 +7,13 @@ import type { LocationPrecision } from '@/lib/mapPrecision';
  * info panel. These pin the join: an asset inherits the setting of the albums
  * that carry it.
  */
-const albumLocationPrecision: Record<string, LocationPrecision> = {};
+const albumSettings: Record<string, { locationPrecision?: LocationPrecision }> = {};
 
 vi.mock('@/lib/config', async () => {
   const actual = await vi.importActual<typeof import('@/lib/config')>('@/lib/config');
   return {
     ...actual,
-    getConfig: () => ({ albumLocationPrecision }),
+    getConfig: () => ({ albumSettings }),
   };
 });
 
@@ -34,7 +34,7 @@ const album = (id: string, assetIds: string[]) => ({
 });
 
 beforeEach(() => {
-  for (const key of Object.keys(albumLocationPrecision)) delete albumLocationPrecision[key];
+  for (const key of Object.keys(albumSettings)) delete albumSettings[key];
   getAlbum.mockReset();
 });
 
@@ -46,28 +46,28 @@ describe('assetLocationPrecision', () => {
   });
 
   it('takes the setting of an album that carries the asset', async () => {
-    albumLocationPrecision['album-a'] = 'country';
+    albumSettings['album-a'] = { locationPrecision: 'country' };
     getAlbum.mockResolvedValue(album('album-a', [ASSET]));
     await expect(assetLocationPrecision(ASSET)).resolves.toBe('country');
   });
 
   it('ignores an album that restricts but does not carry the asset', async () => {
-    albumLocationPrecision['album-a'] = 'hidden';
+    albumSettings['album-a'] = { locationPrecision: 'hidden' };
     getAlbum.mockResolvedValue(album('album-a', [OTHER]));
     await expect(assetLocationPrecision(ASSET)).resolves.toBe('exact');
   });
 
   // Same rule as a merged map marker: the cautious setting governs.
   it('takes the strictest when several albums carry the asset', async () => {
-    albumLocationPrecision['album-a'] = 'city';
-    albumLocationPrecision['album-b'] = 'hidden';
+    albumSettings['album-a'] = { locationPrecision: 'city' };
+    albumSettings['album-b'] = { locationPrecision: 'hidden' };
     getAlbum.mockImplementation(async (id: string) => album(id, [ASSET]));
     await expect(assetLocationPrecision(ASSET)).resolves.toBe('hidden');
   });
 
   it('only asks about albums that actually restrict something', async () => {
-    albumLocationPrecision['album-a'] = 'exact';
-    albumLocationPrecision['album-b'] = 'city';
+    albumSettings['album-a'] = { locationPrecision: 'exact' };
+    albumSettings['album-b'] = { locationPrecision: 'city' };
     getAlbum.mockImplementation(async (id: string) => album(id, [ASSET]));
     await assetLocationPrecision(ASSET);
     expect(getAlbum).toHaveBeenCalledTimes(1);
@@ -76,13 +76,13 @@ describe('assetLocationPrecision', () => {
 
   // Failing open would publish the position the setting exists to withhold.
   it('withholds the place when an album cannot be read', async () => {
-    albumLocationPrecision['album-a'] = 'city';
+    albumSettings['album-a'] = { locationPrecision: 'city' };
     getAlbum.mockRejectedValue(new Error('Immich is down'));
     await expect(assetLocationPrecision(ASSET)).resolves.toBe('hidden');
   });
 
   it('withholds it when the album is gone from the allowlist', async () => {
-    albumLocationPrecision['album-a'] = 'city';
+    albumSettings['album-a'] = { locationPrecision: 'city' };
     getAlbum.mockResolvedValue(null);
     await expect(assetLocationPrecision(ASSET)).resolves.toBe('hidden');
   });

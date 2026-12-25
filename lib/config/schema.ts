@@ -234,19 +234,45 @@ export function clamp(value: unknown, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 
+export interface AlbumSettings {
+  /** Custom URL slug for a standalone album. Absent means derived from its title. */
+  slug?: string;
+  /** Display title override (absent keeps the Immich album name). */
+  name?: string;
+  description?: string;
+  password?: string;
+  heroImage?: string;
+  /** Per-album sort mode. Absent means `immich` — the album's own order. */
+  sort?: AlbumSortMode;
+  /** Pinned asset UUIDs for `sort: manual`, in display order. */
+  manualOrder?: string[];
+  /** EXPERIMENTAL: per-album grid overrides, merged over the subpage/global grid. */
+  grid?: Partial<GridConfig>;
+  /** EXPERIMENTAL: per-album focal point for cover crops (CSS object-position). */
+  coverPosition?: string;
+  /** Albums whose originals may be downloaded. Absent means no (#475). */
+  download?: boolean;
+  /**
+   * Lightbox zoom override on a standalone album entry, either way.
+   * Absent means inherit (#467). Entries inside a subpage are kept on that
+   * subpage (`SubpageConfig.albumZoom`), so each route answers for itself.
+   */
+  zoom?: boolean;
+  /** Per-album map precision. Absent means `exact` (#469). */
+  locationPrecision?: LocationPrecision;
+  /**
+   * Standalone album marked `hidden: true`, reachable by direct link only.
+   * Kept in `standaloneAlbums` so its route still resolves; listings filter
+   * hidden albums out.
+   */
+  hidden?: boolean;
+}
+
 export interface AppConfig {
   immich: { apiUrl: string; apiKey: string };
   authSecret: string;
   albums: string[];
   standaloneAlbums: string[];
-  /**
-   * Standalone albums marked `hidden: true`, reachable by direct link only.
-   * Kept in `standaloneAlbums` so their route still resolves; listings filter
-   * this list out.
-   */
-  hiddenAlbums: string[];
-  /** Custom slug per standalone album id. Absent means derived from its title. */
-  albumSlugs: Record<string, string>;
   subpages: SubpageConfig[];
   /**
    * The header menu in gallery.yaml order: every subpage (hidden and disabled
@@ -321,28 +347,8 @@ export interface AppConfig {
    * off by default). Subpages and albums override it; see resolveZoom() (#467).
    */
   zoom: boolean;
-  albumOverrides: Record<string, string>;
-  albumDescriptions: Record<string, string>;
-  albumPasswords: Record<string, string>;
-  albumHeroImages: Record<string, string>;
-  /** Per-album sort mode. Absent means `immich` — the album's own order. */
-  albumSortModes: Record<string, AlbumSortMode>;
-  /** Pinned asset UUIDs per album for `sort: manual`, in display order. */
-  albumManualOrders: Record<string, string[]>;
-  /** EXPERIMENTAL: per-album grid overrides, merged over the subpage/global grid. */
-  albumGrids: Record<string, Partial<GridConfig>>;
-  /** EXPERIMENTAL: per-album focal point for cover crops (CSS object-position). */
-  albumCoverPositions: Record<string, string>;
-  /** Albums whose originals may be downloaded. Absent means no (#475). */
-  albumDownloads: Record<string, boolean>;
-  /**
-   * Lightbox zoom overrides on the standalone album entries, either way.
-   * Absent means inherit (#467). Entries inside a subpage are kept on that
-   * subpage (`SubpageConfig.albumZoom`), so each route answers for itself.
-   */
-  standaloneAlbumZoom: Record<string, boolean>;
-  /** Per-album map precision. Absent means `exact` (#469). */
-  albumLocationPrecision: Record<string, LocationPrecision>;
+  /** Per-album overrides and options keyed by album UUID (#896). */
+  albumSettings: Record<string, AlbumSettings>;
   /** EXPERIMENTAL: external links appended to the header navigation. */
   navLinks: NavLinkConfig[];
   cacheTtl: number;
@@ -405,12 +411,14 @@ export interface AppConfig {
  * that stubs the config barrel can still reach it.
  */
 export function resolveZoom(
-  config: Pick<AppConfig, 'zoom' | 'standaloneAlbumZoom'>,
+  config: Pick<AppConfig, 'zoom'> & {
+    albumSettings?: Record<string, Pick<AlbumSettings, 'zoom'>>;
+  },
   albumId: string,
   subpage?: { zoom?: boolean; albumZoom?: Record<string, boolean> },
 ): boolean {
   if (subpage) return subpage.albumZoom?.[albumId] ?? subpage.zoom ?? config.zoom;
-  return config.standaloneAlbumZoom?.[albumId] ?? config.zoom;
+  return config.albumSettings?.[albumId]?.zoom ?? config.zoom;
 }
 
 export interface AlbumEntryObject {
@@ -817,12 +825,11 @@ export function isListedSubpage(sp: { enabled?: boolean; hidden?: boolean }): bo
  */
 export function listedAlbumIds(config: {
   standaloneAlbums?: readonly string[];
-  hiddenAlbums?: readonly string[];
+  albumSettings?: Record<string, Pick<AlbumSettings, 'hidden'>>;
   subpages: ReadonlyArray<{ albumIds: readonly string[]; enabled?: boolean; hidden?: boolean }>;
 }): Set<string> {
-  const hidden = new Set(config.hiddenAlbums ?? []);
   return new Set([
-    ...(config.standaloneAlbums ?? []).filter((id) => !hidden.has(id)),
+    ...(config.standaloneAlbums ?? []).filter((id) => !config.albumSettings?.[id]?.hidden),
     ...config.subpages.filter(isListedSubpage).flatMap((sp) => sp.albumIds),
   ]);
 }

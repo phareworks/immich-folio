@@ -14,7 +14,7 @@ const config = {
     { slug: 'private', name: 'Private', password: 'letmein', albumIds: [] },
     { slug: 'public', name: 'Public', albumIds: [] },
   ],
-  albumPasswords: {},
+  albumSettings: {},
   sitePassword: undefined,
 };
 

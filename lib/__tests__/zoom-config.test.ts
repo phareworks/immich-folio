@@ -36,7 +36,9 @@ const B = '22222222-2222-2222-2222-222222222222';
 describe('resolveZoom', () => {
   const config = (zoom: boolean, standaloneAlbumZoom: Record<string, boolean> = {}) => ({
     zoom,
-    standaloneAlbumZoom,
+    albumSettings: Object.fromEntries(
+      Object.entries(standaloneAlbumZoom).map(([id, z]) => [id, { zoom: z }]),
+    ),
   });
 
   it('follows the site setting when nothing more specific is set', () => {
@@ -81,7 +83,7 @@ describe('deriveGallery keeps album zoom per route (review of #830)', () => {
     const derived = pages(openFirst);
     const open = derived.subpages.find((sp) => sp.slug === 'public')!;
     const locked = derived.subpages.find((sp) => sp.slug === 'client')!;
-    const cfg = { zoom: false, standaloneAlbumZoom: derived.standaloneAlbumZoom };
+    const cfg = { zoom: false, albumSettings: derived.albumSettings };
     expect(resolveZoom(cfg, A, open)).toBe(false);
     expect(resolveZoom(cfg, A, locked)).toBe(true);
   });
@@ -91,7 +93,7 @@ describe('deriveGallery keeps album zoom per route (review of #830)', () => {
       albums: [{ [A]: { zoom: true } }],
       subpages: [{ name: 'S', albums: [{ [A]: { zoom: false } }] }],
     } as GalleryYaml);
-    expect(derived.standaloneAlbumZoom).toEqual({ [A]: true });
+    expect(derived.albumSettings[A]?.zoom).toBe(true);
     expect(derived.subpages[0].albumZoom).toEqual({ [A]: false });
   });
 
@@ -115,7 +117,7 @@ describe('deriveGallery keeps album zoom per route (review of #830)', () => {
 
   it('ignores anything but a boolean', () => {
     const odd = deriveGallery({ albums: [{ [A]: { zoom: 'yes' } }] } as unknown as GalleryYaml);
-    expect(odd.standaloneAlbumZoom).toEqual({});
+    expect(odd.albumSettings[A]?.zoom).toBeUndefined();
   });
 
   it('keeps a subpage’s zoom in both gallery.yaml shapes', () => {
@@ -159,6 +161,6 @@ describe('the site setting', () => {
 
   it('carries the standalone album overrides into the config', () => {
     withSettings({ zoom: true });
-    expect(getConfig().standaloneAlbumZoom).toEqual({ [A]: false });
+    expect(getConfig().albumSettings[A]?.zoom).toBe(false);
   });
 });

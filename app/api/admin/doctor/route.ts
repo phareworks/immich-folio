@@ -143,22 +143,21 @@ export const GET = withAdmin(async (request: NextRequest) => {
           albumIds: sp.albumIds,
         })),
       ];
+      const albumOverrides = Object.fromEntries(
+        Object.entries(config.albumSettings).flatMap(([id, s]) => (s.name ? [[id, s.name]] : [])),
+      );
+      const albumSlugs = Object.fromEntries(
+        Object.entries(config.albumSettings).flatMap(([id, s]) => (s.slug ? [[id, s.slug]] : [])),
+      );
       findings.push(
-        checkAlbumSlugCollisions(
-          slugGroups,
-          config.albumOverrides,
-          albums,
-          slugify,
-          config.albumSlugs,
-          t,
-        ),
+        checkAlbumSlugCollisions(slugGroups, albumOverrides, albums, slugify, albumSlugs, t),
       );
 
       // Originals whose metadata a download cannot clean. Through the album
       // cache, like the alt-text report; an album that cannot be read is
       // already reported above and is skipped here.
       const downloadAlbums: DownloadAlbumRef[] = [];
-      for (const id of config.albums.filter((albumId) => config.albumDownloads?.[albumId])) {
+      for (const id of config.albums.filter((albumId) => config.albumSettings[albumId]?.download)) {
         try {
           const album = await immich.getAlbum(id);
           if (!album) continue;
@@ -240,8 +239,10 @@ export const GET = withAdmin(async (request: NextRequest) => {
     if (sp.password)
       passwords.push({ label: t.passwords.labelSubpage(sp.slug), value: sp.password });
   }
-  for (const [slug, value] of Object.entries(config.albumPasswords)) {
-    if (value) passwords.push({ label: t.passwords.labelAlbum(slug), value });
+  for (const [albumId, settings] of Object.entries(config.albumSettings)) {
+    if (settings.password) {
+      passwords.push({ label: t.passwords.labelAlbum(albumId), value: settings.password });
+    }
   }
   try {
     for (const entry of await listJournalEntries()) {

@@ -467,11 +467,12 @@ class ImmichClient {
    * cached entry, shared by every caller.
    */
   private withOverrides(album: ImmichAlbum, config: AppConfig): ImmichAlbum {
-    const name = config.albumOverrides[album.id] ?? album.albumName;
-    const description = config.albumDescriptions[album.id] ?? album.description ?? '';
+    const settings = config.albumSettings[album.id];
+    const name = settings?.name ?? album.albumName;
+    const description = settings?.description ?? album.description ?? '';
     // A custom slug wins over the one derived from the title; it is what makes
     // an unlisted album's link hard to guess.
-    const slug = config.albumSlugs?.[album.id] ?? albumSlug(name, album.id);
+    const slug = settings?.slug ?? albumSlug(name, album.id);
     return { ...album, albumName: name, description, slug };
   }
 
@@ -582,9 +583,8 @@ class ImmichClient {
     const config = this.config;
     // The API returns albums in its own order; gallery.yaml order wins.
     const orderIdx = new Map(config.standaloneAlbums.map((id, i) => [id, i]));
-    const hidden = includeHidden ? null : new Set(config.hiddenAlbums);
     return albums
-      .filter((a) => orderIdx.has(a.id) && !hidden?.has(a.id))
+      .filter((a) => orderIdx.has(a.id) && (includeHidden || !config.albumSettings[a.id]?.hidden))
       .sort((a, b) => orderIdx.get(a.id)! - orderIdx.get(b.id)!);
   }
 
@@ -749,7 +749,8 @@ class ImmichClient {
    */
   private withSort(album: ImmichAlbum): ImmichAlbum {
     const config = this.config;
-    const mode = config.albumSortModes[album.id] ?? DEFAULT_ALBUM_SORT;
+    const settings = config.albumSettings[album.id];
+    const mode = settings?.sort ?? DEFAULT_ALBUM_SORT;
     return {
       // Titles and descriptions the same way, for the same reason: the cache
       // holds the album as Immich has it, so a gallery.yaml override takes
@@ -758,7 +759,7 @@ class ImmichClient {
       assets: sortAlbumAssets(album.assets, {
         mode,
         immichOrder: album.order,
-        manualOrder: config.albumManualOrders[album.id],
+        manualOrder: settings?.manualOrder,
       }),
     };
   }

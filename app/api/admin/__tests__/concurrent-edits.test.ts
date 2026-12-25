@@ -25,10 +25,10 @@ vi.mock('@/lib/config', () => ({
   getConfig: vi.fn(() => ({
     privacy: { enabled: true },
     subpages: [],
-    albumPasswords: {},
+    albumSettings: {},
     lang: 'en',
   })),
-  deriveGallery: vi.fn(() => ({ subpages: [] })),
+  deriveGallery: vi.fn(() => ({ subpages: [], albumSettings: {} })),
   isPageRef: (e: unknown) => !!e && typeof e === 'object' && 'page' in e,
 }));
 vi.mock('@/lib/privacy', async (importOriginal) => ({

@@ -96,10 +96,15 @@ export async function buildEssayPayload(
     // eslint-disable-next-line no-console
     console.warn(`[${logTag}] ${slug}: album ${albumId} could not be loaded:`, error);
   });
+  const manualOrders = Object.fromEntries(
+    Object.entries(config.albumSettings).flatMap(([id, s]) =>
+      s.manualOrder ? [[id, s.manualOrder]] : [],
+    ),
+  );
   const { blocks } = expandAlbumBlocks(
     sourceBlocks,
     (albumId) => albumAssetsById.get(albumId),
-    config.albumManualOrders,
+    manualOrders,
   );
   const knownIds = new Set(fetchedAssets.map((a) => a.id));
   const rawAssets = [...fetchedAssets];

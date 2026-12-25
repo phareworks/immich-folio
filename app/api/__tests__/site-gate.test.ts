@@ -36,7 +36,7 @@ const config = {
   exifOnHover: true,
   map: true,
   subpages: [],
-  albumPasswords: {},
+  albumSettings: {},
   theme: { accent: '#e60012', fonts: { heading: 'Inter', body: 'Inter', caption: 'Inter' } },
   contact: { enabled: true, retentionDays: 90 },
   legal: { enabled: true },

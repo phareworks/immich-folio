@@ -11,10 +11,10 @@ const state = vi.hoisted(() => ({
     albums: ['album-pub', 'album-offline'],
     standaloneAlbums: ['album-pub'],
     heroImages: ['hero-1'],
-    albumHeroImages: {
-      'album-pub': 'album-hero',
-      'album-offline': 'offline-hero',
-    } as Record<string, string>,
+    albumSettings: {
+      'album-pub': { heroImage: 'album-hero' },
+      'album-offline': { heroImage: 'offline-hero' },
+    } as Record<string, { heroImage?: string }>,
     subpages: [
       { albumIds: [], enabled: true, essayText: '![album:album-essay](x)' },
       // Taken offline with `enabled: false`: its albums stay on the allowlist.

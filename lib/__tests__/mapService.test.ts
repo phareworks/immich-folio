@@ -199,7 +199,7 @@ describe('listedAlbumIds', () => {
   it('drops albums of offline and hidden subpages, keeps standalone and listed ones', () => {
     const ids = listedAlbumIds({
       standaloneAlbums: ['s', 'unlisted'],
-      hiddenAlbums: ['unlisted'],
+      albumSettings: { unlisted: { hidden: true } },
       subpages: [
         { albumIds: ['v', 'shared'], enabled: true },
         { albumIds: ['off'], enabled: false },

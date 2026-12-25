@@ -4,7 +4,7 @@ vi.mock('@/lib/config', () => ({
   getConfig: () => ({
     authSecret: 'test-auth-secret-32-chars-long-min',
     subpages: [],
-    albumPasswords: {},
+    albumSettings: {},
     standaloneAlbums: [],
   }),
 }));

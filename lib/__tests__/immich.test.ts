@@ -2,18 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { immich, ImmichUnavailableError } from '../immich';
 import * as config from '../config';
 import { cache } from '../cache';
-import type { AlbumSortMode } from '../albumSort';
+import type { AlbumSettings } from '../config/schema';
 
-// Per-album sort is read on every getAlbum(), so the tests below need to be
-// able to change it between calls without rebuilding the whole mock.
-const albumSortModes: Record<string, AlbumSortMode> = {};
-const albumManualOrders: Record<string, string[]> = {};
+// Per-album settings are read on every getAlbum(), so the tests below need to be
+// able to change them between calls without rebuilding the whole mock.
+const albumSettings: Record<string, AlbumSettings> = { 'album-1': { name: 'Override Name' } };
 // Same for the subpages: the route tests below add one and take it away again.
 const subpages: { slug: string; albumIds: string[]; enabled?: boolean }[] = [];
-// Unlisted standalone albums, e.g. a client preview reachable by direct link.
-const hiddenAlbums: string[] = [];
-// Custom slugs, keyed by album id.
-const albumSlugs: Record<string, string> = {};
 
 // Mock the config by wrapping it in a factory
 vi.mock('../config', async () => {
@@ -28,13 +23,8 @@ vi.mock('../config', async () => {
       standaloneAlbums: ['album-2', 'album-1'].filter(
         (id) => !subpages.some((sp) => sp.albumIds.includes(id)),
       ),
-      hiddenAlbums,
-      albumSlugs,
       subpages,
-      albumOverrides: { 'album-1': 'Override Name' },
-      albumDescriptions: {},
-      albumSortModes,
-      albumManualOrders,
+      albumSettings,
       // Non-zero: a 0 TTL expires an entry in the same millisecond it is
       // written, which would make any caching assertion flaky. Isolation comes
       // from the cache.clear() in beforeEach, not from an unusable TTL.
@@ -56,10 +46,8 @@ describe('ImmichClient', () => {
     // getAlbum() memoises into the module-level LRU; without this, later tests
     // read a previous test's album and never reach the mocked fetch.
     cache.clear();
-    for (const key of Object.keys(albumSortModes)) delete albumSortModes[key];
-    for (const key of Object.keys(albumManualOrders)) delete albumManualOrders[key];
-    hiddenAlbums.length = 0;
-    for (const key of Object.keys(albumSlugs)) delete albumSlugs[key];
+    for (const key of Object.keys(albumSettings)) delete albumSettings[key];
+    albumSettings['album-1'] = { name: 'Override Name' };
   });
 
   describe('request()', () => {
@@ -654,7 +642,7 @@ describe('ImmichClient', () => {
     });
 
     it('leaves unlisted albums out of the list, but keeps their route', async () => {
-      hiddenAlbums.push('album-2');
+      albumSettings['album-2'] = { ...albumSettings['album-2'], hidden: true };
       mockFetch.mockResolvedValueOnce({
         ok: true,
         headers: { get: () => 'application/json' },
@@ -675,7 +663,7 @@ describe('ImmichClient', () => {
     });
 
     it('uses a custom slug instead of the one derived from the title', async () => {
-      albumSlugs['album-2'] = 'x7k2m9p4';
+      albumSettings['album-2'] = { ...albumSettings['album-2'], slug: 'x7k2m9p4' };
       mockFetch.mockResolvedValueOnce({
         ok: true,
         headers: { get: () => 'application/json' },
@@ -1041,7 +1029,7 @@ describe('ImmichClient', () => {
       ];
 
       it('overrides the Immich direction', async () => {
-        albumSortModes['album-1'] = 'oldest';
+        albumSettings['album-1'] = { ...albumSettings['album-1'], sort: 'oldest' };
         mockAlbumApi({ order: 'desc', pages: [{ items, nextPage: null }] });
 
         const album = await immich.getAlbum('album-1');
@@ -1049,8 +1037,11 @@ describe('ImmichClient', () => {
       });
 
       it('applies the manual pin order', async () => {
-        albumSortModes['album-1'] = 'manual';
-        albumManualOrders['album-1'] = ['c'];
+        albumSettings['album-1'] = {
+          ...albumSettings['album-1'],
+          sort: 'manual',
+          manualOrder: ['c'],
+        };
         mockAlbumApi({ order: 'asc', pages: [{ items, nextPage: null }] });
 
         const album = await immich.getAlbum('album-1');
@@ -1058,7 +1049,7 @@ describe('ImmichClient', () => {
       });
 
       it('leaves the cached album in canonical order', async () => {
-        albumSortModes['album-1'] = 'filename';
+        albumSettings['album-1'] = { ...albumSettings['album-1'], sort: 'filename' };
         mockAlbumApi({ order: 'asc', pages: [{ items, nextPage: null }] });
 
         const first = await immich.getAlbum('album-1');
@@ -1066,15 +1057,18 @@ describe('ImmichClient', () => {
 
         // Same cache entry, different mode: if the first call had sorted the
         // stored array, the album would still be in filename order here.
-        albumSortModes['album-1'] = 'newest';
+        albumSettings['album-1'] = { ...albumSettings['album-1'], sort: 'newest' };
         const second = await immich.getAlbum('album-1');
         expect(second?.assets.map((a) => a.id)).toEqual(['c', 'b', 'a']);
         expect(second?.assets).not.toBe(first?.assets);
       });
 
       it('gives concurrent callers independent arrays', async () => {
-        albumSortModes['album-1'] = 'manual';
-        albumManualOrders['album-1'] = ['b'];
+        albumSettings['album-1'] = {
+          ...albumSettings['album-1'],
+          sort: 'manual',
+          manualOrder: ['b'],
+        };
         mockAlbumApi({ order: 'asc', pages: [{ items, nextPage: null }] });
 
         // Coalesced through the same pending promise, but each caller applies

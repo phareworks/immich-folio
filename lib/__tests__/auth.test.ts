@@ -7,7 +7,7 @@ vi.mock('@/lib/config', () => ({
     immich: { apiKey: 'test-api-key-for-auth-tests' },
     authSecret: 'test-auth-secret-32-chars-long-min',
     standaloneAlbums: ['00000000-0000-0000-0000-000000000004'],
-    albumPasswords: { '00000000-0000-0000-0000-000000000005': 'albumpass' },
+    albumSettings: { '00000000-0000-0000-0000-000000000005': { password: 'albumpass' } },
     subpages: [
       {
         name: 'Private',

@@ -37,7 +37,7 @@ export const GET = withAdmin(async () => {
     hasPasswords:
       !!config.sitePassword ||
       config.subpages.some((sp) => !!sp.password) ||
-      Object.values(config.albumPasswords).some(Boolean),
+      Object.values(config.albumSettings).some((s) => Boolean(s.password)),
     // An unreadable proofing.json may still hold client data: report it.
     hasProofingLinks: await listSessions().then(
       (sessions) => sessions.length > 0,

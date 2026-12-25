@@ -40,7 +40,7 @@ export async function buildSiteShape(): Promise<SiteShape> {
     })),
     standaloneAlbums: resolve(config.standaloneAlbums).map((album) => ({
       ...album,
-      hidden: config.hiddenAlbums.includes(album.id),
+      hidden: config.albumSettings[album.id]?.hidden === true,
     })),
     journal: journal.map((entry) => ({
       slug: entry.slug,

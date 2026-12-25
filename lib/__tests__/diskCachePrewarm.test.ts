@@ -49,7 +49,7 @@ vi.mock('@/lib/config', async (importOriginal) => {
       albums: ['alb-1'],
       subpages: [],
       heroImages: ['hero-1'],
-      albumHeroImages: {},
+      albumSettings: {},
       authSecret: 'unit-test-secret-for-tokens-0123456789',
       cacheTtl: 300,
     }),

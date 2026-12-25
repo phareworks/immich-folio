@@ -178,7 +178,7 @@ export async function generateMetadata({ params, searchParams }: PathPageProps):
   const hidden =
     ((path.length === 2 || immich.isSubpageSlug(slug)) &&
       config.subpages.some((sp) => sp.slug === slug && sp.hidden === true)) ||
-    (standaloneAlbumId !== undefined && config.hiddenAlbums.includes(standaloneAlbumId));
+    (standaloneAlbumId !== undefined && config.albumSettings[standaloneAlbumId]?.hidden === true);
 
   return {
     title,
@@ -262,7 +262,7 @@ async function getAlbumHeroData(
   albumId: string,
   config: ReturnType<typeof getConfig>,
 ): Promise<{ heroImageUrl: string; heroBlurDataURL?: string } | null> {
-  const heroAssetId = config.albumHeroImages[albumId];
+  const heroAssetId = config.albumSettings[albumId]?.heroImage;
   if (!heroAssetId) return null;
   const asset = await immich.getAssetInfo(heroAssetId);
   const ph = asset ? assetPlaceholder(asset) : null;
@@ -363,7 +363,7 @@ async function PathContent({ params, searchParams }: PathPageProps) {
     albumId: string,
     spGrid?: Partial<GridConfig>,
   ): Partial<GridConfig> | undefined => {
-    const albumGrid = config.albumGrids[albumId];
+    const albumGrid = config.albumSettings[albumId]?.grid;
     if (!albumGrid) return spGrid;
     return { ...spGrid, ...albumGrid };
   };
@@ -411,7 +411,7 @@ async function PathContent({ params, searchParams }: PathPageProps) {
       album.assets,
       config.exif.onHover && config.exif.camera,
       config.exif.caption,
-      config.albumDownloads[album.id] ? album.id : undefined,
+      config.albumSettings[album.id]?.download ? album.id : undefined,
       zoomAlbumFor(album.id, subpageData?.subpage),
     );
 
@@ -445,7 +445,9 @@ async function PathContent({ params, searchParams }: PathPageProps) {
         proofing={proofingFor(subpageData?.subpage)}
         allowMailto={config.proofing.allowMailto}
         encodedMailto={encodedMailto}
-        downloadArchiveUrl={config.albumDownloads[album.id] ? archiveUrl(album.id) : undefined}
+        downloadArchiveUrl={
+          config.albumSettings[album.id]?.download ? archiveUrl(album.id) : undefined
+        }
         {...heroData}
       />
     );
@@ -542,10 +544,15 @@ async function PathContent({ params, searchParams }: PathPageProps) {
           // eslint-disable-next-line no-console
           console.warn(`[essay] ${slug}: album ${albumId} could not be loaded:`, error);
         });
+        const manualOrders = Object.fromEntries(
+          Object.entries(config.albumSettings).flatMap(([id, s]) =>
+            s.manualOrder ? [[id, s.manualOrder]] : [],
+          ),
+        );
         const expanded = expandAlbumBlocks(
           essayParsed.blocks,
           (id) => byAlbum.get(id),
-          config.albumManualOrders,
+          manualOrders,
         );
         const albumIds = new Set(expanded.albumAssetIds);
         const known = new Set(allAssets.map((a) => a.id));
@@ -597,7 +604,7 @@ async function PathContent({ params, searchParams }: PathPageProps) {
         const precisionByAsset = new Map<string, LocationPrecision>();
         for (const album of allAlbums) {
           if (!album) continue;
-          const level = config.albumLocationPrecision[album.id] ?? 'exact';
+          const level = config.albumSettings[album.id]?.locationPrecision ?? 'exact';
           for (const asset of album.assets) {
             const prev = precisionByAsset.get(asset.id);
             precisionByAsset.set(asset.id, prev ? strictestPrecision([prev, level]) : level);
@@ -666,7 +673,7 @@ async function PathContent({ params, searchParams }: PathPageProps) {
         album.assets,
         config.exif.onHover && config.exif.camera,
         config.exif.caption,
-        config.albumDownloads[album.id] ? album.id : undefined,
+        config.albumSettings[album.id]?.download ? album.id : undefined,
         zoomAlbumFor(album.id, result.subpage),
       );
 
@@ -697,7 +704,9 @@ async function PathContent({ params, searchParams }: PathPageProps) {
             proofing={proofingFor(result.subpage)}
             allowMailto={config.proofing.allowMailto}
             encodedMailto={encodedMailto}
-            downloadArchiveUrl={config.albumDownloads[album.id] ? archiveUrl(album.id) : undefined}
+            downloadArchiveUrl={
+              config.albumSettings[album.id]?.download ? archiveUrl(album.id) : undefined
+            }
             {...heroData}
           />
           <SubpageFootNav prev={prevSubpage} next={nextSubpage} />
@@ -709,10 +718,11 @@ async function PathContent({ params, searchParams }: PathPageProps) {
 
     // Override albumThumbnailAssetId with the configured hero image (if any)
     const albumsWithHero = albums.map((album) => {
-      const heroId = config.albumHeroImages[album.id];
+      const settings = config.albumSettings[album.id];
+      const heroId = settings?.heroImage;
       // EXPERIMENTAL: coverPosition rides along so the card crop can honour
       // the configured focal point.
-      const coverPosition = config.albumCoverPositions[album.id];
+      const coverPosition = settings?.coverPosition;
       return {
         ...album,
         ...(heroId ? { albumThumbnailAssetId: heroId } : {}),
@@ -814,7 +824,7 @@ async function PathContent({ params, searchParams }: PathPageProps) {
     album.assets,
     config.exif.onHover && config.exif.camera,
     config.exif.caption,
-    config.albumDownloads[album.id] ? album.id : undefined,
+    config.albumSettings[album.id]?.download ? album.id : undefined,
     zoomAlbumFor(album.id),
   );
 
@@ -834,7 +844,7 @@ async function PathContent({ params, searchParams }: PathPageProps) {
       backLinkLabel={getServerDictionary().common.backToGallery}
       nav={albumNeighbours(await immich.getStandaloneAlbums(forceFresh), album.id)}
       structuredData={
-        config.hiddenAlbums.includes(album.id)
+        config.albumSettings[album.id]?.hidden
           ? undefined
           : structuredDataFor(album, `/${slug}`, images.length)
       }
@@ -844,7 +854,9 @@ async function PathContent({ params, searchParams }: PathPageProps) {
       proofing={proofingFor()}
       allowMailto={config.proofing.allowMailto}
       encodedMailto={encodedMailto}
-      downloadArchiveUrl={config.albumDownloads[album.id] ? archiveUrl(album.id) : undefined}
+      downloadArchiveUrl={
+        config.albumSettings[album.id]?.download ? archiveUrl(album.id) : undefined
+      }
       {...heroData}
     />
   );

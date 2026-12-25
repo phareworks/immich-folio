@@ -9,7 +9,7 @@ vi.mock('@/lib/config', () => ({
   getConfig: () => ({
     authSecret: 'test-auth-secret-32-chars-long-min',
     standaloneAlbums: [],
-    albumPasswords: {},
+    albumSettings: {},
     subpages: [{ name: 'Pricing', slug: 'pricing', albumIds: [], password: 'shared' }],
   }),
 }));

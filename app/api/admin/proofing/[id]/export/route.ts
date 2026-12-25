@@ -40,7 +40,7 @@ export const GET = withAdmin(
 
     if (format === 'json') {
       const config = getConfig();
-      const locationPrecision = config.albumLocationPrecision[session.albumId] ?? 'exact';
+      const locationPrecision = config.albumSettings[session.albumId]?.locationPrecision ?? 'exact';
       const clusters = clusterProofAssets(album.assets, { locationPrecision });
       const payload = buildPhotobookExport(session, album, clusters, scope, sourceByAssetId);
       const base = safeDownloadName(`${session.clientName} ${album.albumName}`, 'photobook');

@@ -79,7 +79,9 @@ async function resolveAlbum(
 
   const config = getConfig();
   if (!config.albums.includes(albumId)) return { error: refusal(request, 404, 'notAvailable') };
-  if (!config.albumDownloads[albumId]) return { error: refusal(request, 404, 'notAvailable') };
+  if (!config.albumSettings[albumId]?.download) {
+    return { error: refusal(request, 404, 'notAvailable') };
+  }
 
   // Every gate on every route to the album — see the single-asset route.
   const cookieStore = await cookies();
