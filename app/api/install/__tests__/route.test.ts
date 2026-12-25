@@ -155,4 +155,15 @@ describe('POST /api/install', () => {
     expect(immich.invalidateAll).toHaveBeenCalledOnce();
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
   });
+
+  it('completes install without requiring adminPassword (e.g. when using proxy auth)', async () => {
+    const res = await call({
+      apiUrl: 'https://immich.example',
+      apiKey: 'secret-key',
+      siteTitle: 'Studio',
+      albums: [],
+    });
+    expect(res.status).toBe(200);
+    expect(completeInstall).toHaveBeenCalledWith(expect.objectContaining({ adminPassword: '' }));
+  });
 });

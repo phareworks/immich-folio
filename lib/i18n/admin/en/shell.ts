@@ -10,6 +10,9 @@ export const shell = {
     disabledBody:
       'The admin panel is not enabled. Set {env} in your environment variables to activate it.',
     sessionExpired: 'Your session expired. Sign in again.',
+    proxyUnauthorizedTitle: 'Admin Access Required',
+    proxyUnauthorizedBody:
+      'Authentication is managed by your reverse proxy. Sign in through the proxy and reload this page.',
   },
 
   login: {
@@ -63,6 +66,8 @@ export const shell = {
     reloadSuccess: 'Configuration reloaded and cache cleared.',
     reloadNetworkError: 'Could not reach the server to reload.',
     signOut: 'Sign out',
+    proxyAuth: 'Proxy auth',
+    proxyAuthTitle: 'Authenticated by your reverse proxy',
   },
 
   /** The system status dropdown at the foot of the sidebar. */

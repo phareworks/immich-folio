@@ -14,6 +14,9 @@ export const shell: AdminDictionary['shell'] = {
     disabledBody:
       'Le panneau d’administration n’est pas activé. Définissez {env} dans vos variables d’environnement pour l’activer.',
     sessionExpired: 'Votre session a expiré. Reconnectez-vous.',
+    proxyUnauthorizedTitle: 'Accès administrateur requis',
+    proxyUnauthorizedBody:
+      'L’authentification est gérée par votre reverse proxy. Connectez-vous via le proxy puis rechargez cette page.',
   },
 
   login: {
@@ -65,6 +68,8 @@ export const shell: AdminDictionary['shell'] = {
     reloadSuccess: 'Configuration rechargée et cache vidé.',
     reloadNetworkError: 'Impossible de joindre le serveur pour recharger.',
     signOut: 'Se déconnecter',
+    proxyAuth: 'Auth proxy',
+    proxyAuthTitle: 'Authentifié par votre reverse proxy',
   },
 
   status: {

@@ -12,6 +12,9 @@ export const shell: AdminDictionary['shell'] = {
     disabledBody:
       'El panel de administración no está activado. Define {env} en tus variables de entorno para activarlo.',
     sessionExpired: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+    proxyUnauthorizedTitle: 'Se requiere acceso de administrador',
+    proxyUnauthorizedBody:
+      'La autenticación la gestiona tu proxy inverso. Inicia sesión a través del proxy y recarga esta página.',
   },
 
   login: {
@@ -65,6 +68,8 @@ export const shell: AdminDictionary['shell'] = {
     reloadSuccess: 'Configuración recargada y caché vaciada.',
     reloadNetworkError: 'No se pudo conectar con el servidor para recargar.',
     signOut: 'Cerrar sesión',
+    proxyAuth: 'Auth de proxy',
+    proxyAuthTitle: 'Autenticado mediante tu proxy inverso',
   },
 
   /** The system status dropdown at the foot of the sidebar. */

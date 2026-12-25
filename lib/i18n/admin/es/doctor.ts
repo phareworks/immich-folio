@@ -70,6 +70,19 @@ export const doctor: AdminDictionary['doctor'] = {
     okDetail: (cdnUrl: string) => `Las fotos y los vídeos se sirven a través de ${cdnUrl}.`,
   },
 
+  adminProxyAuth: {
+    invalidHeaderTitle: 'ADMIN_AUTH_HEADER no es válido y se ignora',
+    invalidHeaderDetail:
+      'Usa solo letras, dígitos y guiones (por ejemplo, Remote-User). La autenticación de administración por proxy inverso permanece desactivada hasta que se corrija.',
+    noHopsTitle: 'ADMIN_AUTH_HEADER está definido, pero TRUSTED_PROXY_HOPS vale 0',
+    noHopsDetail: (header: string) =>
+      `La autenticación de administración por proxy inverso mediante ${header} permanece desactivada mientras TRUSTED_PROXY_HOPS sea 0 para evitar suplantaciones directas. Define TRUSTED_PROXY_HOPS con el número de proxies delante de la aplicación.`,
+    okTitle: (header: string) =>
+      `Autenticación de administración por proxy inverso activa (${header})`,
+    okDetail:
+      'Las peticiones con un valor de cabecera no vacío se tratan como sesiones de administrador. Asegúrate de que tu proxy inverso elimine las copias enviadas por los clientes.',
+  },
+
   albumIds: {
     noneTitle: 'No hay álbumes configurados',
     noneDetail:

@@ -72,6 +72,18 @@ export const doctor: AdminDictionary['doctor'] = {
     okDetail: (cdnUrl: string) => `Foto’s en video’s worden via ${cdnUrl} geleverd.`,
   },
 
+  adminProxyAuth: {
+    invalidHeaderTitle: 'ADMIN_AUTH_HEADER is ongeldig en wordt genegeerd',
+    invalidHeaderDetail:
+      'Gebruik alleen letters, cijfers en koppeltekens (bijvoorbeeld Remote-User). Beheerauthenticatie via reverse proxy blijft uitgeschakeld totdat dit is hersteld.',
+    noHopsTitle: 'ADMIN_AUTH_HEADER is ingesteld, maar TRUSTED_PROXY_HOPS is 0',
+    noHopsDetail: (header: string) =>
+      `Beheerauthenticatie via reverse proxy met ${header} blijft uitgeschakeld zolang TRUSTED_PROXY_HOPS 0 is, zodat directe clients dit niet kunnen vervalsen. Stel TRUSTED_PROXY_HOPS in op het aantal proxy’s voor de app.`,
+    okTitle: (header: string) => `Beheerauthenticatie via reverse proxy is actief (${header})`,
+    okDetail:
+      'Verzoeken met een niet-lege headerwaarde gelden als aangemelde beheerder. Zorg ervoor dat je reverse proxy door clients meegestuurde kopieën van deze header verwijdert.',
+  },
+
   albumIds: {
     noneTitle: 'Geen albums ingesteld',
     noneDetail: 'gallery.yaml bevat geen albums, dus de galerij heeft niets te tonen.',

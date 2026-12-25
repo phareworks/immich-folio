@@ -7,10 +7,12 @@ import crypto from 'crypto';
 import { getInstallCredentials } from '../install';
 import { resolveAuthSecret } from '../secret';
 import { isScryptHash, verifyScrypt } from '../password';
-import { cookies } from 'next/headers';
+import { env } from '../env';
+import { cookies, headers } from 'next/headers';
 
 const COOKIE_NAME = 'folio_admin_session';
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
+const HEADER_NAME_REGEX = /^[a-z0-9-]+$/;
 
 /**
  * Longest password attempt the login endpoint will look at.
@@ -24,6 +26,44 @@ export const MAX_PASSWORD_LENGTH = 1024;
 /** Admin password as configured — env wins, wizard-installed value as fallback. */
 function getAdminPassword(): string {
   return getInstallCredentials().adminPassword;
+}
+
+/** Normalized ADMIN_AUTH_HEADER when valid, or `''` otherwise. */
+function getProxyAdminHeaderName(): string {
+  const value = env.ADMIN_AUTH_HEADER?.trim().toLowerCase() ?? '';
+  return HEADER_NAME_REGEX.test(value) ? value : '';
+}
+
+/** True when password-based admin authentication is configured. */
+export function isAdminPasswordEnabled(): boolean {
+  return Boolean(getAdminPassword());
+}
+
+/** True when reverse-proxy admin header authentication is active (valid header and trusted proxy). */
+export function isProxyAdminAuthEnabled(): boolean {
+  return Boolean(getProxyAdminHeaderName()) && (env.TRUSTED_PROXY_HOPS ?? 0) >= 1;
+}
+
+/**
+ * Validate the configured reverse-proxy admin header.
+ * Returns the trimmed header value when proxy auth is active
+ * (ADMIN_AUTH_HEADER is valid and TRUSTED_PROXY_HOPS >= 1) and the header is
+ * present and non-empty; otherwise returns null.
+ */
+export function getProxyAdminUser(requestHeaders: Pick<Headers, 'get'>): string | null {
+  if (!isProxyAdminAuthEnabled()) return null;
+  const headerName = getProxyAdminHeaderName();
+  const user = requestHeaders.get(headerName)?.trim();
+  return user ? user : null;
+}
+
+export interface AdminAuthSession {
+  enabled: boolean;
+  authenticated: boolean;
+  authMethod?: 'proxy' | 'password';
+  proxyUser?: string;
+  proxyAuthEnabled: boolean;
+  passwordEnabled: boolean;
 }
 
 /**
@@ -153,17 +193,60 @@ export async function verifyAdminPassword(password: string): Promise<boolean> {
   return crypto.timingSafeEqual(attemptHash, expectedHash);
 }
 
-/** Check if the current request has a valid admin session. */
-export async function isAdminAuthenticated(): Promise<boolean> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-  if (!token) return false;
-  return verifyAdminToken(token);
+/** Inspect how the current request is authenticated (trusted proxy header or session cookie). */
+export async function getAdminAuthSession(): Promise<AdminAuthSession> {
+  const proxyAuthEnabled = isProxyAdminAuthEnabled();
+  const passwordEnabled = isAdminPasswordEnabled();
+  const enabled = proxyAuthEnabled || passwordEnabled;
+  if (!enabled) {
+    return {
+      enabled: false,
+      authenticated: false,
+      proxyAuthEnabled: false,
+      passwordEnabled: false,
+    };
+  }
+
+  if (proxyAuthEnabled) {
+    const headerStore = await headers();
+    const proxyUser = getProxyAdminUser(headerStore);
+    if (proxyUser !== null) {
+      return {
+        enabled: true,
+        authenticated: true,
+        authMethod: 'proxy',
+        proxyUser,
+        proxyAuthEnabled: true,
+        passwordEnabled,
+      };
+    }
+  }
+
+  if (passwordEnabled) {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(COOKIE_NAME)?.value;
+    if (token && verifyAdminToken(token)) {
+      return {
+        enabled: true,
+        authenticated: true,
+        authMethod: 'password',
+        proxyAuthEnabled,
+        passwordEnabled: true,
+      };
+    }
+  }
+
+  return { enabled: true, authenticated: false, proxyAuthEnabled, passwordEnabled };
 }
 
-/** Check if admin panel is enabled (password is set). */
+/** Check if the current request has a valid admin session cookie or trusted proxy auth header. */
+export async function isAdminAuthenticated(): Promise<boolean> {
+  return (await getAdminAuthSession()).authenticated;
+}
+
+/** Check if admin panel is enabled (password or trusted proxy header auth is configured). */
 export function isAdminEnabled(): boolean {
-  return !!getAdminPassword();
+  return isAdminPasswordEnabled() || isProxyAdminAuthEnabled();
 }
 
 export { COOKIE_NAME, SESSION_DURATION_MS };
