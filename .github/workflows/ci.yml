@@ -143,6 +143,13 @@ jobs:
           AUTH_SECRET: placeholder-secret-for-ci-builds-must-be-32-chars-long
           ADMIN_PASSWORD: e2e-admin-password
 
+      - name: Demo gallery E2E test
+        run: npm run test:e2e:demo
+        env:
+          E2E_START: '1'
+          E2E_PORT: '3001'
+          DEMO_MODE: 'true'
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7

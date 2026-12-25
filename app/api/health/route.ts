@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { immich } from '@/lib/immich';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 import { env } from '@/lib/env';
+import { isDemoMode } from '@/lib/demoData';
 import { getConfigOrNull } from '@/lib/config';
 
 const startTime = Date.now();
@@ -40,6 +41,19 @@ export async function GET(request: NextRequest) {
           'X-RateLimit-Remaining': String(remaining),
         },
       },
+    );
+  }
+
+  if (isDemoMode()) {
+    return NextResponse.json(
+      {
+        status: 'ok',
+        config: 'ok',
+        immich: 'demo',
+        demo: true,
+        uptime: Math.floor((Date.now() - startTime) / 1000),
+      },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 

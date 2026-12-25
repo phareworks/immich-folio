@@ -14,6 +14,7 @@
 import { getConfig, albumSlug, normalizeSlug, type AppConfig, type SubpageConfig } from './config';
 import { cache } from './cache';
 import { compareByCaptureTime, sortAlbumAssets, DEFAULT_ALBUM_SORT } from './albumSort';
+import { demoStreamAsset, getDemoAlbum, getDemoAlbums, getDemoAsset, isDemoMode } from './demoData';
 import { ImmichUnavailableError, isTimeout, requestJson } from './immichTransport';
 import type { ProofSession } from './proofSessions';
 import {
@@ -174,6 +175,7 @@ class ImmichClient {
    * server as disconnected without a single line in the log (#507).
    */
   private hasCredentials(config: AppConfig): boolean {
+    if (isDemoMode()) return true;
     const { apiUrl, apiKey } = config.immich;
     return !!apiUrl && !!apiKey;
   }
@@ -322,6 +324,7 @@ class ImmichClient {
     size: ImageSize = 'preview',
     edited = false,
   ): Promise<{ stream: ReadableStream; contentType: string; contentLength: string | null } | null> {
+    if (isDemoMode()) return demoStreamAsset(assetId);
     return this.streamBinary(assetId, assetBinaryPath(assetId, size, edited), 'follow');
   }
 
@@ -345,6 +348,7 @@ class ImmichClient {
     assetId: string,
     edited = false,
   ): Promise<{ stream: ReadableStream; contentType: string; contentLength: string | null } | null> {
+    if (isDemoMode()) return demoStreamAsset(assetId);
     return this.streamBinary(assetId, assetBinaryPath(assetId, 'fullsize', edited), 'manual');
   }
 
@@ -485,6 +489,9 @@ class ImmichClient {
 
   /** Immich's album list, cached as sent. */
   private async loadAlbumList(forceFresh: boolean, config: AppConfig): Promise<ImmichAlbum[]> {
+    if (isDemoMode()) {
+      return getDemoAlbums();
+    }
     const cacheKey = 'albums-list';
     // forceFresh only skips the read below; it must not delete the entry
     // outright. Deleting first meant a request that then failed left every
@@ -650,6 +657,9 @@ class ImmichClient {
    * blank even though the images themselves load.
    */
   private async fetchAlbumAssets(albumId: string): Promise<ImmichAsset[]> {
+    if (isDemoMode()) {
+      return getDemoAlbum(albumId)?.assets ?? [];
+    }
     const PAGE_SIZE = 1000; // Immich rejects size > 1000 with a validation error
     const MAX_PAGES = 100; // Backstop against a malformed cursor/nextPage looping forever
     const assets: ImmichAsset[] = [];
@@ -854,6 +864,10 @@ class ImmichClient {
       return null;
     }
 
+    if (isDemoMode()) {
+      return getDemoAlbum(albumId);
+    }
+
     const cacheKey = `album-${albumId}`;
     // See getAlbums(): forceFresh skips the cached read, it does not delete
     // the entry, so a fetch that then fails still has something to fall back
@@ -986,6 +1000,9 @@ class ImmichClient {
    * Get asset info including EXIF data.
    */
   async getAssetInfo(assetId: string): Promise<ImmichAsset | null> {
+    if (isDemoMode()) {
+      return getDemoAsset(assetId);
+    }
     const cacheKey = `asset-${assetId}`;
     const cached = cache.get<ImmichAsset | Missing>(cacheKey);
     if (cached) return cached === MISSING ? null : (cached as ImmichAsset);
@@ -1045,6 +1062,7 @@ class ImmichClient {
    * Check if the Immich server is reachable.
    */
   async ping(): Promise<boolean> {
+    if (isDemoMode()) return true;
     try {
       const res = await this.request<{ res: string }>('/server/ping');
       return !!res;

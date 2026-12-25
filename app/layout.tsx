@@ -12,7 +12,9 @@ import { SubpageNav } from '@/components/SubpageNav';
 import { MobileNav } from '@/components/MobileNav';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { ScrollToTop } from '@/components/ScrollToTop';
+import { DemoBanner } from '@/components/DemoBanner';
 import { Footer } from '@/components/Footer';
+import { isDemoMode } from '@/lib/demoData';
 import { SetupScreen } from '@/components/SetupScreen';
 import { getConfigOrNull, getThemeFontsUrl, AppConfig } from '@/lib/config';
 import { accentForMode, accentText, onAccent } from '@/lib/config/theme';
@@ -208,6 +210,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <main id="main-content" tabIndex={-1} className="main">
                 {children}
               </main>
+              {isDemoMode() && <DemoBanner />}
               <Footer />
               {config.scrollToTop && <ScrollToTop />}
               <AssetProtection

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { env } from '../env';
+import { DEMO_GALLERY_YAML, isDemoMode } from '../demoData';
 import { resolveAuthSecret } from '../secret';
 import { resolveSiteUrl } from '../siteUrl';
 import { getInstallCredentials, installFilePath } from '../install';
@@ -768,7 +769,7 @@ function configInputs(): string {
     (file) =>
       `${file}@${fs.statSync(/* turbopackIgnore: true */ file, { throwIfNoEntry: false })?.mtimeMs ?? '-'}`,
   );
-  return `${stamps.join('|')}|${JSON.stringify(env)}`;
+  return `${stamps.join('|')}|${isDemoMode() ? 'demo' : 'live'}|${JSON.stringify(env)}`;
 }
 
 /**
@@ -803,18 +804,30 @@ function deriveConfig(): AppConfig {
   // suffix and breaks every Immich request.
   const immichApiUrl = apiUrl.endsWith('/api') ? apiUrl : `${apiUrl}/api`;
 
-  const gallery = loadYaml<GalleryYaml>('gallery.yaml');
-  const settings = loadYaml<SettingsYaml>('settings.yaml') || {};
+  const demo = isDemoMode();
+  const gallery = demo ? DEMO_GALLERY_YAML : loadYaml<GalleryYaml>('gallery.yaml');
+  const loadedSettings = loadYaml<SettingsYaml>('settings.yaml');
+  const settings: SettingsYaml = demo
+    ? {
+        title: env.SITE_TITLE || 'Immich Folio Demo',
+        subtitle: env.SITE_SUBTITLE || 'Interactive demo — no Immich server required',
+        map: true,
+        zoom: true,
+        proofing: { enabled: true, allowMailto: false, allowGuestUploads: false },
+        ...(loadedSettings || {}),
+        sitePassword: '',
+      }
+    : loadedSettings || {};
 
   // Two separate faults, deliberately kept apart. Missing credentials mean
   // nothing can reach Immich; a missing gallery.yaml only means the public site
   // has nothing to list yet. Conflating them made a credentialed deployment
   // without gallery.yaml report "Immich disconnected" and locked the admin
   // panel out of the album pickers that would have created the file (#507).
-  const needsCredentials = !apiKey || !apiUrl;
-  const needsGallery = !gallery;
+  const needsCredentials = !demo && (!apiKey || !apiUrl);
+  const needsGallery = !demo && !gallery;
 
-  if (needsCredentials || needsGallery) {
+  if (!gallery || needsCredentials || needsGallery) {
     // Return dummy config if gallery.yaml is missing
     return {
       immich: { apiUrl: immichApiUrl, apiKey },
@@ -911,7 +924,9 @@ function deriveConfig(): AppConfig {
   const siteSeoTitle = settings.seo?.title || settings.title || defaultTitle;
 
   return {
-    immich: { apiUrl: immichApiUrl, apiKey },
+    immich: demo
+      ? { apiUrl: 'http://demo.local/api', apiKey: 'demo' }
+      : { apiUrl: immichApiUrl, apiKey },
     authSecret,
     albums: allAlbumIds,
     standaloneAlbums,
@@ -925,7 +940,7 @@ function deriveConfig(): AppConfig {
     adminLang: settings.adminLang,
     // Env wins, so a deployment can rotate the site password without touching
     // settings.yaml — the same precedence the Immich credentials use.
-    sitePassword: env.SITE_PASSWORD ?? settings.sitePassword ?? '',
+    sitePassword: demo ? '' : (env.SITE_PASSWORD ?? settings.sitePassword ?? ''),
     seo: {
       title: siteSeoTitle,
       description:

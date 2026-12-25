@@ -39,6 +39,8 @@ export interface Env {
   CARTO_API_KEY?: string;
   /** Optional runtime override locking `proofing.allowGuestUploads` in settings.yaml. */
   PROOFING_ALLOW_GUEST_UPLOADS?: boolean;
+  /** Run with bundled demo photos and no Immich instance required (#494). */
+  DEMO_MODE: boolean;
 }
 
 /**
@@ -207,6 +209,7 @@ function parseEnv(): Env {
     MAP_TILE_API_KEY: process.env.MAP_TILE_API_KEY?.trim() || undefined,
     CARTO_API_KEY: process.env.CARTO_API_KEY?.trim() || undefined,
     PROOFING_ALLOW_GUEST_UPLOADS: proofingAllowGuestUploads,
+    DEMO_MODE: process.env.DEMO_MODE?.trim().toLowerCase() === 'true',
   };
 }
 

@@ -21,6 +21,7 @@ For the quick path (clone, `npm run dev`, open `/install`) see the
 - [Reverse Proxy](#reverse-proxy)
 - [CDN Mode](#cdn-mode)
 - [Persistent Image Cache](#persistent-image-cache)
+- [Demo Mode](#demo-mode)
 - [Edits made in Immich](#edits-made-in-immich)
 - [Colour Profiles](#colour-profiles)
 
@@ -112,6 +113,7 @@ CACHE_TTL=300                          # seconds, default: 300
 STALE_MAX_AGE=86400                    # seconds an expired cache entry survives during an outage, default: 86400 (24h), 0 disables
 CACHE_DIR=/app/cache                   # optional persistent disk cache for thumbnails & previews, default: off
 CACHE_MAX_MB=500                       # disk cache size limit in MiB, default: 500
+DEMO_MODE=false                        # run with bundled sample photos and no Immich server, default: false
 IMMICH_TIMEOUT_MS=15000                # Immich response wait, default: 15000
 IMAGE_CACHE_VERSION=1                  # bump to bust browser image caches, default: off
 RATE_LIMIT_RPM=1500                    # requests/min/IP for images, default: 1500
@@ -412,6 +414,23 @@ volumes:
   without removing the mounted directory itself.
 - **Response header.** When `CACHE_DIR` is active, `/api/image/*` sets
   `X-Folio-Cache: HIT` or `X-Folio-Cache: MISS` for easy verification.
+
+## Demo Mode
+
+Run Immich Folio with bundled sample photographs and zero Immich instance or
+`content/` files:
+
+```bash
+docker run --rm -p 7211:7211 -e DEMO_MODE=true ghcr.io/phareworks/immich-folio:latest
+```
+
+- Serves 3 sample albums across 2 subpages with real EXIF metadata, GPS
+  coordinates, ThumbHash blur placeholders, downloads, 1:1 zoom, client proofing,
+  and `/map`.
+- Generates an ephemeral `AUTH_SECRET` automatically when unset in demo mode,
+  and reports `{ status: "ok", immich: "demo", demo: true }` on `/api/health`.
+- Also powers deterministic public-gallery Playwright tests in CI via
+  `npm run test:e2e:demo`.
 
 ## Edits made in Immich
 
