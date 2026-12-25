@@ -162,4 +162,25 @@ describe('ProofSessionControls', () => {
     expect(screen.getByText('1 download left')).toBeTruthy();
     clickSpy.mockRestore();
   });
+
+  it('warns in the submit modal when a collaborative reviewer has not voted yet', () => {
+    renderControls({
+      collaborative: true,
+      reviewers: ['Anna', 'Ben'],
+      activeReviewer: 'Anna',
+      bookVotes: { t3: ['Anna'] },
+    });
+    fireEvent.click(screen.getByText('Review & submit'));
+    expect(screen.getByText('Anna: 1 · Ben: 0')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Ben has not picked any photos yet — submitting locks the gallery for everyone.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('hides the submit button when allowSubmit is false', () => {
+    renderControls({ allowSubmit: false, download: 'none' });
+    expect(screen.queryByText('Review & submit')).toBeNull();
+  });
 });

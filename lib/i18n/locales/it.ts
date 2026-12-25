@@ -310,6 +310,9 @@ export const it: Dictionary = {
     statInBookLabel: 'nel fotolibro',
     statAgreedLabel: 'in accordo',
     statNeedsEditLabel: 'da ritoccare',
+    statAllAgreedLabel: 'tutti d’accordo',
+    statPopularLabel: 'popolari',
+    statMyPicksLabel: 'le tue',
     statInBook: (n: number) => `${n} nel fotolibro`,
     statAgreed: (n: number) => `${n} in accordo`,
     statNeedsEdit: (n: number) => `${n} da ritoccare`,
@@ -318,6 +321,10 @@ export const it: Dictionary = {
     filterUnreviewed: 'Da esaminare',
     filterInBook: 'Nel fotolibro',
     filterAgreed: 'Entrambi d’accordo',
+    filterMine: 'Le mie scelte',
+    filterSuggested: 'Suggerite per te',
+    filterAllAgreed: 'Tutti d’accordo',
+    filterPopular: 'Popolari (2+)',
     filterNeedsEdit: 'Da ritoccare',
     filterCommented: 'Con note',
     filterNoMatches: 'Nessuna foto corrisponde a questo filtro.',
@@ -389,6 +396,20 @@ export const it: Dictionary = {
     commentSend: 'Salva nota',
     commentDelete: 'Elimina nota',
     votedBy: (names: string) => `Votato da: ${names}`,
+    guideToggle: 'Come funziona',
+    guideTitle: 'Come funziona questa galleria',
+    guideDismiss: 'Ho capito',
+    guideStepVote:
+      'Tocca l’icona del libro sulle foto che vuoi tenere — le scelte sono salvate col tuo nome.',
+    guideStepMatch:
+      'I badge verdi segnano i preferiti condivisi; usa il filtro suggerite per rivedere le scelte degli altri.',
+    guideStepUpload:
+      'Usa il pulsante di caricamento per aggiungere le tue foto nell’album ospiti col tuo nome.',
+    guideStepDetails:
+      'Apri una foto per la vista grande, segni di ritocco, note e scorciatoie B, E, N.',
+    submitUnvotedWarning: (names: string) =>
+      `${names} non ha ancora scelto nessuna foto — l’invio blocca la galleria per tutti.`,
+    shortcutHint: 'Tasti: B libro · E ritocco · N note',
   },
 
   legal: {

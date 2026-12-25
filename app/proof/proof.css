@@ -257,6 +257,83 @@
   color: var(--text-primary);
 }
 
+.proof-guide-toggle {
+  background: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 6px 12px;
+  min-height: 34px;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.proof-guide-toggle:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.proof-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.proof-guide__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+
+.proof-guide__dismiss {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 4px 12px;
+  min-height: 30px;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.proof-guide__dismiss:hover {
+  background: var(--bg-card-hover);
+}
+
+.proof-guide__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 16px;
+}
+
+.proof-guide__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.proof-guide__step svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--text-primary);
+}
+
 .proof-view-tabs {
   display: inline-flex;
   align-items: center;
@@ -313,6 +390,21 @@
 .proof-progress__stat strong {
   color: var(--text-primary);
   font-weight: 600;
+}
+
+.proof-progress__voters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.proof-progress__voter {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
 }
 
 .proof-progress__track {
@@ -870,6 +962,10 @@
   background: rgba(21, 128, 61, 0.92);
 }
 
+.proof-tile__badge--popular {
+  background: rgba(37, 99, 235, 0.92);
+}
+
 .proof-tile__badge--edit {
   background: rgba(180, 83, 9, 0.92);
 }
@@ -946,6 +1042,10 @@
   font-size: 0.68rem;
   font-weight: 600;
   border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.proof-tile__voter-dot--more {
+  background: rgba(30, 30, 30, 0.92);
 }
 
 .proof-load-more {

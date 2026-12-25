@@ -304,6 +304,74 @@ describe('ProofClusterWorkspace contributor labels and source filter', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
     expect(document.querySelectorAll('button.proof-tile__trigger')).toHaveLength(2);
   });
+
+  it('shows dismissible onboarding guide, partner filters, and scalable voter dots with All agreed / Popular (2+)', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, String(v)),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+    });
+
+    const fiveReviewers = ['Anna', 'Ben', 'Clara', 'David', 'Eva'];
+    render(
+      <ProofClusterWorkspace
+        albumName="Wedding 2026"
+        images={[photo('p1'), photo('p2'), photo('p3')]}
+        clusters={[]}
+        defaultToClusters={false}
+        showClusteringControls={false}
+        clientName="Everyone"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'guide-token',
+          selected: ['p1', 'p2'],
+          submitted: false,
+          download: 'none',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          reviewers: fiveReviewers,
+          activeReviewer: 'Anna',
+          bookVotes: {
+            p1: fiveReviewers,
+            p2: ['Ben', 'Clara'],
+          },
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+        }}
+      />,
+    );
+
+    // Onboarding guide renders, dismisses, and reopens via How it works.
+    expect(screen.getByRole('region', { name: 'How this gallery works' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('region', { name: 'How this gallery works' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+    expect(screen.getByRole('region', { name: 'How this gallery works' })).toBeTruthy();
+
+    // Tile with 5 voters shows 3 dots + '+2' overflow while sr-only keeps all names.
+    expect(document.querySelector('.proof-tile__voter-dot--more')?.textContent).toBe('+2');
+    expect(screen.getByText('Voted: Anna, Ben, Clara, David, Eva')).toBeTruthy();
+
+    // Partner & group filters for 3+ reviewers.
+    const statusGroup = screen.getByRole('group', { name: 'Filter photos' });
+    expect(within(statusGroup).getByRole('button', { name: /All agreed/ })).toBeTruthy();
+    expect(within(statusGroup).getByRole('button', { name: /Popular \(2\+\)/ })).toBeTruthy();
+
+    fireEvent.click(within(statusGroup).getByRole('button', { name: /My picks/ }));
+    expect(document.querySelector('img[src="/t/p1"]')).toBeTruthy();
+    expect(document.querySelector('img[src="/t/p2"]')).toBeNull();
+
+    fireEvent.click(within(statusGroup).getByRole('button', { name: /Suggested for you/ }));
+    expect(document.querySelector('img[src="/t/p2"]')).toBeTruthy();
+    expect(document.querySelector('img[src="/t/p1"]')).toBeNull();
+
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('Lightbox contributor badge', () => {
