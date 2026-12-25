@@ -11,9 +11,18 @@ import path from 'path';
  * two of the four; this keeps the next branch from doing the same.
  */
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'page.tsx'), 'utf8');
+const routeDir = path.join(__dirname, '..');
+const renderersDir = path.join(routeDir, 'renderers');
+const sourceFiles = [
+  path.join(routeDir, 'page.tsx'),
+  ...fs
+    .readdirSync(renderersDir)
+    .filter((f) => f.endsWith('.tsx'))
+    .map((f) => path.join(renderersDir, f)),
+];
+const source = sourceFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 
-/** Every `<AlbumDetailView … />` and `<EssayView … />` element in the page. */
+/** Every `<AlbumDetailView … />` and `<EssayView … />` element in the route and renderers. */
 const elements = source.match(/<(AlbumDetailView|EssayView)\b[\s\S]*?\/>/g) ?? [];
 
 describe('proofing email wiring in the catch-all page', () => {
