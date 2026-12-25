@@ -335,10 +335,21 @@ async function readStore(): Promise<ProofStore> {
  * the atomic rename keeps the file whole, but without the queue two concurrent
  * saves would each write their own copy and one client's heart would vanish.
  */
-let writeQueue: Promise<unknown> = Promise.resolve();
+const WRITE_QUEUE_KEY = Symbol.for('immich-folio.proof-write-queue.v1');
+
+interface WriteQueueHolder {
+  tail: Promise<unknown>;
+}
+
+function getWriteQueue(): WriteQueueHolder {
+  const g = globalThis as unknown as Record<symbol, WriteQueueHolder | undefined>;
+  g[WRITE_QUEUE_KEY] ??= { tail: Promise.resolve() };
+  return g[WRITE_QUEUE_KEY]!;
+}
 
 function mutate<T>(fn: (store: ProofStore) => T): Promise<T> {
-  const run = writeQueue.then(async () => {
+  const queue = getWriteQueue();
+  const run = queue.tail.then(async () => {
     const store = await readStore();
     const result = fn(store);
     await fs.mkdir(path.dirname(storeFile()), { recursive: true });
@@ -346,7 +357,7 @@ function mutate<T>(fn: (store: ProofStore) => T): Promise<T> {
     return result;
   });
   // The queue must survive a failed write, or every later save would reject too.
-  writeQueue = run.catch(() => {});
+  queue.tail = run.catch(() => {});
   return run;
 }
 

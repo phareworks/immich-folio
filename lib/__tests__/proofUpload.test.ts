@@ -53,7 +53,11 @@ describe('isAllowedUploadFile', () => {
     expect(isAllowedUploadFile('photo.jpg', 'image/jpeg', 500_000)).toBe(true);
   });
 
-  it('rejects SVG, scripts, empty files, and oversized uploads', () => {
+  it('rejects SVG, scripts, spoofed extensions, empty files, and oversized uploads', () => {
+    expect(isAllowedUploadFile('vector.svg', 'image/jpeg', 1024)).toBe(false);
+    expect(isAllowedUploadFile('page.html', 'image/jpeg', 1024)).toBe(false);
+    expect(isAllowedUploadFile('script.js', 'image/png', 1024)).toBe(false);
+    expect(isAllowedUploadFile('photo', 'image/jpeg', 1024)).toBe(true);
     expect(isAllowedUploadFile('vector.svg', 'image/svg+xml', 1024)).toBe(false);
     expect(isAllowedUploadFile('script.html', 'text/html', 1024)).toBe(false);
     expect(isAllowedUploadFile('empty.jpg', 'image/jpeg', 0)).toBe(false);
@@ -168,5 +172,53 @@ describe('resolveImmichShareLink & uploadFileViaShareLink', () => {
         hasApiKey: false,
       },
     ]);
+  });
+
+  it('clamps out-of-range lastModified timestamps instead of throwing RangeError', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes('/assets?') && (init?.method ?? 'GET') === 'POST') {
+        return new Response(JSON.stringify({ id: ASSET_UUID, status: 'created' }), { status: 201 });
+      }
+      return new Response(JSON.stringify([{ id: ASSET_UUID, success: true }]), { status: 200 });
+    });
+
+    const file = new File([new Uint8Array([1, 2])], 'photo.jpg', { type: 'image/jpeg' });
+    const result = await uploadFileViaShareLink(
+      {
+        shareKey: 'ShareKey123456',
+        albumId: ALBUM_UUID,
+        file,
+        reviewer: 'Julia',
+        sessionId: 'sess-1',
+        lastModified: 9e18,
+      },
+      fetchMock as unknown as typeof fetch,
+    );
+    expect(result).toEqual({ assetId: ASSET_UUID, status: 'created' });
+  });
+
+  it('rejects duplicate uploads when linking into the contributor album returns 403', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes('/assets?') && (init?.method ?? 'GET') === 'POST') {
+        return new Response(JSON.stringify({ id: ASSET_UUID, status: 'duplicate' }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 });
+    });
+
+    const file = new File([new Uint8Array([1, 2])], 'photo.jpg', { type: 'image/jpeg' });
+    await expect(
+      uploadFileViaShareLink(
+        {
+          shareKey: 'ShareKey123456',
+          albumId: ALBUM_UUID,
+          file,
+          reviewer: 'Julia',
+          sessionId: 'sess-1',
+        },
+        fetchMock as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({ statusCode: 403 });
   });
 });

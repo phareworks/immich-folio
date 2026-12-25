@@ -864,7 +864,7 @@ function deriveConfig(): AppConfig {
 
   return {
     immich: demo
-      ? { apiUrl: 'http://demo.local/api', apiKey: 'demo' }
+      ? { apiUrl: 'http://demo.invalid/api', apiKey: 'demo' }
       : { apiUrl: immichApiUrl, apiKey },
     authSecret,
     albums: allAlbumIds,

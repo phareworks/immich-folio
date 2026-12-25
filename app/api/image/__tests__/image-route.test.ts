@@ -358,5 +358,47 @@ describe('GET /api/image/[id]', () => {
       expect(hEdited.headers.get('X-Folio-Cache')).toBe('HIT');
       expect(hEdited.headers.get('Content-Type')).toBe('image/png');
     });
+
+    it('sanitizes invalid ?v= query values and keys disk cache only by server IMAGE_CACHE_VERSION', async () => {
+      const token = encodeAssetId(ASSET_ID);
+      mockStream.mockImplementation(async () => fakeBody('image/jpeg'));
+
+      for (const q of [
+        '?size=preview&v=%F0%9F%98%80',
+        '?size=preview&v=a%0d%0ab',
+        '?size=preview&v=%22',
+      ]) {
+        const res = await call(token, q);
+        expect(res.status).toBe(200);
+        await res.arrayBuffer();
+        await diskImageCache.flush();
+        expect(res.headers.get('ETag')).toBe(`W/"${token}-preview-s1"`);
+      }
+
+      const r1 = await call(token, '?size=preview&v=1');
+      await r1.arrayBuffer();
+      const r2 = await call(token, '?size=preview&v=2');
+      await r2.arrayBuffer();
+      expect(r1.headers.get('X-Folio-Cache')).toBe('HIT');
+      expect(r2.headers.get('X-Folio-Cache')).toBe('HIT');
+      expect(mockStream).toHaveBeenCalledTimes(1);
+    });
+
+    it('never persists unpublished admin previews to the disk cache', async () => {
+      published.value = false;
+      published.admin = true;
+      const token = encodeAssetId(ASSET_ID);
+      mockStream.mockImplementation(async () => fakeBody('image/jpeg'));
+
+      const first = await call(token, '?size=preview');
+      expect(first.status).toBe(200);
+      await first.arrayBuffer();
+      await diskImageCache.flush();
+
+      const second = await call(token, '?size=preview');
+      expect(second.status).toBe(200);
+      expect(second.headers.get('X-Folio-Cache')).not.toBe('HIT');
+      expect(mockStream).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -183,6 +183,11 @@ export function escapeHtmlText(raw: string): string {
     .replace(/'/g, '&#039;');
 }
 
+const SAFE_HOSTNAME_RE =
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+|\[[0-9a-f:]+\])$/i;
+const SAFE_HTTPS_ORIGIN_RE =
+  /^https:\/\/(?:[a-z0-9-]+(?:\.[a-z0-9-]+)+|\[[0-9a-f:]+\])(?::\d{1,5})?$/i;
+
 /** Validate an optional `https://` link URL with no embedded credentials. */
 export function validateHttpsUrl(raw: string): string | null {
   const trimmed = raw.trim();
@@ -195,8 +200,9 @@ export function validateHttpsUrl(raw: string): string | null {
   }
   if (parsed.protocol !== 'https:') return null;
   if (parsed.username || parsed.password) return null;
-  if (!parsed.hostname || !parsed.hostname.includes('.')) return null;
-  if (parsed.hostname.includes('{') || parsed.hostname.includes('}')) return null;
+  if (!SAFE_HOSTNAME_RE.test(parsed.hostname) || !SAFE_HTTPS_ORIGIN_RE.test(parsed.origin)) {
+    return null;
+  }
   return parsed.toString();
 }
 
@@ -234,7 +240,7 @@ export function validateCustomTileUrl(
   }
   if (parsed.protocol !== 'https:') return { valid: false };
   if (parsed.username || parsed.password || parsed.hash) return { valid: false };
-  if (!parsed.hostname || parsed.hostname.includes('{') || parsed.hostname.includes('}')) {
+  if (!SAFE_HOSTNAME_RE.test(parsed.hostname) || !SAFE_HTTPS_ORIGIN_RE.test(parsed.origin)) {
     return { valid: false };
   }
 

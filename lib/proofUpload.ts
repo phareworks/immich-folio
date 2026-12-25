@@ -112,7 +112,7 @@ export function isAllowedUploadFile(filename: string, mimeType: string, size: nu
 
   const dot = filename.lastIndexOf('.');
   const ext = dot >= 0 ? filename.slice(dot).toLowerCase() : '';
-  if (ext && ALLOWED_EXTENSIONS.has(ext)) return true;
+  if (ext && ext.length > 1) return ALLOWED_EXTENSIONS.has(ext);
 
   return mime.startsWith('image/') || mime.startsWith('video/');
 }
@@ -230,12 +230,14 @@ export async function uploadFileViaShareLink(
 
   const base = immichApiBase();
   const qs = shareQueryString(cred);
-  const mtimeMs =
-    Number.isFinite(options.lastModified) && (options.lastModified ?? 0) > 0
-      ? Number(options.lastModified)
-      : Number.isFinite(options.file.lastModified) && options.file.lastModified > 0
-        ? options.file.lastModified
-        : Date.now();
+  const MAX_VALID_MS = 8.64e15;
+  const isValidMs = (v: number | undefined): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= MAX_VALID_MS;
+  const mtimeMs = isValidMs(options.lastModified)
+    ? options.lastModified
+    : isValidMs(options.file.lastModified)
+      ? options.file.lastModified
+      : Date.now();
   const isoTime = new Date(mtimeMs).toISOString();
 
   const form = new FormData();
@@ -252,7 +254,9 @@ export async function uploadFileViaShareLink(
       signal: AbortSignal.timeout(60_000),
     });
   } catch (err) {
-    throw new ProofUploadError(502, `Immich upload failed: ${(err as Error).message}`);
+    // eslint-disable-next-line no-console
+    console.error('[ProofUpload] Immich upload request failed:', err);
+    throw new ProofUploadError(502, 'Immich upload failed.');
   }
 
   if (uploadRes.status === 401 || uploadRes.status === 403) {
@@ -282,18 +286,21 @@ export async function uploadFileViaShareLink(
         signal: AbortSignal.timeout(15_000),
       },
     );
-    if (!albumRes.ok && albumRes.status !== 401 && albumRes.status !== 403) {
+    if (
+      !albumRes.ok &&
+      (status === 'duplicate' || (albumRes.status !== 401 && albumRes.status !== 403))
+    ) {
+      const statusCode = albumRes.status === 401 || albumRes.status === 403 ? 403 : 502;
       throw new ProofUploadError(
-        502,
+        statusCode,
         `Could not link uploaded photo to contributor album (HTTP ${albumRes.status}).`,
       );
     }
   } catch (err) {
     if (err instanceof ProofUploadError) throw err;
-    throw new ProofUploadError(
-      502,
-      `Could not link uploaded photo to contributor album: ${(err as Error).message}`,
-    );
+    // eslint-disable-next-line no-console
+    console.error('[ProofUpload] Could not link uploaded photo to contributor album:', err);
+    throw new ProofUploadError(502, 'Could not link uploaded photo to contributor album.');
   }
 
   return { assetId: uploaded.id, status };

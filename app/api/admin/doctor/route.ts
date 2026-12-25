@@ -7,6 +7,7 @@ import { getConfig, slugify } from '@/lib/config';
 import { resolveZoom } from '@/lib/config/schema';
 import { ZOOM_CONTENT_TYPES, zoomSourceFor } from '@/lib/zoomSource';
 import { env } from '@/lib/env';
+import { getDemoAlbums, isDemoMode } from '@/lib/demoData';
 import { listJournalEntries } from '@/lib/admin/journal-service';
 import { readSettingsYaml } from '@/lib/admin/yaml-service';
 import { validateSettingValues } from '@/lib/config/settingValues';
@@ -83,7 +84,19 @@ export const GET = withAdmin(async (request: NextRequest) => {
   // ── Immich: the three calls Folio actually depends on ────────────────
   let albums: AlbumRef[] = [];
 
-  if (config.needsCredentials) {
+  if (isDemoMode()) {
+    albums = getDemoAlbums().map((album) => ({
+      id: album.id,
+      albumName: album.albumName,
+      albumThumbnailAssetId: album.albumThumbnailAssetId ?? null,
+    }));
+    findings.push({
+      id: 'immich-api',
+      level: 'ok',
+      title: 'Demo mode active',
+      detail: 'Serving bundled demo photos locally — no Immich server is contacted.',
+    });
+  } else if (config.needsCredentials) {
     findings.push({
       id: 'immich-api',
       level: 'error',

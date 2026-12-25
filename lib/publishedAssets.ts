@@ -252,23 +252,46 @@ function rebuild(): Promise<Set<string>> {
   return building;
 }
 
-const UPLOADED_ASSETS_KEY = Symbol.for('immich-folio.uploaded-proof-assets.v1');
+const UPLOADED_ASSETS_KEY = Symbol.for('immich-folio.uploaded-proof-assets.v2');
+const UPLOADED_GRACE_MS = 30_000;
 
-function uploadedAssetsSet(): Set<string> {
-  const holder = globalThis as unknown as Record<symbol, Set<string>>;
-  holder[UPLOADED_ASSETS_KEY] ??= new Set();
+interface UploadedGraceEntry {
+  expiresAt: number;
+  stamp: string;
+}
+
+function uploadedAssetsMap(): Map<string, UploadedGraceEntry> {
+  const holder = globalThis as unknown as Record<symbol, Map<string, UploadedGraceEntry>>;
+  holder[UPLOADED_ASSETS_KEY] ??= new Map();
   return holder[UPLOADED_ASSETS_KEY];
 }
 
+function pruneUploadedAssets(map: Map<string, UploadedGraceEntry>, now: number): void {
+  for (const [id, entry] of map) {
+    if (entry.expiresAt <= now) map.delete(id);
+  }
+  if (map.size > 2000) map.clear();
+}
+
 /**
- * Register a freshly uploaded proofing asset immediately across all route
- * module instances so thumbnail requests do not wait for MIN_REBUILD_MS.
+ * Drop all short-lived upload grace entries (used on admin reload and when
+ * testing revocation).
+ */
+export function clearUploadedPublishedAssets(): void {
+  uploadedAssetsMap().clear();
+  current = null;
+}
+
+/**
+ * Register a freshly uploaded proofing asset briefly across all route module
+ * instances so thumbnail requests do not wait for MIN_REBUILD_MS. Entries
+ * expire after 30s and are invalidated as soon as contentStamp() changes.
  */
 export function markPublishedAsset(assetId: string): void {
-  const set = uploadedAssetsSet();
-  if (set.size > 2000) set.clear();
-  set.add(assetId);
-  current?.assets.add(assetId);
+  const now = Date.now();
+  const map = uploadedAssetsMap();
+  pruneUploadedAssets(map, now);
+  map.set(assetId, { expiresAt: now + UPLOADED_GRACE_MS, stamp: current?.stamp ?? '' });
 }
 
 /**
@@ -279,11 +302,19 @@ export function markPublishedAsset(assetId: string): void {
  * unguessable either way. Once built, a stale set is kept through outages.
  */
 export async function isPublishedAsset(assetId: string): Promise<boolean> {
-  if (uploadedAssetsSet().has(assetId)) return true;
   const ttlMs = getConfig().cacheTtl * 1000;
+  let stamp: string | null = null;
   try {
     const checkedAt = ++clock;
-    const stamp = await contentStamp();
+    stamp = await contentStamp();
+    const grace = uploadedAssetsMap().get(assetId);
+    if (grace) {
+      if (grace.expiresAt <= Date.now() || (grace.stamp !== '' && grace.stamp !== stamp)) {
+        uploadedAssetsMap().delete(assetId);
+      } else {
+        return true;
+      }
+    }
     const stale = () =>
       !current ||
       Date.now() - current.builtAt > ttlMs ||
@@ -319,5 +350,5 @@ export function resetPublishedAssetsForTest(): void {
   lastForcedAt = 0;
   lastProofingSig = null;
   clock = 0;
-  uploadedAssetsSet().clear();
+  clearUploadedPublishedAssets();
 }
