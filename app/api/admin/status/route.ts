@@ -3,6 +3,7 @@ import { withAdmin } from '@/lib/admin/withAdmin';
 import { immich } from '@/lib/immich';
 import { getConfig } from '@/lib/config';
 import { cache } from '@/lib/cache';
+import { diskImageCache } from '@/lib/diskCache';
 import { listBackups, readGalleryYaml, readSettingsYaml } from '@/lib/admin/yaml-service';
 import { getUpdateStatus } from '@/lib/updateCheck';
 
@@ -82,6 +83,7 @@ export const GET = withAdmin(async () => {
     },
     cache: {
       size: cache.size,
+      disk: await diskImageCache.stats(),
     },
     backups: {
       count: backupCount,

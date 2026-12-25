@@ -20,6 +20,7 @@ For the quick path (clone, `npm run dev`, open `/install`) see the
 - [Behaviour when Immich is Unreachable](#behaviour-when-immich-is-unreachable)
 - [Reverse Proxy](#reverse-proxy)
 - [CDN Mode](#cdn-mode)
+- [Persistent Image Cache](#persistent-image-cache)
 - [Edits made in Immich](#edits-made-in-immich)
 - [Colour Profiles](#colour-profiles)
 
@@ -109,6 +110,8 @@ SITE_TITLE=My Photography            # default: "Gallery"
 SITE_SUBTITLE=A visual journal        # default: empty
 CACHE_TTL=300                          # seconds, default: 300
 STALE_MAX_AGE=86400                    # seconds an expired cache entry survives during an outage, default: 86400 (24h), 0 disables
+CACHE_DIR=/app/cache                   # optional persistent disk cache for thumbnails & previews, default: off
+CACHE_MAX_MB=500                       # disk cache size limit in MiB, default: 500
 IMMICH_TIMEOUT_MS=15000                # Immich response wait, default: 15000
 IMAGE_CACHE_VERSION=1                  # bump to bust browser image caches, default: off
 RATE_LIMIT_RPM=1500                    # requests/min/IP for images, default: 1500
@@ -372,6 +375,43 @@ neither: see [Edits made in Immich](#edits-made-in-immich).
 
 The Content-Security-Policy allows the CDN's origin for `img-src` and
 `media-src` automatically.
+
+## Persistent Image Cache
+
+By default Immich Folio streams every thumbnail and preview from Immich on each
+cache miss (browsers still cache them as `immutable` for a year, unless a site
+password is set). On a Raspberry Pi, Synology NAS, or older NUC with spinning
+disks, setting `CACHE_DIR` enables a persistent on-disk LRU cache across
+restarts:
+
+```env
+CACHE_DIR=/app/cache
+CACHE_MAX_MB=500
+```
+
+Mount a writable volume in `docker-compose.yml`:
+
+```yaml
+volumes:
+  - ./content:/app/content
+  - ./cache:/app/cache
+```
+
+- **Only `thumbnail` and `preview` tiers are stored.** Full-resolution
+  `original` and `fullsize` zoom streams are never persisted on disk.
+- **Auth checks always run first.** Unpublished assets and locked sites still
+  enforce `isPublishedAsset()` and the site password cookie before serving a
+  cache hit.
+- **LRU eviction & crash safety.** Entries are written atomically via temp
+  files and renamed into place. Once disk usage exceeds `CACHE_MAX_MB`, the
+  least-recently-used entries are evicted automatically; stray `.tmp-*` files
+  are cleaned up on startup.
+- **Invalidation.** Edits made in Immich (`e` marker) and `IMAGE_CACHE_VERSION`
+  bumps map to distinct SHA-256 cache keys. Pressing **Reload** under
+  **Admin → Diagnostics** clears both the in-memory cache and the disk cache
+  without removing the mounted directory itself.
+- **Response header.** When `CACHE_DIR` is active, `/api/image/*` sets
+  `X-Folio-Cache: HIT` or `X-Folio-Cache: MISS` for easy verification.
 
 ## Edits made in Immich
 

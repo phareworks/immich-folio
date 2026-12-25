@@ -118,6 +118,15 @@ export const diagnostics = {
     cacheTitle: (n: number) => `In-memory cache holds ${n} items`,
     cacheDetail:
       'Album lists and photo metadata from Immich. Reloading clears it and re-reads the config; the next page views are slower, nothing else.',
+    diskCacheOffTitle: 'Disk image cache is off',
+    diskCacheOffDetail:
+      'Set CACHE_DIR to persist proxied thumbnails and previews on disk across restarts.',
+    diskCacheTitle: (entries: number, usedMb: string, maxMb: string) =>
+      `${entries} cached ${entries === 1 ? 'image' : 'images'} on disk (${usedMb} / ${maxMb} MB)`,
+    diskCacheDetail: (hits: number, misses: number) =>
+      hits + misses > 0
+        ? `${Math.round((hits / (hits + misses)) * 100)}% hit rate (${hits} hits, ${misses} misses). Cleared together with the in-memory cache on Reload.`
+        : 'Thumbnails and previews cached on disk. Cleared together with the in-memory cache on Reload.',
     clearing: 'Reloading…',
     clearCache: 'Reload',
     clearCacheSuccess: 'Cache cleared and config reloaded.',

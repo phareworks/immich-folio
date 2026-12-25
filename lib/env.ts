@@ -10,6 +10,10 @@ export interface Env {
   SITE_SUBTITLE: string;
   CACHE_TTL: number;
   STALE_MAX_AGE: number;
+  /** Optional directory path for persistent on-disk image cache (thumbnails & previews). */
+  CACHE_DIR?: string;
+  /** Maximum size in MiB for the persistent disk image cache (default: 500). */
+  CACHE_MAX_MB: number;
   IMAGE_CACHE_VERSION: string;
   IMMICH_TIMEOUT_MS: number;
   RATE_LIMIT_RPM: number;
@@ -98,6 +102,18 @@ function parseEnv(): Env {
   const staleMaxAge =
     staleMaxAgeStr && !isNaN(parseInt(staleMaxAgeStr, 10)) ? parseInt(staleMaxAgeStr, 10) : 86400; // 24 hours
 
+  const cacheDir = process.env.CACHE_DIR?.trim() || undefined;
+  const cacheMaxMbRaw = process.env.CACHE_MAX_MB?.trim();
+  let cacheMaxMb = 500;
+  if (cacheMaxMbRaw) {
+    const parsed = parseInt(cacheMaxMbRaw, 10);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      console.warn('⚠️ CACHE_MAX_MB must be a positive integer — falling back to 500.');
+    } else {
+      cacheMaxMb = Math.max(1, parsed);
+    }
+  }
+
   // How long to wait on Immich before giving up. Without an explicit budget the
   // only ceiling is undici's built-in default (minutes), and since every page is
   // force-dynamic an Immich that accepts connections but never answers would
@@ -166,6 +182,8 @@ function parseEnv(): Env {
     SITE_SUBTITLE: process.env.SITE_SUBTITLE || '',
     CACHE_TTL: Math.max(0, cacheTtl),
     STALE_MAX_AGE: Math.max(0, staleMaxAge),
+    CACHE_DIR: cacheDir,
+    CACHE_MAX_MB: cacheMaxMb,
     // Kept URL-safe: this value is appended to every image and video URL.
     IMAGE_CACHE_VERSION: encodeURIComponent(imageCacheVersion),
     // A sub-second budget would abort healthy requests; 0 must not mean "no timeout".
