@@ -22,7 +22,7 @@ COPY . .
 
 # Dummy env vars for build — pages are force-dynamic so these are
 # never used at runtime, but Next.js page-data collection imports
-# env.ts which runs Zod validation on import.
+# env.ts which parses and validates environment variables on import.
 ENV IMMICH_API_URL="http://localhost:2283"
 ENV IMMICH_API_KEY="build-placeholder"
 ENV AUTH_SECRET="build-placeholder"

@@ -131,6 +131,7 @@ export const diagnostics = {
       `Pre-warming in background (${warmed} warmed, ${queued} queued).`,
     diskCachePrewarmed: (warmed: number, skipped: number) =>
       `Last pre-warm: ${warmed} warmed, ${skipped} already cached.`,
+    diskCachePrewarmFailed: (failed: number) => `${failed} failed during pre-warming.`,
     clearing: 'Reloading…',
     clearCache: 'Reload',
     clearCacheSuccess: 'Cache cleared and config reloaded.',

@@ -29,6 +29,9 @@ export const nl: Dictionary = {
     backTo: (label: string) => `Terug naar ${label}`,
     backToGallery: 'Terug naar de galerij',
     backToJournal: 'Terug naar het journal',
+    demoBannerLabel: 'Melding demomodus',
+    demoBanner:
+      'Demomodus — je bekijkt meegeleverde voorbeeldfoto’s zonder gekoppelde Immich-server.',
     email: 'E-mail',
     website: 'Website',
     home: 'Start',

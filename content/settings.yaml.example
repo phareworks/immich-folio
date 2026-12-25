@@ -6,7 +6,7 @@
 title: "My Portfolio"
 subtitle: "A visual journal"
 
-# Interface language of the visitor-facing site: "en", "de", "fr", "es", "it" or "nl".
+# Interface language of the visitor-facing site: "en", "de", "fr", "es", "it", "nl", "ja" or "zh-CN".
 # Any other value still sets <html lang> and date formatting, but the
 # interface stays English.
 lang: "en"
@@ -57,12 +57,20 @@ exifOnHover: true
 map: true
 
 # Optional runtime tile provider for /map and journal map blocks.
-# OpenStreetMap is the default and needs no key. CARTO styles require an API
-# key (set here or via CARTO_API_KEY in the runtime environment); without a
-# key, the map falls back to OpenStreetMap.
+# OpenStreetMap is the default and needs no key. CARTO styles (and custom URLs
+# containing `{key}`) require an API key (set here or via MAP_TILE_API_KEY /
+# CARTO_API_KEY in the runtime environment); without a key, the map falls back
+# to OpenStreetMap.
 # mapTiles:
-#   provider: carto-voyager # osm | carto-voyager | carto-positron | carto-dark-matter | eox-s2cloudless
-#   apiKey: your-carto-api-key
+#   provider: carto-voyager # osm | carto-voyager | carto-positron | carto-dark-matter | eox-s2cloudless | custom
+#   apiKey: your-tile-api-key
+#   # For provider: custom only:
+#   # tileUrl: https://tiles.example.com/{z}/{x}/{y}.png # HTTPS only; {z}, {x}, {y} required; optional {r}, {key}
+#   # attribution: "© Example Maps"
+#   # attributionUrl: https://example.com # optional HTTPS link
+#   # maxZoom: 18 # optional integer 1–22 (default 18)
+#   # filterTiles: false # optional theme CSS colour filter toggle
+#   # privacyName: Example Maps # optional; defaults to tileUrl hostname
 #   renderer: globe # leaflet (default) | globe (MapLibre 3D globe on /map);
 #   # visitors with prefers-reduced-motion always get leaflet, whatever this says
 
@@ -71,11 +79,6 @@ transitions: true
 
 # Show the floating back-to-top arrow on long pages
 scrollToTop: true
-
-# Client proofing & favorite photo selections
-# proofing:
-#   enabled: true
-#   allowMailto: true
 
 # Lightbox zoom to full resolution (1:1), for checking sharpness. Off unless
 # set: it serves the full-resolution file (location removed). gallery.yaml can
@@ -144,6 +147,7 @@ footer:
 #   enabled: true
 #   allowMailto: true
 #   email: "proofs@example.com"
+#   allowGuestUploads: false # opt-in guest uploads to separate contributor albums (PROOFING_ALLOW_GUEST_UPLOADS overrides)
 
 # ── Privacy policy ───────────────────────────────────────────────
 # The text lives in content/privacy.md, written in the admin panel under

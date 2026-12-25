@@ -128,6 +128,7 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       `Vooraf laden op achtergrond (${warmed} geladen, ${queued} in wachtrij).`,
     diskCachePrewarmed: (warmed: number, skipped: number) =>
       `Laatste vooraf laden: ${warmed} geladen, ${skipped} al gecacht.`,
+    diskCachePrewarmFailed: (failed: number) => `${failed} mislukt tijdens vooraf laden.`,
     clearing: 'Herladen…',
     clearCache: 'Herladen',
     clearCacheSuccess: 'Cache geleegd en configuratie herladen.',

@@ -149,6 +149,12 @@ export const settings: AdminDictionary['settings'] = {
       'Besucher mit reduzierter Bewegung sehen automatisch die flache 2D-Karte.',
     mapTileProviderCustom: 'Eigener Kachelserver',
     mapTileCustomApiKey: 'Kachel-API-Schlüssel',
+    mapTileCustomApiKeyPlaceholder: 'Optional, wenn MAP_TILE_API_KEY gesetzt ist',
+    /** {variable}: MAP_TILE_API_KEY / CARTO_API_KEY. */
+    mapTileCustomApiKeyHint:
+      'Wird vom Browser der Besucher in Kachel-URLs gesendet — nutze einen öffentlichen, auf deine Domain beschränkten Schlüssel. {variable} überschreibt dieses Feld.',
+    mapTileApiKeyMissing:
+      'Kein API-Schlüssel gesetzt — die Karte fällt auf OpenStreetMap zurück, bis du einen Schlüssel eingibst oder MAP_TILE_API_KEY setzt.',
     mapTileUrl: 'Kachel-URL-Vorlage',
     mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
     mapTileUrlHint: 'Nur HTTPS. Muss {z}, {x} und {y} enthalten (optional {r} und {key}).',

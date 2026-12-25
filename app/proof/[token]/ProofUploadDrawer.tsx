@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useDictionary } from '@/components/I18nProvider';
 import { IconCheck, IconClock, IconUpload, IconX } from '@/components/Icons';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import type { ProofClientUploadTarget } from '@/lib/proofSessions';
 
 export interface ProofUploadSummary {
@@ -153,7 +154,7 @@ export function ProofUploadDrawer({
             const message =
               (err as Error).name === 'AbortError'
                 ? p.uploadCancel
-                : (err as Error).message || 'Upload failed';
+                : (err as Error).message || p.uploadStatusFailed;
             setQueue((prev) =>
               prev.map((q) => (q.id === entry.id ? { ...q, status: 'error', error: message } : q)),
             );
@@ -179,7 +180,7 @@ export function ProofUploadDrawer({
         });
       }
     },
-    [token, uploadTargets, p.uploadCancel, onBatchComplete],
+    [token, uploadTargets, p.uploadCancel, p.uploadStatusFailed, onBatchComplete],
   );
 
   const enqueueFiles = useCallback(
@@ -228,14 +229,12 @@ export function ProofUploadDrawer({
     onClose();
   }, [running, stopQueue, onUploadedAny, onClose]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleClose]);
+  const requestClose = useCallback(() => {
+    if (running) return;
+    handleClose();
+  }, [running, handleClose]);
+
+  const sheetRef = useModalDialog(requestClose, open);
 
   if (!open) return null;
 
@@ -251,14 +250,17 @@ export function ProofUploadDrawer({
   return (
     <div
       className="proof-upload-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="proof-upload-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
-      <div className="proof-upload-sheet">
+      <div
+        ref={sheetRef}
+        className="proof-upload-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="proof-upload-title"
+      >
         <div className="proof-upload-head">
           <div>
             <h2 id="proof-upload-title" className="proof-upload-title">
@@ -269,7 +271,8 @@ export function ProofUploadDrawer({
           <button
             type="button"
             className="proof-upload-close"
-            onClick={handleClose}
+            disabled={running}
+            onClick={requestClose}
             aria-label={p.uploadClose}
           >
             <IconX size={18} aria-hidden="true" />
@@ -425,7 +428,7 @@ export function ProofUploadDrawer({
               </p>
             )}
 
-            <ul className="proof-upload-list" aria-live="polite">
+            <ul className="proof-upload-list">
               {queue.map((item) => {
                 const badgeText =
                   item.status === 'pending'
@@ -485,7 +488,8 @@ export function ProofUploadDrawer({
             className={`proof-upload-done-btn${
               isFinished && hasSucceeded ? ' proof-upload-done-btn--primary' : ''
             }`}
-            onClick={handleClose}
+            disabled={running}
+            onClick={requestClose}
           >
             {isFinished && hasSucceeded && <IconCheck size={16} aria-hidden="true" />}
             {hasSucceeded ? p.uploadDoneRefresh : p.uploadClose}

@@ -126,6 +126,7 @@ export const visitors = {
       filterAgreed: 'Both agreed',
       filterNeedsEdit: 'Needs editing',
       filterCommented: 'With notes',
+      filterEmpty: 'No photos match this filter.',
       noteBadge: 'note(s)',
       contributorsTitle: 'Extra & guest upload albums (optional)',
       contributorsHint:

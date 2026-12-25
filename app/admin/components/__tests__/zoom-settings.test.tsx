@@ -107,6 +107,60 @@ describe('Settings › General › Map tile provider', () => {
     fireEvent.click(toggle);
     expect(screen.queryByLabelText('Map tile provider')).toBeNull();
   });
+
+  it('warns on silent OpenStreetMap fallback when CARTO has no key and hides warning when env-locked', () => {
+    render(
+      <GeneralSection
+        settings={{ mapTiles: { provider: 'carto-voyager' } }}
+        update={vi.fn()}
+        updateMany={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toContain('falls back to OpenStreetMap');
+
+    cleanup();
+    render(
+      <GeneralSection
+        settings={{ mapTiles: { provider: 'carto-voyager' } }}
+        update={vi.fn()}
+        updateMany={vi.fn()}
+        envLocks={{ 'mapTiles.apiKey': 'CARTO_API_KEY' }}
+      />,
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('defers empty custom tile URL error until the field is edited or blurred', () => {
+    const update = vi.fn();
+    const { rerender } = render(
+      <GeneralSection
+        settings={{ mapTiles: { provider: 'osm' } }}
+        update={update}
+        updateMany={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Map tile provider'), { target: { value: 'custom' } });
+    expect(update).toHaveBeenCalledWith('mapTiles.provider', 'custom');
+
+    rerender(
+      <GeneralSection
+        settings={{ mapTiles: { provider: 'custom', tileUrl: '' } }}
+        fieldErrors={{
+          'mapTiles.tileUrl': 'Must be an https:// tile URL containing {z}, {x}, and {y}.',
+        }}
+        update={update}
+        updateMany={vi.fn()}
+      />,
+    );
+    expect(
+      screen.queryByText('Must be an https:// tile URL containing {z}, {x}, and {y}.'),
+    ).toBeNull();
+
+    fireEvent.blur(screen.getByLabelText('Tile URL template'));
+    expect(
+      screen.getByText('Must be an https:// tile URL containing {z}, {x}, and {y}.'),
+    ).toBeTruthy();
+  });
 });
 
 describe('ZoomOverrideField', () => {

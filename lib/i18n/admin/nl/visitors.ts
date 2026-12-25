@@ -129,6 +129,7 @@ export const visitors: AdminDictionary['visitors'] = {
       filterAgreed: 'Beiden eens',
       filterNeedsEdit: 'Bewerken',
       filterCommented: 'Met notitie',
+      filterEmpty: 'Geen foto’s komen overeen met dit filter.',
       noteBadge: 'notitie(s)',
       contributorsTitle: 'Extra en gast-uploadalbums (optioneel)',
       contributorsHint:

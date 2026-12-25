@@ -248,7 +248,7 @@ function ContributorAlbumsEditor({
             ))}
 
           {errMsg && (
-            <p className="admin-error" style={{ margin: '0.25rem 0 0' }}>
+            <p className="admin-error" role="alert" style={{ margin: '0.25rem 0 0' }}>
               {errMsg}
             </p>
           )}
@@ -929,15 +929,7 @@ function SessionCard({
                     maxLength={120}
                   />
                   {session.hasPassword && (
-                    <label
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                        marginTop: '0.35rem',
-                        fontSize: '0.78rem',
-                      }}
-                    >
+                    <label className="proofing-checkbox-label">
                       <input
                         type="checkbox"
                         checked={clearPassword}
@@ -1017,6 +1009,7 @@ function SessionCard({
                     <button
                       key={key}
                       type="button"
+                      aria-pressed={pickFilter === key}
                       className={`admin-btn admin-btn-sm ${
                         pickFilter === key ? 'admin-btn-primary' : 'admin-btn-ghost'
                       }`}
@@ -1027,39 +1020,51 @@ function SessionCard({
                   ))}
                 </div>
               )}
-              <ul className="proofing-picks">
-                {visiblePicks.map((pick) => (
-                  <li key={pick.assetId} className="proofing-pick">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- admin thumbnails, served by our own proxy */}
-                    <img src={pick.thumbUrl} alt="" loading="lazy" />
-                    <span className="proofing-pick-name" title={pick.fileName}>
-                      #{pick.position} · {pick.fileName}
-                    </span>
-                    {(pick.agreed || pick.needsEdit || (pick.comments?.length ?? 0) > 0) && (
-                      <div className="proofing-pick-meta">
-                        {pick.agreed && (
-                          <span className="proofing-pick-tag proofing-pick-tag--agreed">
-                            {pick.bookVotes.length}/{reviewersList.length}
-                          </span>
-                        )}
-                        {pick.needsEdit && (
-                          <span className="proofing-pick-tag proofing-pick-tag--edit">
-                            {t.filterNeedsEdit}
-                          </span>
-                        )}
-                        {(pick.comments?.length ?? 0) > 0 && (
-                          <span
-                            className="proofing-pick-tag"
-                            title={pick.comments.map((c) => `${c.author}: ${c.text}`).join('\n')}
-                          >
-                            {pick.comments.length} {t.noteBadge}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              {visiblePicks.length === 0 ? (
+                <p className="analytics-empty" role="status">
+                  {t.filterEmpty}
+                </p>
+              ) : (
+                <ul className="proofing-picks">
+                  {visiblePicks.map((pick) => (
+                    <li key={pick.assetId} className="proofing-pick">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- admin thumbnails, served by our own proxy */}
+                      <img src={pick.thumbUrl} alt="" loading="lazy" />
+                      <span className="proofing-pick-name" title={pick.fileName}>
+                        #{pick.position} · {pick.fileName}
+                      </span>
+                      {(pick.agreed || pick.needsEdit || (pick.comments?.length ?? 0) > 0) && (
+                        <div className="proofing-pick-meta">
+                          {pick.agreed && (
+                            <span className="proofing-pick-tag proofing-pick-tag--agreed">
+                              {pick.bookVotes.length}/{reviewersList.length}
+                            </span>
+                          )}
+                          {pick.needsEdit && (
+                            <span className="proofing-pick-tag proofing-pick-tag--edit">
+                              {t.filterNeedsEdit}
+                            </span>
+                          )}
+                          {(pick.comments?.length ?? 0) > 0 && (
+                            <details className="proofing-pick-notes">
+                              <summary className="proofing-pick-tag proofing-pick-notes__summary">
+                                {pick.comments.length} {t.noteBadge}
+                              </summary>
+                              <ul className="proofing-pick-notes__list">
+                                {pick.comments.map((c, idx) => (
+                                  <li key={idx}>
+                                    <strong>{c.author}:</strong> {c.text}
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           )}
         </div>

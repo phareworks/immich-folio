@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useDictionary } from '@/components/I18nProvider';
 
 interface ProofReviewerGateProps {
@@ -35,6 +35,7 @@ export function ProofReviewerGate({
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const pinInputRef = useRef<HTMLInputElement | null>(null);
 
   const needsReviewer = reviewers.length > 0;
   const canSubmit =
@@ -47,6 +48,7 @@ export function ProofReviewerGate({
     if (!canSubmit) return;
     setError('');
     setLoading(true);
+    let focusPin = false;
     try {
       const res = await fetch(`/api/proof/${encodeURIComponent(token)}/auth`, {
         method: 'POST',
@@ -63,6 +65,7 @@ export function ProofReviewerGate({
       if (res.status === 401) {
         setError(p.gateInvalid);
         setPassword('');
+        focusPin = true;
       } else if (res.status === 429) {
         setError(t.password.tooManyAttempts(retryAfterSeconds(res)));
       } else {
@@ -72,6 +75,9 @@ export function ProofReviewerGate({
       setError(t.password.failed);
     } finally {
       setLoading(false);
+      if (focusPin) {
+        window.requestAnimationFrame(() => pinInputRef.current?.focus());
+      }
     }
   };
 
@@ -115,6 +121,7 @@ export function ProofReviewerGate({
                   {p.gatePinLabel}
                 </label>
                 <input
+                  ref={pinInputRef}
                   id="proof-gate-pin"
                   type="password"
                   className="proof-gate__input"
@@ -133,7 +140,7 @@ export function ProofReviewerGate({
             </button>
 
             {error && (
-              <p className="proof-gate__error" role="alert" aria-live="polite">
+              <p className="proof-gate__error" role="alert">
                 {error}
               </p>
             )}

@@ -115,7 +115,7 @@ exif: # which groups may be shown at all
   caption: true # the description written in Immich
 map: true # the interactive world map at /map
 mapTiles: # optional runtime tile provider; defaults to OpenStreetMap
-  provider: osm # osm | carto-voyager | carto-positron | carto-dark-matter | eox-s2cloudless
+  provider: osm # osm | carto-voyager | carto-positron | carto-dark-matter | eox-s2cloudless | custom
   renderer: leaflet # leaflet (default) | globe — MapLibre 3D globe on /map
 transitions: true # smooth page transitions between routes
 scrollToTop: true # floating back-to-top arrow on long pages
@@ -126,21 +126,22 @@ about:
   enabled: true # the /about page, rendered from content/about.md
 ```
 
-| Key                 | Default   | Notes                                                              |
-| ------------------- | --------- | ------------------------------------------------------------------ |
-| `lang`              | `en`      | Interface language, `<html lang>`, dates                           |
-| `adminLang`         | `lang`    | Admin panel language, see below                                    |
-| `mode`              | `dark`    | Visitor's starting colour mode, see below                          |
-| `exifOnHover`       | on        | The grid hover overlay only, see below                             |
-| `exif.*`            | on        | Per-group EXIF visibility, see below                               |
-| `map`               | **off**   | Opt-in: must be set to `true` explicitly                           |
-| `mapTiles`          | `osm`     | Runtime tile provider for `/map` and journal map blocks, see below |
-| `mapTiles.renderer` | `leaflet` | `globe` opts into the MapLibre 3D globe on `/map`, see below       |
-| `transitions`       | on        |                                                                    |
-| `scrollToTop`       | on        |                                                                    |
-| `analytics`         | on        |                                                                    |
-| `zoom`              | **off**   | Opt-in, see [Photo Zoom](gallery-features.md#photo-zoom)           |
-| `about.enabled`     | on        | Needs a `content/about.md` to show anything                        |
+| Key                          | Default   | Notes                                                                             |
+| ---------------------------- | --------- | --------------------------------------------------------------------------------- |
+| `lang`                       | `en`      | Interface language, `<html lang>`, dates                                          |
+| `adminLang`                  | `lang`    | Admin panel language, see below                                                   |
+| `mode`                       | `dark`    | Visitor's starting colour mode, see below                                         |
+| `exifOnHover`                | on        | The grid hover overlay only, see below                                            |
+| `exif.*`                     | on        | Per-group EXIF visibility, see below                                              |
+| `map`                        | **off**   | Opt-in: must be set to `true` explicitly                                          |
+| `mapTiles`                   | `osm`     | Runtime tile provider for `/map` and journal map blocks, see below                |
+| `mapTiles.renderer`          | `leaflet` | `globe` opts into the MapLibre 3D globe on `/map`, see below                      |
+| `transitions`                | on        |                                                                                   |
+| `scrollToTop`                | on        |                                                                                   |
+| `analytics`                  | on        |                                                                                   |
+| `zoom`                       | **off**   | Opt-in, see [Photo Zoom](gallery-features.md#photo-zoom)                          |
+| `proofing.allowGuestUploads` | **off**   | Opt-in guest uploads on proofing links (`PROOFING_ALLOW_GUEST_UPLOADS` overrides) |
+| `about.enabled`              | on        | Needs a `content/about.md` to show anything                                       |
 
 ### Map tile provider
 

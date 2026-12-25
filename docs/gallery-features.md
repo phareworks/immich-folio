@@ -150,11 +150,20 @@ come back later, from another device too. **Submit selection** locks it and
 notifies you. Until then, you can watch the picks come in under
 **Admin → Proofing**. **Reopen for changes** unlocks a submitted selection.
 
+**Collaborative proofing & contributor albums.**
+
+- **Named reviewers & access PIN** — assign two or more reviewer names to a link (with an optional access PIN) so each person signs in with their own identity, votes independently on **In photo book** picks, and sees **Both agreed** consensus.
+- **Trip stage & day clustering** — large trips can be grouped into location stages with day-by-day accordions and sticky jump pills (with an **All photos** toggle and media/source filters).
+- **Retouch flags & notes** — mark photos as **Needs editing**, leave per-photo comments, and filter by status or contributor source.
+- **Contributor albums & guest uploads** — merge extra read-only Immich albums into a session, or attach Immich shared-link albums with upload permission so guests can upload directly into separate inbox albums without modifying the main album. Guest uploads are **off by default** and enabled via `proofing.allowGuestUploads: true` (Admin → Settings → General → **Guest uploads**) or `PROOFING_ALLOW_GUEST_UPLOADS=true` (which takes precedence).
+
 **Export.** Each link offers:
 
 - **Copy file names (Lightroom)** — the selected file names without extension,
   comma-separated. Pasted into Lightroom's or Capture One's filename filter,
   `IMG_0412` finds the RAW as well as the JPEG the client saw.
+- **Photobook JSON & Needs Editing JSON / Lightroom list** — structured exports
+  for collaborative sessions, including votes, agreed picks, edit flags and notes.
 - **CSV** — position in the album, file name and capture time.
 - **TXT** — full file names, one per line.
 

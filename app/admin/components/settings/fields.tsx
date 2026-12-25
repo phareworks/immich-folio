@@ -167,6 +167,7 @@ export function SettingRow({
   disabled,
   hint,
   indented,
+  ariaDescribedBy,
 }: {
   title: string;
   description: string;
@@ -176,6 +177,7 @@ export function SettingRow({
   disabled?: boolean;
   hint?: string;
   indented?: boolean;
+  ariaDescribedBy?: string;
 }) {
   return (
     <button
@@ -186,6 +188,7 @@ export function SettingRow({
       onClick={onToggle}
       disabled={disabled}
       aria-pressed={checked}
+      aria-describedby={ariaDescribedBy}
     >
       <span className="setting-row-info">
         <span className="setting-row-title">{title}</span>

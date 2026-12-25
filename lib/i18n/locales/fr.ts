@@ -31,6 +31,9 @@ export const fr: Dictionary = {
     backTo: (label: string) => `Retour à ${label}`,
     backToGallery: 'Retour à la galerie',
     backToJournal: 'Retour au journal',
+    demoBannerLabel: 'Avis de mode démo',
+    demoBanner:
+      'Mode démo — vous parcourez des photos d’exemple intégrées sans serveur Immich connecté.',
     email: 'E-mail',
     website: 'Site web',
     home: 'Accueil',
