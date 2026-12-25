@@ -11,8 +11,22 @@ import { env } from './env';
 import { isDemoMode } from './demoData';
 import { getInstallCredentials } from './install';
 
-let _fallbackSecret: string | null = null;
-let _warned = false;
+const FALLBACK_SECRET_KEY = Symbol.for('immich-folio.fallback-auth-secret.v1');
+
+interface FallbackSecretState {
+  secret: string | null;
+  warned: boolean;
+}
+
+function getFallbackState(): FallbackSecretState {
+  const g = globalThis as Record<symbol, FallbackSecretState | undefined>;
+  let state = g[FALLBACK_SECRET_KEY];
+  if (!state) {
+    state = { secret: null, warned: false };
+    g[FALLBACK_SECRET_KEY] = state;
+  }
+  return state;
+}
 
 export function resolveAuthSecret(): string {
   const secret = env.AUTH_SECRET || getInstallCredentials().authSecret;
@@ -24,10 +38,11 @@ export function resolveAuthSecret(): string {
     );
   }
 
-  if (!_fallbackSecret) {
-    _fallbackSecret = crypto.randomBytes(32).toString('hex');
+  const state = getFallbackState();
+  if (!state.secret) {
+    state.secret = crypto.randomBytes(32).toString('hex');
   }
-  if (!_warned) {
+  if (!state.warned) {
     if (isDemoMode()) {
       console.info('[Demo] AUTH_SECRET is not set — using an ephemeral demo secret.');
     } else {
@@ -35,7 +50,7 @@ export function resolveAuthSecret(): string {
         '\n⚠️  SECURITY WARNING: AUTH_SECRET is not set. Generating a temporary random secret for this session.\n   Please set a long random string as AUTH_SECRET in your .env for better security.\n',
       );
     }
-    _warned = true;
+    state.warned = true;
   }
-  return _fallbackSecret;
+  return state.secret;
 }

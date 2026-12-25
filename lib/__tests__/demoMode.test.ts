@@ -71,6 +71,20 @@ describe('DEMO_MODE (#494)', () => {
     expect(secret.length).toBeGreaterThanOrEqual(32);
   });
 
+  it('shares the same ephemeral fallback AUTH_SECRET across separate module imports', async () => {
+    delete process.env.AUTH_SECRET;
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+    vi.resetModules();
+    const { resolveAuthSecret: resolveFirst } = await import('@/lib/secret');
+    const first = resolveFirst();
+    vi.resetModules();
+    const { resolveAuthSecret: resolveSecond } = await import('@/lib/secret');
+    const second = resolveSecond();
+    expect(second).toBe(first);
+    expect(first).not.toBe('test-auth-secret-32-chars-long-min');
+    expect(first.length).toBeGreaterThanOrEqual(32);
+  });
+
   it('serves demo albums, assets, and JPEG streams without calling fetch()', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
