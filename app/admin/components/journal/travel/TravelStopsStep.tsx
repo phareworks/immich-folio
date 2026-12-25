@@ -15,6 +15,7 @@ import {
 import { escapeHtml } from '@/lib/escapeHtml';
 import { IconArrowDown, IconArrowUp, IconSearch, IconSparkles } from '../../Icons';
 import { useAdminDictionary } from '../../AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 const LeafletMap = dynamic(() => import('@/components/LeafletMap').then((m) => m.LeafletMap), {
   ssr: false,
@@ -190,7 +191,9 @@ export function TravelStopsStep({
                     {album.thumbnailAssetId && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={`/api/admin/thumbnail/${encodeURIComponent(album.thumbnailAssetId)}`}
+                        src={withBasePath(
+                          `/api/admin/thumbnail/${encodeURIComponent(album.thumbnailAssetId)}`,
+                        )}
                         alt=""
                         width={360}
                         height={240}
@@ -333,7 +336,7 @@ export function TravelStopsStep({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         key={id}
-                        src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                        src={withBasePath(`/api/admin/thumbnail/${encodeURIComponent(id)}`)}
                         alt=""
                         width={240}
                         height={160}

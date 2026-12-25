@@ -10,6 +10,7 @@ import type { PhotoItem } from '@/app/[...path]/PhotoGrid';
 import { IconEye } from '../Icons';
 import { useAdminDictionary } from '../AdminI18n';
 import type { MapTilesConfig } from '@/lib/mapTiles';
+import { withBasePath } from '@/lib/basePath';
 
 interface JournalPreviewProps {
   parsed: ParsedJournal;
@@ -79,7 +80,7 @@ export function JournalPreview({ parsed, albumAssets, assetMeta, mapTiles }: Jou
       probe.onerror = () => {
         measuredRef.current.delete(id);
       };
-      probe.src = `/api/admin/thumbnail/${id}`;
+      probe.src = withBasePath(`/api/admin/thumbnail/${id}`);
     }
     return () => {
       cancelled = true;
@@ -90,9 +91,9 @@ export function JournalPreview({ parsed, albumAssets, assetMeta, mapTiles }: Jou
   const previewAssets: PhotoItem[] = previewIds.map((id) => ({
     id,
     type: assetMeta?.[id]?.type === 'VIDEO' ? 'video' : 'image',
-    thumbUrl: `/api/admin/thumbnail/${id}`,
-    previewUrl: `/api/admin/thumbnail/${id}`,
-    exifUrl: `/api/exif/${id}`,
+    thumbUrl: withBasePath(`/api/admin/thumbnail/${id}`),
+    previewUrl: withBasePath(`/api/admin/thumbnail/${id}`),
+    exifUrl: withBasePath(`/api/exif/${id}`),
     aspectRatio: assetMeta?.[id]?.aspectRatio ?? probedRatios[id] ?? 1.5,
   }));
 

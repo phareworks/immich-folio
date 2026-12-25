@@ -1,6 +1,7 @@
 'use client';
 
 import { useAdminDictionary } from './AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 /**
  * The outcome of the last save. Typed rather than read off the wording: the bar
@@ -75,7 +76,7 @@ export default function SaveBar({
         )}
         {showPreview && (
           <a
-            href="/?fresh=1"
+            href={withBasePath('/?fresh=1')}
             target="_blank"
             rel="noopener noreferrer"
             className="admin-btn admin-btn-ghost admin-btn-preview"
@@ -86,7 +87,7 @@ export default function SaveBar({
         )}
         {showVisitLink && (
           <a
-            href="/?fresh=1"
+            href={withBasePath('/?fresh=1')}
             target="_blank"
             rel="noopener noreferrer"
             className="admin-btn admin-btn-secondary admin-btn-preview"

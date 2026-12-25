@@ -13,6 +13,7 @@
 'use client';
 
 import { canonicalImageUrl } from './imageSize';
+import { withBasePath } from './basePath';
 
 interface ImageLoaderParams {
   src: string;
@@ -21,5 +22,5 @@ interface ImageLoaderParams {
 }
 
 export default function immichLoader({ src, width }: ImageLoaderParams): string {
-  return canonicalImageUrl(src, width);
+  return withBasePath(canonicalImageUrl(src, width));
 }

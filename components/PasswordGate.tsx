@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import styles from './PasswordGate.module.css';
 import { useDictionary } from './I18nProvider';
+import { withBasePath } from '@/lib/basePath';
 
 interface PasswordGateProps {
   slug: string;
@@ -54,7 +55,7 @@ export default function PasswordGate({
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth', {
+      const res = await fetch(withBasePath('/api/auth'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug, password, type }),

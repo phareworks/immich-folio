@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { useDictionary } from './I18nProvider';
+import { withBasePath } from '@/lib/basePath';
 
 interface Props {
   retentionDays: number;
@@ -37,7 +38,7 @@ export default function ContactForm({ retentionDays, renderedAt }: Props) {
     setError('');
     setState('sending');
     try {
-      const res = await fetch('/api/contact', {
+      const res = await fetch(withBasePath('/api/contact'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

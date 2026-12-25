@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { normalizeBasePath } from './lib/basePath';
 
 /**
  * Static security headers, applied to every response including /api and static
@@ -32,8 +33,19 @@ const allowedDevOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? '')
   .map((host) => host.trim())
   .filter(Boolean);
 
+/**
+ * Optional subpath prefix (e.g. `/gallery`). Normalised here and exposed via
+ * `env.NEXT_PUBLIC_BASE_PATH` so client and server code share the exact value
+ * baked into the bundle at build time.
+ */
+const basePath = normalizeBasePath(process.env.BASE_PATH);
+
 const nextConfig: NextConfig = {
   output: 'standalone',
+  ...(basePath ? { basePath } : {}),
+  env: {
+    NEXT_PUBLIC_BASE_PATH: basePath,
+  },
   allowedDevOrigins,
   images: {
     loader: 'custom',

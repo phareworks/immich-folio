@@ -8,6 +8,7 @@ import { CONTACT_RETENTION_DEFAULT, CONTACT_RETENTION_MAX, isHttpUrl } from '@/l
 import { FieldError, InfoPopover, SplitSection } from './fields';
 import type { SectionProps } from './types';
 import { useAdminDictionary } from '../AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 export default function LegalSection({
   settings,
@@ -48,7 +49,7 @@ export default function LegalSection({
           />
           {settings.legal?.enabled && (
             <a
-              href="/impressum"
+              href={withBasePath('/impressum')}
               target="_blank"
               rel="noopener noreferrer"
               className="admin-btn admin-btn-sm admin-btn-ghost"

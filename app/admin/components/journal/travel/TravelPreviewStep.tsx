@@ -7,6 +7,7 @@ import type { MapTilesConfig } from '@/lib/mapTiles';
 import type { MapPlacement } from '@/lib/travelJournal';
 import { JournalPreview } from '../JournalPreview';
 import { useAdminDictionary } from '../../AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 interface TravelPreviewStepProps {
   title: string;
@@ -138,7 +139,7 @@ export function TravelPreviewStep({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                    src={withBasePath(`/api/admin/thumbnail/${encodeURIComponent(id)}`)}
                     alt=""
                     width={200}
                     height={150}

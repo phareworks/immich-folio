@@ -5,6 +5,7 @@ import { useDictionary } from '@/components/I18nProvider';
 import { IconCheck, IconClock, IconUpload, IconX } from '@/components/Icons';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import type { ProofClientUploadTarget } from '@/lib/proofSessions';
+import { withBasePath } from '@/lib/basePath';
 
 export interface ProofUploadSummary {
   created: number;
@@ -141,7 +142,7 @@ export function ProofUploadDrawer({
       let cursor = 0;
       let batchCreated = 0;
       let batchDuplicate = 0;
-      const uploadUrl = `/api/proof/${encodeURIComponent(token)}/upload`;
+      const uploadUrl = withBasePath(`/api/proof/${encodeURIComponent(token)}/upload`);
       const trimmedUploader = uploaderName.trim().slice(0, 40);
       const targetLabel =
         trimmedUploader || (uploadTargets.find((u) => u.id === chosenTargetId)?.label ?? '');

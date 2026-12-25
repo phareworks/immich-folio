@@ -8,6 +8,7 @@ import { NotificationProvider } from './components/Notifications';
 import './admin.css';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import { rich, useAdminDictionary } from './components/AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 /**
  * Auth gate and panel chrome for every /admin route. Lives in the admin layout
@@ -30,7 +31,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const res = await fetch('/api/admin/auth');
+        const res = await fetch(withBasePath('/api/admin/auth'));
         const data = await res.json();
         setAuthenticated(data.authenticated);
         setEnabled(data.enabled);

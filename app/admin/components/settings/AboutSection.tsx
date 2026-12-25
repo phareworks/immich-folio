@@ -12,6 +12,7 @@ import { useLatest } from '../useLatest';
 import { reportIfSessionExpired } from '../sessionExpiry';
 import { useAdminDictionary } from '../AdminI18n';
 import { adminGet } from '../useAdminFetch';
+import { withBasePath } from '@/lib/basePath';
 
 const AssetPicker = dynamic(() => import('../AssetPicker'), { ssr: false });
 
@@ -288,7 +289,7 @@ export default function AboutSection({ about }: { about: AboutEditor }) {
               <div className="v3-about-avatar" aria-hidden="true">
                 {showThumbnail ? (
                   <img
-                    src={`/api/admin/thumbnail/${encodeURIComponent(portraitId)}`}
+                    src={withBasePath(`/api/admin/thumbnail/${encodeURIComponent(portraitId)}`)}
                     alt=""
                     onError={() => setFailedPortraitId(portraitId)}
                   />

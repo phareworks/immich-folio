@@ -15,6 +15,7 @@ import {
   type AdminAssetMeta,
 } from '@/lib/journalAutoCompose';
 import { escapeHtml } from '@/lib/escapeHtml';
+import { withBasePath } from '@/lib/basePath';
 import type { MapTilesConfig } from '@/lib/mapTiles';
 import type AlbumPicker from '../AlbumPicker';
 import { LeafletMap } from '@/components/LeafletMap';
@@ -235,7 +236,7 @@ export function BlockFields({
               {block.assetId ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={`/api/admin/thumbnail/${block.assetId}`}
+                  src={withBasePath(`/api/admin/thumbnail/${block.assetId}`)}
                   alt=""
                   style={
                     assetMeta?.[block.assetId]?.aspectRatio
@@ -359,7 +360,7 @@ export function BlockFields({
               >
                 {block.assetIds[pIdx] ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/admin/thumbnail/${block.assetIds[pIdx]}`} alt="" />
+                  <img src={withBasePath(`/api/admin/thumbnail/${block.assetIds[pIdx]}`)} alt="" />
                 ) : (
                   <span className="journal-canvas-photo-empty">{t.pickPairSlot(pIdx + 1)}</span>
                 )}
@@ -435,7 +436,7 @@ export function BlockFields({
                 >
                   {assetId ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/admin/thumbnail/${assetId}`} alt={t.thumb} />
+                    <img src={withBasePath(`/api/admin/thumbnail/${assetId}`)} alt={t.thumb} />
                   ) : (
                     <span>{t.pickGridSlot(pIdx + 1)}</span>
                   )}
@@ -786,7 +787,10 @@ export function BlockFields({
                   >
                     {item.assetId ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={`/api/admin/thumbnail/${item.assetId}`} alt={t.thumb} />
+                      <img
+                        src={withBasePath(`/api/admin/thumbnail/${item.assetId}`)}
+                        alt={t.thumb}
+                      />
                     ) : (
                       <span>{t.pickPhotoTile}</span>
                     )}

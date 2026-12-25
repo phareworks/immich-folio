@@ -22,6 +22,7 @@ import { useModalDialog } from '@/hooks/useModalDialog';
 import { useAdminDictionary } from '../AdminI18n';
 import { PHOTO_LAYOUTS } from '@/lib/admin/layouts';
 import { buildPublicLink } from '@/lib/admin/publicLink';
+import { withBasePath } from '@/lib/basePath';
 import {
   COVER_POSITION_PRESETS,
   formatCoverPosition,
@@ -159,7 +160,7 @@ export default function AlbumDrawer({
                 {heroThumb ? (
                   <>
                     <img
-                      src={`/api/admin/thumbnail/${heroThumb}`}
+                      src={withBasePath(`/api/admin/thumbnail/${heroThumb}`)}
                       alt=""
                       loading="lazy"
                       style={
@@ -415,7 +416,10 @@ export default function AlbumDrawer({
                 <div className="album-hero-field">
                   {album.heroImage ? (
                     <div className="album-hero-preview">
-                      <img src={`/api/admin/thumbnail/${album.heroImage}`} alt={t.heroAlt} />
+                      <img
+                        src={withBasePath(`/api/admin/thumbnail/${album.heroImage}`)}
+                        alt={t.heroAlt}
+                      />
                       <button
                         className="album-hero-remove"
                         onClick={() => onUpdate({ heroImage: undefined })}
@@ -510,7 +514,7 @@ export default function AlbumDrawer({
             </button>
           </div>
           <a
-            href={`/admin/journal?fromAlbum=${encodeURIComponent(album.id)}`}
+            href={withBasePath(`/admin/journal?fromAlbum=${encodeURIComponent(album.id)}`)}
             className="admin-btn admin-btn-sm admin-btn-secondary"
             title={t.createJournalTitle}
           >

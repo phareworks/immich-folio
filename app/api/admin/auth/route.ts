@@ -12,6 +12,7 @@ import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit
 import { isHttpsRequest } from '@/lib/auth';
 import { getConfigOrNull } from '@/lib/config';
 import { pickPublicLoginPhoto } from '@/lib/admin/loginPhoto';
+import { getBasePath } from '@/lib/basePath';
 
 /** Admin login attempts per minute per IP — the highest-value credential in the app. */
 const ADMIN_AUTH_RPM = 5;
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
     httpOnly: true,
     secure: isHttpsRequest(request),
     sameSite: 'strict',
-    path: '/',
+    path: getBasePath() || '/',
     maxAge: SESSION_DURATION_MS / 1000,
   });
 
@@ -91,7 +92,7 @@ export async function DELETE(request: NextRequest) {
     httpOnly: true,
     secure: isHttpsRequest(request),
     sameSite: 'strict',
-    path: '/',
+    path: getBasePath() || '/',
     maxAge: 0,
   });
   return response;

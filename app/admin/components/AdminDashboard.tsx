@@ -12,6 +12,7 @@ import { useNotify } from './Notifications';
 import { adminGet } from './useAdminFetch';
 import { rich, useAdminDictionary } from './AdminI18n';
 import type { AdminDictionary } from '@/lib/i18n/admin';
+import { withBasePath } from '@/lib/basePath';
 
 type NavLabels = AdminDictionary['shell']['nav'];
 
@@ -175,14 +176,14 @@ export default function AdminDashboard({ onLogout, children }: Props) {
   const [unread, setUnread] = useState(0);
 
   async function handleLogout() {
-    await fetch('/api/admin/auth', { method: 'DELETE' });
+    await fetch(withBasePath('/api/admin/auth'), { method: 'DELETE' });
     onLogout();
   }
 
   async function handleReload() {
     setSaving(true);
     try {
-      const res = await fetch('/api/admin/reload', { method: 'POST' });
+      const res = await fetch(withBasePath('/api/admin/reload'), { method: 'POST' });
       // A 401 or a 500 used to be indistinguishable from success here — the
       // result was never checked at all (#596).
       if (!res.ok) {
@@ -433,7 +434,11 @@ export default function AdminDashboard({ onLogout, children }: Props) {
                               apiKey: 'IMMICH_API_KEY',
                               file: 'content/gallery.yaml',
                               wizard: (
-                                <a href="/install" target="_blank" rel="noopener noreferrer">
+                                <a
+                                  href={withBasePath('/install')}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
                                   {t.status.setupWizard}
                                 </a>
                               ),
@@ -517,7 +522,7 @@ export default function AdminDashboard({ onLogout, children }: Props) {
 
             <div className="admin-sidebar-actions">
               <a
-                href="/?fresh=1"
+                href={withBasePath('/?fresh=1')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="admin-side-action"

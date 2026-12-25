@@ -17,6 +17,7 @@ import { reportIfSessionExpired } from './sessionExpiry';
 import { useAdminDictionary } from './AdminI18n';
 import type { AdminDictionary } from '@/lib/i18n/admin';
 import { adminEn } from '@/lib/i18n/admin/en';
+import { withBasePath } from '@/lib/basePath';
 
 /** `status` is the HTTP status of a failed answer, null when none arrived. */
 export type AdminResult<T> =
@@ -31,7 +32,7 @@ export async function adminGet<T>(
   t: AdminDictionary['shell'] = adminEn.shell,
 ): Promise<AdminResult<T>> {
   try {
-    const res = await fetch(url);
+    const res = await fetch(withBasePath(url));
     if (!res.ok) {
       if (reportIfSessionExpired(res)) {
         return { data: null, error: t.gate.sessionExpired, status: res.status };
@@ -57,7 +58,7 @@ export async function adminMutate<T = unknown>(
   t: AdminDictionary['shell'] = adminEn.shell,
 ): Promise<AdminResult<T>> {
   try {
-    const res = await fetch(url, init);
+    const res = await fetch(withBasePath(url), init);
     if (!res.ok) {
       if (reportIfSessionExpired(res)) {
         return { data: null, error: t.gate.sessionExpired, status: res.status };

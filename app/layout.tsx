@@ -22,6 +22,7 @@ import { isAdminPath } from '@/lib/admin/paths';
 import { isInstallPath } from '@/lib/install';
 import { isSiteLocked, isSiteUnlocked } from '@/lib/auth';
 import { ogImageUrl } from '@/lib/ogImage';
+import { withBasePath } from '@/lib/basePath';
 import { THEME_INIT_SCRIPT } from '@/lib/themeScript';
 // DevToolbarLoader is a Client Component (ssr: false is only allowed there)
 import { DevToolbarLoader } from '@/components/DevToolbarLoader';
@@ -37,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
     return {
       title: 'Setup Required',
       robots: { index: false, follow: false },
-      icons: { icon: '/api/favicon' },
+      icons: { icon: withBasePath('/api/favicon') },
     };
   }
 
@@ -64,8 +65,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description: siteDescription,
     robots,
     icons: {
-      icon: '/api/favicon',
-      apple: '/apple-touch-icon.png',
+      icon: withBasePath('/api/favicon'),
+      apple: withBasePath('/apple-touch-icon.png'),
     },
     openGraph: {
       title: siteTitle,

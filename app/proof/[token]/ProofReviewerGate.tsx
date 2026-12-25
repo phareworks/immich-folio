@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useDictionary } from '@/components/I18nProvider';
+import { withBasePath } from '@/lib/basePath';
 
 interface ProofReviewerGateProps {
   token: string;
@@ -56,7 +57,7 @@ export function ProofReviewerGate({
     setLoading(true);
     let focusPin = false;
     try {
-      const res = await fetch(`/api/proof/${encodeURIComponent(token)}/auth`, {
+      const res = await fetch(withBasePath(`/api/proof/${encodeURIComponent(token)}/auth`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

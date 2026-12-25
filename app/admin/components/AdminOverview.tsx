@@ -18,6 +18,7 @@ import { DOCTOR_LEVEL_EVENT } from './systemHealth';
 import { parseGalleryYaml } from './page-builder/galleryYaml';
 import { useAdminDictionary } from './AdminI18n';
 import type { AdminDictionary } from '@/lib/i18n/admin';
+import { withBasePath } from '@/lib/basePath';
 
 interface OverviewData {
   /** gallery.yaml as stored; `subpages` may be a list or the older name → albums map. */
@@ -140,7 +141,7 @@ export default function AdminOverview() {
         <div className="overview-actions">
           <a
             className="admin-btn admin-btn-ghost"
-            href="/?fresh=1"
+            href={withBasePath('/?fresh=1')}
             target="_blank"
             rel="noopener noreferrer"
           >

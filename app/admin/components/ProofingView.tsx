@@ -19,6 +19,7 @@ import type { AdminProofPick, AdminProofSession } from '@/lib/admin/proofing-vie
 import { rich, useAdminDictionary } from './AdminI18n';
 import AlbumPicker from './AlbumPicker';
 import { buildPublicLink } from '@/lib/admin/publicLink';
+import { withBasePath } from '@/lib/basePath';
 
 type AlbumOption = Parameters<typeof AlbumPicker>[0]['albums'][number];
 
@@ -278,7 +279,7 @@ function formatDate(iso: string | null, dateLocale: string): string {
 
 /** Changes; the loads go through useAdminFetch. */
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await fetch(withBasePath(url), init);
   if (reportIfSessionExpired(res)) throw new Error('Session expired');
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
@@ -713,7 +714,7 @@ function SessionCard({
   const copyLightroom = async (scope: 'selection' | 'needs-edit' = 'selection') => {
     try {
       const res = await fetch(
-        `/api/admin/proofing/${session.id}/export?format=lightroom&scope=${scope}`,
+        withBasePath(`/api/admin/proofing/${session.id}/export?format=lightroom&scope=${scope}`),
       );
       if (reportIfSessionExpired(res)) return;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -873,7 +874,9 @@ function SessionCard({
             </button>
             <a
               className="admin-btn admin-btn-ghost admin-btn-sm"
-              href={`/api/admin/proofing/${session.id}/export?format=json&scope=selection`}
+              href={withBasePath(
+                `/api/admin/proofing/${session.id}/export?format=json&scope=selection`,
+              )}
             >
               <Icons.IconFileText size={14} /> {t.exportPhotobookJson}
             </a>
@@ -893,7 +896,9 @@ function SessionCard({
                 </button>
                 <a
                   className="admin-btn admin-btn-ghost admin-btn-sm"
-                  href={`/api/admin/proofing/${session.id}/export?format=json&scope=needs-edit`}
+                  href={withBasePath(
+                    `/api/admin/proofing/${session.id}/export?format=json&scope=needs-edit`,
+                  )}
                 >
                   <Icons.IconFileText size={14} /> {t.exportNeedsEditJson}
                 </a>
@@ -901,13 +906,13 @@ function SessionCard({
             )}
             <a
               className="admin-btn admin-btn-ghost admin-btn-sm"
-              href={`/api/admin/proofing/${session.id}/export?format=csv`}
+              href={withBasePath(`/api/admin/proofing/${session.id}/export?format=csv`)}
             >
               <Icons.IconFileText size={14} /> CSV
             </a>
             <a
               className="admin-btn admin-btn-ghost admin-btn-sm"
-              href={`/api/admin/proofing/${session.id}/export?format=txt`}
+              href={withBasePath(`/api/admin/proofing/${session.id}/export?format=txt`)}
             >
               <Icons.IconFileText size={14} /> TXT
             </a>

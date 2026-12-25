@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { clearQrLogoArea, encodeQrMatrix, qrLogoWindow, qrSvgMarkup, qrSvgPath } from '@/lib/qr';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { buildPublicLink } from '@/lib/admin/publicLink';
+import { withBasePath } from '@/lib/basePath';
 import { useAdminDictionary } from './AdminI18n';
 import {
   IconCopy,
@@ -52,7 +53,7 @@ export default function ShareDialog({
 
   useEffect(() => {
     let active = true;
-    fetch('/api/favicon')
+    fetch(withBasePath('/api/favicon'))
       .then((res) => (res.ok ? res.blob() : null))
       .then((blob) => {
         if (!blob || !active) return;
@@ -301,7 +302,7 @@ export default function ShareDialog({
               <IconDownload size={14} /> {t.downloadPng}
             </button>
             <a
-              href={`${normalizedPath}?fresh=1`}
+              href={withBasePath(`${normalizedPath}?fresh=1`)}
               target="_blank"
               rel="noopener noreferrer"
               className="admin-btn admin-btn-ghost admin-btn-sm"

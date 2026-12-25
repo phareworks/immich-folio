@@ -23,6 +23,7 @@ import {
 } from '../Icons';
 import { SortableAlbumCard } from './AlbumCard';
 import SubpagePreview from './SubpagePreview';
+import { withBasePath } from '@/lib/basePath';
 import PasswordField from '../fields/PasswordField';
 import ZoomOverrideField from '../fields/ZoomOverrideField';
 import {
@@ -156,7 +157,7 @@ export default function SubpageDrawer({
           </div>
 
           <a
-            href={`/${slugify(sp.name)}?fresh=1`}
+            href={withBasePath(`/${slugify(sp.name)}?fresh=1`)}
             target="_blank"
             rel="noopener noreferrer"
             className="admin-btn admin-btn-xs admin-btn-ghost"

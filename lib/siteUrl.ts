@@ -1,3 +1,5 @@
+import { getBasePath, stripBasePathPrefix, urlEndsWithBasePath, withBasePath } from './basePath.ts';
+
 /**
  * The site's own absolute URL (#472).
  *
@@ -79,7 +81,18 @@ export function absoluteUrl(siteUrl: string | null, path: string): string | null
   if (/^https?:\/\//i.test(path)) return path;
   if (!siteUrl) return null;
   const raw = path.startsWith('/') ? path : `/${path}`;
-  const suffix = raw === '/' ? '/' : raw.replace(/\/+$/, '');
+  const basePath = getBasePath();
+  let joinedPath = raw;
+  if (basePath) {
+    if (urlEndsWithBasePath(siteUrl, basePath)) {
+      // Avoid double-prefixing when both SITE_URL and path include BASE_PATH (e.g. imageUrl()).
+      joinedPath = stripBasePathPrefix(raw, basePath);
+    } else {
+      joinedPath = withBasePath(raw, basePath);
+      if (raw === '/') joinedPath = `${joinedPath}/`;
+    }
+  }
+  const suffix = raw === '/' ? joinedPath : joinedPath.replace(/\/+$/, '');
   return `${siteUrl}${encodePathBytes(suffix)}`;
 }
 

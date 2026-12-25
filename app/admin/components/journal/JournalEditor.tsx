@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { ParsedJournal, JournalBlock } from '@/lib/journal';
+import { withBasePath } from '@/lib/basePath';
 import {
   parseJournalMarkdown,
   serializeJournalMarkdown,
@@ -202,7 +203,7 @@ export function JournalEditor({
   const isPage = kind === 'page';
   const encodedSlug = encodeURIComponent(slug);
   const apiUrl = isPage ? `/api/admin/pages/${encodedSlug}` : `/api/admin/journal/${encodedSlug}`;
-  const liveUrl = isPage ? `/${encodedSlug}` : `/journal/${encodedSlug}`;
+  const liveUrl = withBasePath(isPage ? `/${encodedSlug}` : `/journal/${encodedSlug}`);
   const dict = useAdminDictionary();
   const t = dict.journal.editor;
   const pickerTitles = dict.journal.pickerTitles;
@@ -344,7 +345,7 @@ export function JournalEditor({
     for (const id of batch) metaRequestedRef.current.add(id);
 
     let live = true;
-    fetch('/api/admin/assets/meta', {
+    fetch(withBasePath('/api/admin/assets/meta'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: batch }),
@@ -1577,7 +1578,7 @@ export function JournalEditor({
           {activeDrag?.kind === 'filmstrip' ? (
             <div className="journal-drag-overlay-thumb">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/admin/thumbnail/${activeDrag.assetId}`} alt="" />
+              <img src={withBasePath(`/api/admin/thumbnail/${activeDrag.assetId}`)} alt="" />
             </div>
           ) : activeDrag?.kind === 'block' ? (
             <div className="journal-drag-overlay-block">

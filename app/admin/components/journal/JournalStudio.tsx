@@ -23,6 +23,7 @@ import {
 } from '../Icons';
 import './journal-studio.css';
 import { JournalEditor } from './JournalEditor';
+import { withBasePath } from '@/lib/basePath';
 import { AlbumLighttableModal } from './AlbumLighttableModal';
 import { useNotify } from '../Notifications';
 import { useAdminFetch } from '../useAdminFetch';
@@ -169,7 +170,7 @@ export function JournalStudio({
   useEffect(() => {
     if (!initialAlbumId || albumList !== null) return;
     let live = true;
-    fetch('/api/admin/albums')
+    fetch(withBasePath('/api/admin/albums'))
       .then((res) => (res.ok ? (res.json() as Promise<{ albums?: SharedAlbum[] }>) : null))
       .then((data) => {
         if (!live || !data) return;
@@ -191,7 +192,7 @@ export function JournalStudio({
     if (albumList === null) {
       setLoadingAlbums(true);
       try {
-        const res = await fetch('/api/admin/albums');
+        const res = await fetch(withBasePath('/api/admin/albums'));
         if (!res.ok) throw new Error(`Immich returned ${res.status}`);
         const data = (await res.json()) as { albums?: SharedAlbum[] };
         setAlbumList(data.albums ?? []);
@@ -241,7 +242,7 @@ export function JournalStudio({
         });
       }
 
-      const res = await fetch('/api/admin/journal', {
+      const res = await fetch(withBasePath('/api/admin/journal'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -287,7 +288,7 @@ export function JournalStudio({
     if (!ok) return;
 
     try {
-      const res = await fetch(`/api/admin/journal/${encodeURIComponent(slug)}`, {
+      const res = await fetch(withBasePath(`/api/admin/journal/${encodeURIComponent(slug)}`), {
         method: 'DELETE',
       });
       if (res.ok) {
@@ -434,7 +435,9 @@ export function JournalStudio({
                     {entry.frontmatter.coverAssetId || entry.fallbackCoverAssetId ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={`/api/admin/thumbnail/${encodeURIComponent(entry.frontmatter.coverAssetId || entry.fallbackCoverAssetId || '')}`}
+                        src={withBasePath(
+                          `/api/admin/thumbnail/${encodeURIComponent(entry.frontmatter.coverAssetId || entry.fallbackCoverAssetId || '')}`,
+                        )}
                         alt={entry.frontmatter.title || entry.slug}
                       />
                     ) : (
@@ -491,7 +494,7 @@ export function JournalStudio({
                         </button>
                       ) : (
                         <a
-                          href={`/journal/${entry.slug}`}
+                          href={withBasePath(`/journal/${entry.slug}`)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="admin-btn admin-btn-sm admin-btn-secondary"
@@ -711,7 +714,9 @@ export function JournalStudio({
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 key={asset.id}
-                                src={`/api/admin/thumbnail/${encodeURIComponent(asset.id)}`}
+                                src={withBasePath(
+                                  `/api/admin/thumbnail/${encodeURIComponent(asset.id)}`,
+                                )}
                                 alt=""
                                 loading="lazy"
                               />

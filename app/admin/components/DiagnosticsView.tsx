@@ -12,6 +12,7 @@ import { rich, useAdminDictionary } from './AdminI18n';
 import { adminGet, adminMutate } from './useAdminFetch';
 import { useNotify } from './Notifications';
 import type { AdminDictionary } from '@/lib/i18n/admin';
+import { withBasePath } from '@/lib/basePath';
 
 type DiagnosticsText = AdminDictionary['diagnostics'];
 
@@ -322,7 +323,11 @@ export default function DiagnosticsView() {
                   title={t.altText.openInImmich(gap.fileName)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- admin thumbnail proxy, not an optimisable image */}
-                  <img src={`/api/admin/thumbnail/${gap.assetId}`} alt="" loading="lazy" />
+                  <img
+                    src={withBasePath(`/api/admin/thumbnail/${gap.assetId}`)}
+                    alt=""
+                    loading="lazy"
+                  />
                   <span className="diag-thumb-name">{gap.fileName}</span>
                 </a>
               ))}
