@@ -508,4 +508,24 @@ describe('map renderer CSP (#945)', () => {
       expect(csp).not.toContain('tiles.maps.eox.at');
     }
   });
+
+  it('derives img-src and globe connect-src from a custom tile server URL (#947)', () => {
+    const customLeaflet = cspFor({
+      provider: 'custom',
+      tileUrl: 'https://custom-tiles.example.org/{z}/{x}/{y}.png',
+      attribution: '© Custom',
+      renderer: 'leaflet',
+    });
+    expect(customLeaflet).toContain("img-src 'self' data: blob: https://custom-tiles.example.org");
+    expect(customLeaflet).toContain("connect-src 'self';");
+
+    const customGlobe = cspFor({
+      provider: 'custom',
+      tileUrl: 'https://custom-tiles.example.org/{z}/{x}/{y}.png',
+      attribution: '© Custom',
+      renderer: 'globe',
+    });
+    expect(customGlobe).toContain("img-src 'self' data: blob: https://custom-tiles.example.org");
+    expect(customGlobe).toContain("connect-src 'self' https://custom-tiles.example.org");
+  });
 });

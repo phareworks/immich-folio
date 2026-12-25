@@ -81,6 +81,36 @@ describe('processingFacts', () => {
     expect(map.detail).not.toContain('test-key');
   });
 
+  it('names custom tile provider privacyName or hostname fallback in privacy facts (#947)', () => {
+    const explicit = processingFacts(
+      config({
+        map: true,
+        mapTiles: {
+          provider: 'custom',
+          tileUrl: 'https://maps.example.org/{z}/{x}/{y}.png',
+          attribution: '© Example',
+          privacyName: 'Example Maps GmbH',
+        },
+      }),
+      { hasPasswords: false, hasProofingLinks: false },
+    ).find((fact) => fact.topic === 'Map')!;
+    expect(explicit.detail).toContain('maps.example.org');
+    expect(explicit.detail).toContain('Example Maps GmbH');
+
+    const fallback = processingFacts(
+      config({
+        map: true,
+        mapTiles: {
+          provider: 'custom',
+          tileUrl: 'https://maps.example.org/{z}/{x}/{y}.png',
+          attribution: '© Example',
+        },
+      }),
+      { hasPasswords: false, hasProofingLinks: false },
+    ).find((fact) => fact.topic === 'Map')!;
+    expect(fallback.detail).toContain('maps.example.org');
+  });
+
   it('keeps anonymous favourites in the browser, also when only a subpage turns them on', () => {
     const storage = (c: AppConfig) =>
       processingFacts(c, { hasPasswords: false, hasProofingLinks: false }).find(

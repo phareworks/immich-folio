@@ -95,4 +95,42 @@ describe('validateSettingValues', () => {
     expect(sanitizeNavLinks(links)).toEqual([{ label: 'Shop', url: 'https://shop.example' }]);
     warn.mockRestore();
   });
+
+  it('validates custom map tile fields when provider is custom (#947)', () => {
+    expect(
+      fields({
+        mapTiles: {
+          provider: 'custom',
+          tileUrl: 'https://tiles.example.org/{z}/{x}/{y}.png',
+          attribution: '© Example Maps',
+          attributionUrl: 'https://example.org',
+          maxZoom: 18,
+        },
+      }),
+    ).toEqual([]);
+
+    expect(
+      fields({
+        mapTiles: {
+          provider: 'custom',
+          tileUrl: 'http://tiles.example.org/{z}/{x}.png',
+          attribution: '   ',
+          attributionUrl: 'http://insecure.example.org',
+          maxZoom: 30,
+        },
+      }),
+    ).toEqual([
+      'mapTiles.tileUrl',
+      'mapTiles.attribution',
+      'mapTiles.attributionUrl',
+      'mapTiles.maxZoom',
+    ]);
+
+    // Non-custom providers ignore stale custom fields.
+    expect(
+      fields({
+        mapTiles: { provider: 'osm', tileUrl: 'invalid', attribution: '' },
+      }),
+    ).toEqual([]);
+  });
 });

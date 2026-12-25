@@ -90,10 +90,90 @@ describe('runtime map tile providers (#853)', () => {
       'carto-positron',
       'carto-dark-matter',
       'eox-s2cloudless',
+      'custom',
     ]);
     expect(MAP_TILE_PROVIDERS.osm.attribution).toContain('OpenStreetMap');
     expect(MAP_TILE_PROVIDERS['carto-dark-matter'].attribution).toContain('CARTO');
     expect(MAP_TILE_PROVIDERS['eox-s2cloudless'].attribution).toContain('EOX');
+    expect(MAP_TILE_PROVIDERS.custom.label).toBe('Custom tile server');
+  });
+});
+
+describe('custom raster tile provider (#947)', () => {
+  it('resolves valid custom tiles, derives CSP origin and hostname fallback, and escapes attribution HTML', () => {
+    const resolved = resolveMapTiles({
+      provider: 'custom',
+      tileUrl: 'https://tiles.example.org/{z}/{x}/{y}{r}.png',
+      attribution: '© Maps <script>alert(1)</script> & Co',
+      attributionUrl: 'https://example.org/about?a=1&b=2',
+      maxZoom: 16,
+      filterTiles: true,
+    });
+    expect(resolved.provider).toBe('custom');
+
+    const opts = getMapTileLayerOptions(resolved);
+    expect(opts.id).toBe('custom');
+    expect(opts.url).toBe('https://tiles.example.org/{z}/{x}/{y}{r}.png');
+    expect(opts.cspOrigin).toBe('https://tiles.example.org');
+    expect(opts.maxZoom).toBe(16);
+    expect(opts.filterTiles).toBe(true);
+    expect(opts.privacyName).toBe('tiles.example.org');
+    expect(opts.privacyShortName).toBe('tiles.example.org');
+    expect(opts.attribution).not.toContain('<script>');
+    expect(opts.attribution).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(opts.attribution).toContain('href="https://example.org/about?a=1&amp;b=2"');
+  });
+
+  it('uses explicit privacyName and substitutes {key} from env over settings', () => {
+    const resolved = resolveMapTiles(
+      {
+        provider: 'custom',
+        tileUrl: 'https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key={key}',
+        attribution: '© MapTiler',
+        privacyName: 'MapTiler AG',
+        apiKey: 'yaml-key',
+      },
+      'env/key',
+    );
+    const opts = getMapTileLayerOptions(resolved);
+    expect(opts.url).toBe('https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key=env%2Fkey');
+    expect(opts.privacyName).toBe('MapTiler AG');
+    expect(opts.cspOrigin).toBe('https://api.maptiler.com');
+  });
+
+  it('falls back to OSM for invalid custom URLs, template hostnames, missing attribution, or missing {key}', () => {
+    const invalidCases = [
+      { provider: 'custom', tileUrl: 'http://tiles.example.com/{z}/{x}/{y}.png', attribution: 'X' },
+      { provider: 'custom', tileUrl: 'https://tiles.example.com/{z}/{x}.png', attribution: 'X' },
+      {
+        provider: 'custom',
+        tileUrl: 'https://{s}.tile.example.com/{z}/{x}/{y}.png',
+        attribution: 'X',
+      },
+      { provider: 'custom', tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png', attribution: '' },
+      {
+        provider: 'custom',
+        tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png?key={key}',
+        attribution: 'X',
+      },
+    ];
+    for (const cfg of invalidCases) {
+      expect(resolveMapTiles(cfg)).toEqual({ provider: 'osm' });
+    }
+  });
+
+  it('ignores unsafe attributionUrl and clamps out-of-range maxZoom to 18', () => {
+    const resolved = resolveMapTiles({
+      provider: 'custom',
+      tileUrl: 'https://tiles.example.net/{z}/{x}/{y}.png',
+      attribution: '© Example',
+      attributionUrl: 'javascript:alert(1)',
+      maxZoom: 99,
+    });
+    const opts = getMapTileLayerOptions(resolved);
+    expect(opts.maxZoom).toBe(18);
+    expect(opts.attribution).toBe('© Example');
+    expect(opts.attribution).not.toContain('<a ');
   });
 });
 

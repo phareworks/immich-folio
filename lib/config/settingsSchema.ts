@@ -93,6 +93,12 @@ export const settingsSchema = z.looseObject({
       provider: str,
       apiKey: str,
       renderer: str,
+      tileUrl: str,
+      attribution: str,
+      attributionUrl: str,
+      maxZoom: num,
+      filterTiles: bool,
+      privacyName: str,
     })
     .optional(),
   transitions: bool,
@@ -185,7 +191,11 @@ export type SettingsFieldErrorCode =
   | 'gridGap'
   | 'retentionDays'
   | 'navLinkLabel'
-  | 'navLinkUrl';
+  | 'navLinkUrl'
+  | 'mapTileUrl'
+  | 'mapTileAttribution'
+  | 'mapTileAttributionUrl'
+  | 'mapTileMaxZoom';
 
 export interface SettingsFieldError {
   /** Dotted path to the offending field, e.g. `theme.radius`. */
