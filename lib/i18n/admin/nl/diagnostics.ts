@@ -124,6 +124,10 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       hits + misses > 0
         ? `${Math.round((hits / (hits + misses)) * 100)}% trefferpercentage (${hits} hits, ${misses} misses). Wordt samen met de geheugencache geleegd bij herladen.`
         : 'Miniaturen en voorvertoningen opgeslagen op schijf. Wordt samen met de geheugencache geleegd bij herladen.',
+    diskCachePrewarming: (warmed: number, queued: number) =>
+      `Vooraf laden op achtergrond (${warmed} geladen, ${queued} in wachtrij).`,
+    diskCachePrewarmed: (warmed: number, skipped: number) =>
+      `Laatste vooraf laden: ${warmed} geladen, ${skipped} al gecacht.`,
     clearing: 'Herladen…',
     clearCache: 'Herladen',
     clearCacheSuccess: 'Cache geleegd en configuratie herladen.',

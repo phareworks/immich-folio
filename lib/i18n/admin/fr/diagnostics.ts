@@ -136,6 +136,10 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       hits + misses > 0
         ? `Taux de succès de ${Math.round((hits / (hits + misses)) * 100)} % (${hits} hits, ${misses} misses). Vidé avec le cache mémoire lors du rechargement.`
         : 'Miniatures et aperçus mis en cache sur disque. Vidé avec le cache mémoire lors du rechargement.',
+    diskCachePrewarming: (warmed: number, queued: number) =>
+      `Préchauffage en arrière-plan (${warmed} chargées, ${queued} en attente).`,
+    diskCachePrewarmed: (warmed: number, skipped: number) =>
+      `Dernier préchauffage : ${warmed} chargées, ${skipped} déjà en cache.`,
     clearing: 'Rechargement…',
     clearCache: 'Recharger',
     clearCacheSuccess: 'Cache vidé et configuration rechargée.',

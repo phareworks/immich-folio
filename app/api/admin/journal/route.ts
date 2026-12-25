@@ -6,6 +6,7 @@ import {
   writeJournalEntry,
   readJournalEntry,
 } from '@/lib/admin/journal-service';
+import { schedulePrewarmPublished } from '@/lib/diskCachePrewarm';
 
 export const GET = withAdmin(async () => {
   try {
@@ -52,6 +53,7 @@ export const POST = withAdmin(async (request: Request) => {
     }
 
     await writeJournalEntry(slug, initialMarkdown);
+    schedulePrewarmPublished('journal-save');
     const created = await readJournalEntry(slug);
 
     return NextResponse.json({ success: true, entry: created }, { status: 201 });

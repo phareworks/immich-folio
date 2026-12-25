@@ -8,6 +8,7 @@ import {
   saveJournalEntry,
   deleteJournalEntry,
 } from '@/lib/admin/journal-service';
+import { schedulePrewarmPublished } from '@/lib/diskCachePrewarm';
 import {
   VersionConflictError,
   baseVersionFrom,
@@ -83,6 +84,7 @@ export const PUT = withAdmin(async (request: Request, context: RouteContext) => 
       baseVersion: baseVersionFrom(request),
       fromSlug: slug,
     });
+    schedulePrewarmPublished('journal-save');
 
     const updated = await readJournalEntry(targetSlug);
     return NextResponse.json({ success: true, entry: updated, version });

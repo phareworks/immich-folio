@@ -115,6 +115,10 @@ export const diagnostics = {
       hits + misses > 0
         ? `ヒット率 ${Math.round((hits / (hits + misses)) * 100)}% (${hits} ヒット, ${misses} ミス)。再読み込み時にメモリキャッシュと一緒に消去されます。`
         : 'サムネイルとプレビューをディスクに保存します。再読み込み時にメモリキャッシュと一緒に消去されます。',
+    diskCachePrewarming: (warmed: number, queued: number) =>
+      `バックグラウンドで事前読み込み中 (${warmed}件完了, ${queued}件待機)。`,
+    diskCachePrewarmed: (warmed: number, skipped: number) =>
+      `前回の事前読み込み: ${warmed}件完了, ${skipped}件はキャッシュ済み。`,
     clearing: '再読み込み中…',
     clearCache: '再読み込み',
     clearCacheSuccess: 'キャッシュを消去し、設定を再読み込みしました。',

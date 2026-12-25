@@ -43,6 +43,15 @@ interface StatusData {
       misses: number;
       evictions: number;
     };
+    prewarm?: {
+      running: boolean;
+      queued: number;
+      warmed: number;
+      skipped: number;
+      failed: number;
+      lastRunAt: string | null;
+      lastReason: string | null;
+    };
   };
   backups?: { count: number; lastBackup: string | null };
   update?: { current: string; latest?: string; updateAvailable?: boolean };
@@ -636,12 +645,27 @@ export default function DiagnosticsView() {
                         : t.storage.diskCacheOffTitle}
                     </span>
                     <span className="diag-check-detail">
-                      {status?.cache?.disk?.enabled
-                        ? t.storage.diskCacheDetail(
+                      {status?.cache?.disk?.enabled ? (
+                        <>
+                          {t.storage.diskCacheDetail(
                             status.cache.disk.hits,
                             status.cache.disk.misses,
-                          )
-                        : t.storage.diskCacheOffDetail}
+                          )}
+                          {status.cache.prewarm?.running
+                            ? ` ${t.storage.diskCachePrewarming(
+                                status.cache.prewarm.warmed,
+                                status.cache.prewarm.queued,
+                              )}`
+                            : status.cache.prewarm?.lastRunAt
+                              ? ` ${t.storage.diskCachePrewarmed(
+                                  status.cache.prewarm.warmed,
+                                  status.cache.prewarm.skipped,
+                                )}`
+                              : null}
+                        </>
+                      ) : (
+                        t.storage.diskCacheOffDetail
+                      )}
                     </span>
                   </div>
                 </div>

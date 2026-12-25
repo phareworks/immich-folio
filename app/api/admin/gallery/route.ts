@@ -13,6 +13,7 @@ import {
   etag,
 } from '@/lib/admin/contentVersion';
 import { invalidateConfigCache, deriveGallery, getConfigOrNull } from '@/lib/config';
+import { schedulePrewarmPublished } from '@/lib/diskCachePrewarm';
 import type { GalleryYaml } from '@/lib/config/schema';
 import { hashPasswordKeys } from '@/lib/admin/passwordHashing';
 import { listPageSlugsSync } from '@/lib/admin/pages-service';
@@ -99,6 +100,7 @@ export const PUT = withAdmin(async (request: Request) => {
     // Revalidate all pages so the homepage picks up new hero images immediately
     revalidatePath('/', 'layout');
     revalidatePath('/[...path]', 'page');
+    schedulePrewarmPublished('gallery-save');
     return NextResponse.json({
       success: true,
       message: 'Saved successfully. Backup of previous version created.',

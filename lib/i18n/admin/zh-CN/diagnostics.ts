@@ -111,6 +111,10 @@ export const diagnostics = {
       hits + misses > 0
         ? `命中率 ${Math.round((hits / (hits + misses)) * 100)}%（${hits} 次命中，${misses} 次未命中）。重新加载时会与内存缓存一并清空。`
         : '缩略图和预览图已缓存在磁盘上。重新加载时会与内存缓存一并清空。',
+    diskCachePrewarming: (warmed: number, queued: number) =>
+      `正在后台预热（已加载 ${warmed} 张，排队 ${queued} 张）。`,
+    diskCachePrewarmed: (warmed: number, skipped: number) =>
+      `上次预热：已加载 ${warmed} 张，${skipped} 张已缓存。`,
     clearing: '正在重新加载…',
     clearCache: '重新加载',
     clearCacheSuccess: '缓存已清空，配置已重新加载。',
