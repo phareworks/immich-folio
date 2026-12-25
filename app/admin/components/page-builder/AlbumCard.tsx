@@ -15,6 +15,7 @@ import {
 } from '../Icons';
 import { useAdminDictionary } from '../AdminI18n';
 import type { AlbumEntry } from './types';
+import { withBasePath } from '@/lib/basePath';
 
 export function SortableAlbumCard({
   album,
@@ -112,7 +113,7 @@ export default function AlbumCard({
           </div>
         )}
         {heroThumb ? (
-          <img src={`/api/admin/thumbnail/${heroThumb}`} alt="" loading="lazy" />
+          <img src={withBasePath(`/api/admin/thumbnail/${heroThumb}`)} alt="" loading="lazy" />
         ) : (
           <div className="album-tile-placeholder">
             <IconCamera />

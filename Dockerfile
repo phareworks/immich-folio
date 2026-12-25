@@ -27,6 +27,10 @@ ENV IMMICH_API_URL="http://localhost:2283"
 ENV IMMICH_API_KEY="build-placeholder"
 ENV AUTH_SECRET="build-placeholder"
 
+# Optional subpath prefix baked into client bundles at build time (e.g. /gallery).
+ARG BASE_PATH=""
+ENV BASE_PATH=${BASE_PATH}
+
 RUN npm run build
 
 # The standalone trace copies content/ along: proxy.ts and instrumentation.ts
@@ -82,6 +86,7 @@ COPY --from=builder /app/lib/config/theme.ts ./lib/config/theme.ts
 COPY --from=builder /app/lib/config/presets.ts ./lib/config/presets.ts
 COPY --from=builder /app/lib/mapTiles.ts ./lib/mapTiles.ts
 COPY --from=builder /app/lib/siteUrl.ts ./lib/siteUrl.ts
+COPY --from=builder /app/lib/basePath.ts ./lib/basePath.ts
 COPY --from=deps /app/node_modules/js-yaml ./node_modules/js-yaml
 
 # Content dir must be writable for admin saves (ownership fixed at runtime)
@@ -91,13 +96,15 @@ EXPOSE 7211
 
 ENV PORT=7211
 ENV HOSTNAME="0.0.0.0"
+ARG BASE_PATH=""
+ENV BASE_PATH=${BASE_PATH}
 
 # 127.0.0.1 statt localhost: der Server bindet auf 0.0.0.0 (siehe HOSTNAME oben),
 # lauscht also nur auf IPv4. In Alpine loest 'localhost' zuerst nach ::1 auf, und
 # wget bleibt bei diesem ersten Ergebnis — der Check schlaegt dauerhaft mit
 # "Connection refused" fehl und der Container gilt als unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:7211/api/health || exit 1
+  CMD bp="${BASE_PATH%/}"; while [ "${bp%/}" != "$bp" ]; do bp="${bp%/}"; done; [ -n "$bp" ] && [ "${bp#/}" = "$bp" ] && bp="/$bp"; wget --no-verbose --tries=1 --spider "http://127.0.0.1:7211${bp}/api/health" || exit 1
 
 # Drops to nextjs:nodejs via su-exec when started as root (only fixing
 # bind-mount permissions if needed); also supports --user 1001:1001 directly

@@ -1,3 +1,5 @@
+import { getBasePath, stripBasePathPrefix, urlEndsWithBasePath, withBasePath } from '../basePath';
+
 /**
  * Helpers for turning site-relative paths into copyable public URLs in Admin.
  *
@@ -24,5 +26,12 @@ export function buildPublicLink(
   const base = resolvePublicBaseUrl(siteUrl, fallbackOrigin);
   if (!path) return base;
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  return `${base}${normalizedPath}`;
+  const basePath = getBasePath();
+  if (!basePath) return `${base}${normalizedPath}`;
+  if (!base) return withBasePath(normalizedPath, basePath);
+  if (urlEndsWithBasePath(base, basePath)) {
+    const stripped = stripBasePathPrefix(normalizedPath, basePath);
+    return stripped === '/' ? base : `${base}${stripped}`;
+  }
+  return `${base}${withBasePath(normalizedPath, basePath)}`;
 }

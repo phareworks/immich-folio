@@ -128,6 +128,7 @@ MAP_TILE_API_KEY=your-tile-api-key    # generic API key for CARTO & custom `{key
 CONTACT_NOTIFY_URL=https://ntfy.sh/x  # push for new contact form messages, overrides settings.yaml
 PROOFING_WEBHOOK_URL=https://…         # notify on submitted client proofing selections
 PROOFING_ALLOW_GUEST_UPLOADS=false    # opt-in guest uploads into separate contributor albums, overrides settings.yaml
+BASE_PATH=/gallery                     # build-time subpath prefix (empty or "/" = root)
 ```
 
 > Login and setup endpoints have their own, much lower limits that `RATE_LIMIT_RPM` does not raise — see [Rate Limiting](security.md#rate-limiting).
@@ -319,6 +320,34 @@ and Traefik send it on their own; nginx needs the
 Opening the app over plain HTTP, e.g. `http://server:7211` on a home network,
 works too: the cookies are then set without `Secure`, since a browser would
 discard them otherwise.
+
+### Hosting Under a Subpath (`BASE_PATH`)
+
+To serve Immich Folio under a subpath such as `https://example.com/gallery`
+instead of the domain root, set `BASE_PATH`:
+
+```bash
+docker build --build-arg BASE_PATH=/gallery -t immich-folio .
+```
+
+> [!IMPORTANT]
+> **Build-time setting:** Next.js inlines `basePath` into client bundles during
+> `npm run build`. Passing `BASE_PATH` only at container runtime has no effect —
+> subpath deployments must rebuild the image with `--build-arg BASE_PATH=/gallery`
+> (the prebuilt image on GHCR is built for the root path).
+
+Trailing slashes are stripped and a leading slash is added automatically (for
+example, `portfolio/` becomes `/portfolio` and `/sub/gallery/` becomes
+`/sub/gallery`). Empty values and `/` serve from the root. Full URLs, query
+strings, fragments, and `..` segments are rejected at build time.
+
+Configure your reverse proxy to forward the subpath prefix **without stripping
+it** — Next.js expects to receive requests at `/gallery`, `/gallery/api/…`, and
+`/gallery/_next/…`. Set `SITE_URL` (or `url:` in `settings.yaml`) to include
+the subpath as well (e.g. `https://example.com/gallery`); sitemaps, OG tags, and
+share links avoid double-prefixing when both `SITE_URL` and `BASE_PATH` are set.
+The Docker `HEALTHCHECK` automatically checks
+`http://127.0.0.1:7211<BASE_PATH>/api/health`.
 
 ## CDN Mode
 

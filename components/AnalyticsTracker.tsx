@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { withBasePath } from '@/lib/basePath';
 
 export default function AnalyticsTracker() {
   const pathname = usePathname();
@@ -9,7 +10,7 @@ export default function AnalyticsTracker() {
   useEffect(() => {
     if (!pathname || pathname.startsWith('/admin') || pathname.startsWith('/api')) return;
 
-    fetch('/api/analytics/track', {
+    fetch(withBasePath('/api/analytics/track'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: pathname }),

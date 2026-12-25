@@ -29,6 +29,7 @@ import { useLatest } from '../useLatest';
 import type { GalleryVersionChange } from '@/lib/admin/pageRefs';
 import { useAdminDictionary } from '../AdminI18n';
 import { adminGet } from '../useAdminFetch';
+import { withBasePath } from '@/lib/basePath';
 
 /** Metadata draft persisted in sessionStorage — deliberately omits `password`. */
 interface PageMetaDraft {
@@ -354,7 +355,7 @@ export default function PagePanel({
     });
     if (!ok) return;
     try {
-      const res = await fetch(`/api/admin/pages/${encodeURIComponent(slug)}`, {
+      const res = await fetch(withBasePath(`/api/admin/pages/${encodeURIComponent(slug)}`), {
         method: 'DELETE',
       });
       const data = await res.json().catch(() => null);
@@ -407,7 +408,7 @@ export default function PagePanel({
           <IconFileText /> {fm?.title || slug}
         </h2>
         <a
-          href={`/${encodeURIComponent(slug)}`}
+          href={withBasePath(`/${encodeURIComponent(slug)}`)}
           target="_blank"
           rel="noopener noreferrer"
           className="admin-btn admin-btn-xs admin-btn-ghost"

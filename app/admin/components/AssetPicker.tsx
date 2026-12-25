@@ -8,6 +8,7 @@ import { useScrollLock } from './useScrollLock';
 import AlbumPicker from './AlbumPicker';
 import { useAdminDictionary } from './AdminI18n';
 import { adminGet } from './useAdminFetch';
+import { withBasePath } from '@/lib/basePath';
 
 interface AssetInfo {
   id: string;
@@ -467,7 +468,11 @@ export default function AssetPicker({
                     aria-label={label}
                     title={`${asset.originalFileName}\n${formatDate(asset.fileCreatedAt)}`}
                   >
-                    <img src={`/api/admin/thumbnail/${asset.id}`} alt="" loading="lazy" />
+                    <img
+                      src={withBasePath(`/api/admin/thumbnail/${asset.id}`)}
+                      alt=""
+                      loading="lazy"
+                    />
                     {isUsed && (
                       <span className="asset-picker-used-badge" aria-hidden="true">
                         <IconCheck size={11} />

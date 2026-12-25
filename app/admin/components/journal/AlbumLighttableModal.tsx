@@ -11,6 +11,7 @@ import { IconCheck, IconSearch, IconStar, IconX } from '../Icons';
 import { useScrollLock } from '../useScrollLock';
 import { useAdminDictionary } from '../AdminI18n';
 import { adminGet } from '../useAdminFetch';
+import { withBasePath } from '@/lib/basePath';
 
 interface AlbumLighttableModalProps {
   albumId: string;
@@ -277,7 +278,11 @@ export function AlbumLighttableModal({
                   onClick={() => toggleAsset(asset.id)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/admin/thumbnail/${asset.id}`} alt="" loading="lazy" />
+                  <img
+                    src={withBasePath(`/api/admin/thumbnail/${asset.id}`)}
+                    alt=""
+                    loading="lazy"
+                  />
                   {isSelected && (
                     <span className="asset-picker-order-badge" aria-hidden="true">
                       {order + 1}

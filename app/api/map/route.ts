@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { getConfig } from '@/lib/config';
 import { imageUrl } from '@/lib/urls';
+import { withBasePath } from '@/lib/basePath';
 import { isAuthenticated, siteLockResponse } from '@/lib/auth';
 import { getMapData } from '@/lib/mapService';
 import {
@@ -146,7 +147,7 @@ export async function GET(request: NextRequest) {
         ),
         albums: allowedAlbums.map((a) => ({
           name: a.name,
-          url: a.subpageSlug ? `/${a.subpageSlug}/${a.slug}` : `/${a.slug}`,
+          url: withBasePath(a.subpageSlug ? `/${a.subpageSlug}/${a.slug}` : `/${a.slug}`),
         })),
       };
     })

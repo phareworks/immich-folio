@@ -26,6 +26,7 @@ import type { SectionProps } from './types';
 import { useConfirm } from '../ConfirmDialog';
 import { rich, useAdminDictionary } from '../AdminI18n';
 import { adminMutate } from '../useAdminFetch';
+import { withBasePath } from '@/lib/basePath';
 
 /** Each language in its own name, so it can be found whatever the panel's language. */
 const LOCALE_NAMES: Record<Locale, string> = {
@@ -150,7 +151,7 @@ export default function GeneralSection({
               {/* eslint-disable-next-line @next/next/no-img-element -- the site's own icon route, a 32px preview */}
               <img
                 className="favicon-preview"
-                src={`/api/favicon?v=${faviconVersion}`}
+                src={withBasePath(`/api/favicon?v=${faviconVersion}`)}
                 alt={t.faviconAlt}
                 width={32}
                 height={32}
@@ -265,7 +266,12 @@ export default function GeneralSection({
               </div>
               <div className="v3-mini-tab">
                 {/* eslint-disable-next-line @next/next/no-img-element -- live favicon preview */}
-                <img src={`/api/favicon?v=${faviconVersion}`} alt="" width={12} height={12} />
+                <img
+                  src={withBasePath(`/api/favicon?v=${faviconVersion}`)}
+                  alt=""
+                  width={12}
+                  height={12}
+                />
                 <span>{liveSubtitle ? `${liveTitle} — ${liveSubtitle}` : liveTitle}</span>
               </div>
             </div>

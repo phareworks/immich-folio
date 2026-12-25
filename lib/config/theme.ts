@@ -1,5 +1,6 @@
 import type { AlbumCardStyle, SlideLabelMode, ThemeConfig, SettingsYaml } from './schema';
 import { PRESET_REGISTRY } from './presets.ts';
+import { withBasePath } from '../basePath.ts';
 
 /** The preset used when none is configured. */
 export const DEFAULT_PRESET = 'studio-modern';
@@ -277,7 +278,9 @@ export function resolveTheme(raw?: SettingsYaml['theme']): ThemeConfig {
  */
 export function getFontsCssUrl(families: string[]): string {
   const unique = [...new Set(families)];
-  return `/api/fonts/css?${unique.map((f) => `family=${encodeURIComponent(f)}`).join('&')}`;
+  return withBasePath(
+    `/api/fonts/css?${unique.map((f) => `family=${encodeURIComponent(f)}`).join('&')}`,
+  );
 }
 
 export function getThemeFontsUrl(theme: ThemeConfig): string {

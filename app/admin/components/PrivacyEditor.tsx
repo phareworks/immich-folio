@@ -25,6 +25,7 @@ import type { ProcessingFact } from '@/lib/privacy';
 import { rich, useAdminDictionary } from './AdminI18n';
 import { adminGet } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
+import { withBasePath } from '@/lib/basePath';
 
 interface PrivacyData {
   body: string;
@@ -233,7 +234,7 @@ function PrivacyEditorView({
                 {body.trim() && data.enabled && (
                   <a
                     className="admin-btn admin-btn-ghost admin-btn-sm"
-                    href="/privacy"
+                    href={withBasePath('/privacy')}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

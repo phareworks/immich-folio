@@ -11,6 +11,7 @@
 
 import crypto from 'crypto';
 import { getConfig } from './config';
+import { withBasePath } from './basePath';
 
 export const OG_TITLE_MAX = 200;
 export const OG_SUBTITLE_MAX = 100;
@@ -43,14 +44,14 @@ export function ogPhotoImageUrl(token: string, title: string, subtitle = ''): st
   try {
     secret = getConfig().authSecret;
   } catch {
-    return '/api/og';
+    return withBasePath('/api/og');
   }
   const t = clip(title, OG_TITLE_MAX);
   const s = clip(subtitle, OG_SUBTITLE_MAX);
   const params = new URLSearchParams({ photo: token, title: t });
   if (s) params.set('subtitle', s);
   params.set('sig', signPhoto(secret, token, t, s));
-  return `/api/og?${params.toString()}`;
+  return withBasePath(`/api/og?${params.toString()}`);
 }
 
 /**
@@ -130,14 +131,14 @@ export function ogImageUrl(title: string, subtitle = ''): string {
     secret = getConfig().authSecret;
   } catch {
     // No secret to sign with — the route then shows the site title anyway.
-    return '/api/og';
+    return withBasePath('/api/og');
   }
   const t = clip(title, OG_TITLE_MAX);
   const s = clip(subtitle, OG_SUBTITLE_MAX);
   const params = new URLSearchParams({ title: t });
   if (s) params.set('subtitle', s);
   params.set('sig', sign(secret, t, s));
-  return `/api/og?${params.toString()}`;
+  return withBasePath(`/api/og?${params.toString()}`);
 }
 
 /**

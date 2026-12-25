@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { withBasePath } from '@/lib/basePath';
 
 /**
  * The last resort: rendered when the root layout itself throws, which
@@ -72,7 +73,7 @@ export default function GlobalError({
                 the tree whose root layout just failed. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
-              href="/"
+              href={withBasePath('/')}
               style={{
                 padding: '10px 20px',
                 border: '1px solid transparent',

@@ -6,6 +6,7 @@ import type { AdminAssetMeta } from '@/lib/journalAutoCompose';
 import type { PhotoBurst } from '@/lib/travelJournal';
 import { IconCheck, IconFilm, IconStar, IconX } from '../../Icons';
 import { useAdminDictionary } from '../../AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 interface TravelLoupeModalProps {
   assetIds: string[];
@@ -69,7 +70,7 @@ export function TravelLoupeModal({
     const preload = (id: string | undefined) => {
       if (!id || metaById[id]?.type === 'VIDEO') return;
       const img = new window.Image();
-      img.src = `/api/admin/thumbnail/${encodeURIComponent(id)}?size=preview`;
+      img.src = withBasePath(`/api/admin/thumbnail/${encodeURIComponent(id)}?size=preview`);
     };
     preload(assetIds[index + 1]);
     preload(assetIds[index - 1]);
@@ -165,7 +166,7 @@ export function TravelLoupeModal({
           )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`/api/admin/thumbnail/${encodeURIComponent(currentId)}?size=preview`}
+            src={withBasePath(`/api/admin/thumbnail/${encodeURIComponent(currentId)}?size=preview`)}
             alt={asset?.description || asset?.originalFileName || ''}
           />
           {index < assetIds.length - 1 && (
@@ -235,7 +236,7 @@ export function TravelLoupeModal({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                  src={withBasePath(`/api/admin/thumbnail/${encodeURIComponent(id)}`)}
                   alt=""
                   width={84}
                   height={60}

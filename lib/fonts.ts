@@ -22,6 +22,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { resolveLocale } from './i18n/locales';
+import { withBasePath } from './basePath';
 
 export const FONT_WEIGHTS = '300;400;500;600';
 
@@ -138,7 +139,7 @@ function fileUrls(css: string): Map<string, string> {
 export function rewriteCss(css: string): string {
   return css.replace(
     /url\((https:\/\/fonts\.gstatic\.com\/[^)\s'"]+)\)/g,
-    (_, url: string) => `url(/api/fonts/file/${sha(url)}.woff2)`,
+    (_, url: string) => `url(${withBasePath(`/api/fonts/file/${sha(url)}.woff2`)})`,
   );
 }
 

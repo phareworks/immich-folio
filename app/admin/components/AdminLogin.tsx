@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useAdminDictionary } from './AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 interface Props {
   onSuccess: () => void;
@@ -25,7 +26,7 @@ export default function AdminLogin({ onSuccess, notice, photoUrl }: Props) {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/admin/auth', {
+      const res = await fetch(withBasePath('/api/admin/auth'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),

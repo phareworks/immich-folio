@@ -11,6 +11,7 @@ import { useDictionary } from './I18nProvider';
 import { LeafletMap, escapeHtml, type LeafletMarker } from './LeafletMap';
 import type { MapTilesConfig } from '@/lib/mapTiles';
 import { resolveRenderer } from '@/lib/mapTiles';
+import { withBasePath } from '@/lib/basePath';
 
 const GlobeMap = dynamic(() => import('./GlobeMap').then((m) => m.GlobeMap), {
   ssr: false,
@@ -64,7 +65,7 @@ export function MapView({ tileConfig }: { tileConfig?: MapTilesConfig }) {
     let cancelled = false;
 
     async function load() {
-      const res = await fetch('/api/map');
+      const res = await fetch(withBasePath('/api/map'));
       if (!res.ok) {
         let detail = '';
         try {

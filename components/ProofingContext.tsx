@@ -5,6 +5,7 @@ import { encodeProofBitmask, decodeProofBitmask } from '@/lib/proofing';
 import type { ProofClientUploadTarget, ProofComment } from '@/lib/proofSessions';
 import { useDictionary } from './I18nProvider';
 import { ProofingContext } from './useProofing';
+import { withBasePath } from '@/lib/basePath';
 
 export { useProofing } from './useProofing';
 
@@ -312,11 +313,14 @@ export function ProofingProvider({
     setSaveState('saving');
     const selected = albumTokens.filter((token) => favoritesRef.current.has(token));
     try {
-      const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/selection`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assets: selected }),
-      });
+      const res = await fetch(
+        withBasePath(`/api/proof/${encodeURIComponent(sessionToken)}/selection`),
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ assets: selected }),
+        },
+      );
       if (res.status === 409) {
         setSubmitted(true);
         setSaveState('saved');
@@ -344,7 +348,7 @@ export function ProofingProvider({
     const flush = () => {
       if (editsRef.current <= savedEdits.current) return;
       const selected = albumTokens.filter((token) => favoritesRef.current.has(token));
-      void fetch(`/api/proof/${encodeURIComponent(sessionToken)}/selection`, {
+      void fetch(withBasePath(`/api/proof/${encodeURIComponent(sessionToken)}/selection`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ assets: selected }),
@@ -366,7 +370,9 @@ export function ProofingProvider({
       lastPollAt = Date.now();
       try {
         const res = await fetch(
-          `/api/proof/${encodeURIComponent(sessionToken)}/state?since=${revisionRef.current}`,
+          withBasePath(
+            `/api/proof/${encodeURIComponent(sessionToken)}/state?since=${revisionRef.current}`,
+          ),
           { cache: 'no-store' },
         );
         if (!res.ok || cancelled) return;
@@ -479,11 +485,14 @@ export function ProofingProvider({
       };
 
       try {
-        const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/asset`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ assetToken, ...payload }),
-        });
+        const res = await fetch(
+          withBasePath(`/api/proof/${encodeURIComponent(sessionToken)}/asset`),
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ assetToken, ...payload }),
+          },
+        );
 
         if (res.status === 409) {
           finishInFlight(true);
@@ -677,7 +686,9 @@ export function ProofingProvider({
 
   const switchReviewer = useCallback(async () => {
     if (!sessionToken) return;
-    await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/auth`, { method: 'DELETE' });
+    await fetch(withBasePath(`/api/proof/${encodeURIComponent(sessionToken)}/auth`), {
+      method: 'DELETE',
+    });
     window.location.reload();
   }, [sessionToken]);
 
@@ -685,9 +696,12 @@ export function ProofingProvider({
     if (!sessionToken) return false;
     if (!useAtomic && editsRef.current > savedEdits.current && !(await saveNow())) return false;
     try {
-      const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/submit`, {
-        method: 'POST',
-      });
+      const res = await fetch(
+        withBasePath(`/api/proof/${encodeURIComponent(sessionToken)}/submit`),
+        {
+          method: 'POST',
+        },
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setSubmitted(true);
       return true;
@@ -700,9 +714,12 @@ export function ProofingProvider({
   const refreshSession = useCallback(async (): Promise<void> => {
     if (!sessionToken) return;
     try {
-      const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/status`, {
-        cache: 'no-store',
-      });
+      const res = await fetch(
+        withBasePath(`/api/proof/${encodeURIComponent(sessionToken)}/status`),
+        {
+          cache: 'no-store',
+        },
+      );
       if (!res.ok) return;
       const data = (await res.json().catch(() => null)) as {
         submitted?: unknown;
@@ -725,9 +742,12 @@ export function ProofingProvider({
     if (!useAtomic) return saveNow();
     setSaveState('saving');
     try {
-      const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/state`, {
-        cache: 'no-store',
-      });
+      const res = await fetch(
+        withBasePath(`/api/proof/${encodeURIComponent(sessionToken)}/state`),
+        {
+          cache: 'no-store',
+        },
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as {
         revision?: number;
@@ -931,7 +951,7 @@ export function ProofingProvider({
             download: sessionInit.download,
             downloadsRemaining,
             countDownload,
-            archiveUrl: `/api/proof/${encodeURIComponent(sessionInit.token)}/archive`,
+            archiveUrl: withBasePath(`/api/proof/${encodeURIComponent(sessionInit.token)}/archive`),
             token: sessionInit.token,
             uploadTargets: sessionInit.uploadTargets ?? [],
             collaborative,

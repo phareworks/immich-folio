@@ -12,6 +12,7 @@ import {
 } from '@/lib/essay';
 import { arrayMove } from '@dnd-kit/sortable';
 import { SortableBlockList, SortableBlockCard } from './SortableBlocks';
+import { withBasePath } from '@/lib/basePath';
 import {
   IconCamera,
   IconChevronUp,
@@ -353,7 +354,7 @@ export function EssayBlockEditor({
                 <div className="essay-photo-preview-container">
                   {block.assetId ? (
                     <img
-                      src={`/api/admin/thumbnail/${block.assetId}`}
+                      src={withBasePath(`/api/admin/thumbnail/${block.assetId}`)}
                       alt=""
                       className="essay-photo-thumbnail"
                       onError={(e) => {
@@ -449,7 +450,7 @@ export function EssayBlockEditor({
                     <div className="essay-photo-preview-container">
                       {block.assetIds[0] ? (
                         <img
-                          src={`/api/admin/thumbnail/${block.assetIds[0]}`}
+                          src={withBasePath(`/api/admin/thumbnail/${block.assetIds[0]}`)}
                           alt=""
                           className="essay-photo-thumbnail"
                           style={{ width: '80px', height: '60px' }}
@@ -533,7 +534,7 @@ export function EssayBlockEditor({
                     <div className="essay-photo-preview-container">
                       {block.assetIds[1] ? (
                         <img
-                          src={`/api/admin/thumbnail/${block.assetIds[1]}`}
+                          src={withBasePath(`/api/admin/thumbnail/${block.assetIds[1]}`)}
                           alt=""
                           className="essay-photo-thumbnail"
                           style={{ width: '80px', height: '60px' }}
@@ -642,7 +643,7 @@ export function EssayBlockEditor({
                       <div className="essay-photo-preview-container">
                         {assetId ? (
                           <img
-                            src={`/api/admin/thumbnail/${assetId}`}
+                            src={withBasePath(`/api/admin/thumbnail/${assetId}`)}
                             alt=""
                             className="essay-photo-thumbnail"
                             style={{ width: '80px', height: '60px' }}

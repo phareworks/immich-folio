@@ -28,6 +28,7 @@ import {
   SortableSubpageRow,
 } from './page-builder/SortableTiles';
 import PagePanel, { type PagePanelSaveHandle } from './page-builder/PagePanel';
+import { withBasePath } from '@/lib/basePath';
 import { isValidSlug } from '@/lib/journal';
 import { albumSlug, slugify } from '@/lib/config/schema';
 import type { ShareDialogTarget } from './ShareDialog';
@@ -611,7 +612,7 @@ export default function PageBuilder() {
   async function createPage(input: { title: string; slug: string; showInMenu: boolean }) {
     setCreatingPage(true);
     try {
-      const res = await fetch('/api/admin/pages', {
+      const res = await fetch(withBasePath('/api/admin/pages'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: input.title, slug: input.slug }),
@@ -1027,7 +1028,11 @@ export default function PageBuilder() {
             >
               <span className="pb-row-thumb">
                 {gallery.hero[0] ? (
-                  <img src={`/api/admin/thumbnail/${gallery.hero[0]}`} alt="" loading="lazy" />
+                  <img
+                    src={withBasePath(`/api/admin/thumbnail/${gallery.hero[0]}`)}
+                    alt=""
+                    loading="lazy"
+                  />
                 ) : (
                   <IconHome size={14} />
                 )}

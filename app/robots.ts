@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { getConfigOrNull } from '@/lib/config';
 import { isSiteLocked } from '@/lib/auth';
 import { absoluteUrl } from '@/lib/siteUrl';
+import { withBasePath } from '@/lib/basePath';
 
 /**
  * robots.txt (#472).
@@ -29,10 +30,10 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
+      allow: withBasePath('/'),
       // The image proxy, the admin panel and the installer have nothing to
       // offer a crawler and plenty to cost the Immich server behind them.
-      disallow: ['/api/', '/admin', '/install'],
+      disallow: [withBasePath('/api/'), withBasePath('/admin'), withBasePath('/install')],
     },
     // Omitted rather than guessed when no site URL is configured: robots.txt
     // requires an absolute sitemap URL.

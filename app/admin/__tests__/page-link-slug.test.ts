@@ -18,7 +18,8 @@ describe('page link from ?page=', () => {
 
   it('encodes the slug in the live-page link', () => {
     const src = read('app/admin/components/page-builder/PagePanel.tsx');
-    expect(src).toContain('href={`/${encodeURIComponent(slug)}`}');
+    expect(src).toContain('href={withBasePath(`/${encodeURIComponent(slug)}`)}');
     expect(src).not.toContain('href={`/${slug}`}');
+    expect(src).not.toContain('href={withBasePath(`/${slug}`)}');
   });
 });

@@ -6,6 +6,7 @@ import type { PhotoBurst, TripStop } from '@/lib/travelJournal';
 import { IconCheck, IconEye, IconFilm, IconSearch, IconSparkles, IconStar } from '../../Icons';
 import { useAdminDictionary } from '../../AdminI18n';
 import { TravelLoupeModal } from './TravelLoupeModal';
+import { withBasePath } from '@/lib/basePath';
 
 type CurateFilter = 'moments' | 'picked' | 'favorites' | 'videos' | 'all';
 
@@ -209,7 +210,7 @@ export function TravelCurateStep({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                  src={withBasePath(`/api/admin/thumbnail/${encodeURIComponent(id)}`)}
                   alt=""
                   width={240}
                   height={180}
@@ -397,7 +398,7 @@ export function TravelCurateStep({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                        src={withBasePath(`/api/admin/thumbnail/${encodeURIComponent(id)}`)}
                         alt=""
                         width={320}
                         height={240}

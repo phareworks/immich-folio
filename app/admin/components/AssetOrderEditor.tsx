@@ -24,6 +24,7 @@ import { useAdminDictionary } from './AdminI18n';
 import { useAdminFetch } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
 import { dndAnnouncements } from './dndAnnouncements';
+import { withBasePath } from '@/lib/basePath';
 
 interface AssetInfo {
   id: string;
@@ -82,7 +83,7 @@ function SortableAssetTile({
         {...attributes}
         {...listeners}
       >
-        <img src={`/api/admin/thumbnail/${asset.id}`} alt="" loading="lazy" />
+        <img src={withBasePath(`/api/admin/thumbnail/${asset.id}`)} alt="" loading="lazy" />
         <span className="order-tile-index">{index + 1}</span>
       </button>
       <button
@@ -261,7 +262,11 @@ export default function AssetOrderEditor({
                     aria-label={t.pin(asset.originalFileName)}
                     onClick={() => setPinnedIds([...pinnedIds, asset.id])}
                   >
-                    <img src={`/api/admin/thumbnail/${asset.id}`} alt="" loading="lazy" />
+                    <img
+                      src={withBasePath(`/api/admin/thumbnail/${asset.id}`)}
+                      alt=""
+                      loading="lazy"
+                    />
                     <span className="order-tile-action" aria-hidden="true">
                       +
                     </span>

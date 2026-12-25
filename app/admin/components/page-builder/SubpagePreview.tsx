@@ -8,6 +8,7 @@ import type { AlbumEntry, ImmichAlbumInfo, Subpage } from './types';
 import { useAdminDictionary } from '../AdminI18n';
 import { useAdminFetch } from '../useAdminFetch';
 import AdminLoadState from '../AdminLoadState';
+import { withBasePath } from '@/lib/basePath';
 
 interface SubpagePreviewProps {
   sp: Subpage;
@@ -109,7 +110,7 @@ export default function SubpagePreview({ sp, immichAlbums, index }: SubpagePrevi
               // does not.
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={`/api/admin/thumbnail/${album.thumb}`}
+                src={withBasePath(`/api/admin/thumbnail/${album.thumb}`)}
                 alt=""
                 style={{
                   position: 'absolute',

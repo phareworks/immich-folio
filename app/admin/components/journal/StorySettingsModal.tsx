@@ -6,6 +6,7 @@ import type { AssetPickTarget } from './BlockFields';
 import PasswordField from '../fields/PasswordField';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { useAdminDictionary } from '../AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 type Frontmatter = ParsedJournal['frontmatter'];
 
@@ -160,7 +161,9 @@ export function StorySettingsModal({
                 {effectiveCoverAssetId ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={`/api/admin/thumbnail/${encodeURIComponent(effectiveCoverAssetId)}`}
+                    src={withBasePath(
+                      `/api/admin/thumbnail/${encodeURIComponent(effectiveCoverAssetId)}`,
+                    )}
                     alt={t.coverAlt}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
@@ -221,7 +224,7 @@ export function StorySettingsModal({
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={`/api/admin/thumbnail/${encodeURIComponent(id)}`}
+                          src={withBasePath(`/api/admin/thumbnail/${encodeURIComponent(id)}`)}
                           alt=""
                           width={160}
                           height={120}

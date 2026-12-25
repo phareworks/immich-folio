@@ -13,6 +13,7 @@ import { getConfig, SubpageConfig } from './config';
 // '@/lib/config' wholesale would otherwise lose this helper.
 import { normalizeSlug, resolveZoom } from './config/schema';
 import { verifyScrypt, generateScryptHash, isScryptHash, burnScrypt } from './password';
+import { getBasePath } from './basePath';
 
 const TOKEN_EXPIRY_HOURS = 24;
 
@@ -324,7 +325,7 @@ export async function authenticate(
   const token = authToken(tokenKey(key, type), storedPassword, Date.now() + maxAge * 1000);
   const secureFlag = secure ? '; Secure' : '';
 
-  return `${cookieName(key, type)}=${token}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Strict${secureFlag}`;
+  return `${cookieName(key, type)}=${token}; HttpOnly; Path=${getBasePath() || '/'}; Max-Age=${maxAge}; SameSite=Strict${secureFlag}`;
 }
 
 /**
@@ -498,7 +499,7 @@ export async function authenticateProofReviewer(
   const encodedReviewer = Buffer.from(resolvedReviewer, 'utf8').toString('base64url');
   const sig = proofSignature(session.id, resolvedReviewer, session.passwordHash ?? '', expiresAt);
   const secureFlag = secure ? '; Secure' : '';
-  const cookie = `${proofReviewerCookieName(session.id)}=${expiresAt}.${encodedReviewer}.${sig}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Strict${secureFlag}`;
+  const cookie = `${proofReviewerCookieName(session.id)}=${expiresAt}.${encodedReviewer}.${sig}; HttpOnly; Path=${getBasePath() || '/'}; Max-Age=${maxAge}; SameSite=Strict${secureFlag}`;
 
   return { cookie, reviewer: resolvedReviewer };
 }
@@ -506,7 +507,7 @@ export async function authenticateProofReviewer(
 /** Expire the proofing reviewer cookie immediately (used when switching reviewers). */
 export function clearProofReviewerCookie(sessionId: string, secure = true): string {
   const secureFlag = secure ? '; Secure' : '';
-  return `${proofReviewerCookieName(sessionId)}=; HttpOnly; Path=/; Max-Age=0; SameSite=Strict${secureFlag}`;
+  return `${proofReviewerCookieName(sessionId)}=; HttpOnly; Path=${getBasePath() || '/'}; Max-Age=0; SameSite=Strict${secureFlag}`;
 }
 
 /**

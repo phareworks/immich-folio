@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 // index pulls in `fs` and cannot be bundled into a client component.
 import { DEFAULT_PRESET } from '@/lib/config/theme';
 import { PRESET_REGISTRY } from '@/lib/config/presets';
+import { withBasePath } from '@/lib/basePath';
 import '../admin/admin.css';
 import './install.css';
 
@@ -126,7 +127,7 @@ export function InstallWizard({
 
     for (const assetId of missing) {
       fetchedThumbsRef.current.add(assetId);
-      fetch('/api/install/thumbnail', {
+      fetch(withBasePath('/api/install/thumbnail'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-setup-token': setupToken },
         body: JSON.stringify({ apiUrl: apiUrl.trim(), apiKey: apiKey.trim(), assetId }),
@@ -158,7 +159,7 @@ export function InstallWizard({
     setTesting(true);
     setTestError('');
     try {
-      const res = await fetch('/api/install/albums', {
+      const res = await fetch(withBasePath('/api/install/albums'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-setup-token': setupToken },
         body: JSON.stringify({ apiUrl: apiUrl.trim(), apiKey: apiKey.trim() }),
@@ -207,7 +208,7 @@ export function InstallWizard({
     setInstalling(true);
     setInstallError('');
     try {
-      const res = await fetch('/api/install', {
+      const res = await fetch(withBasePath('/api/install'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-setup-token': setupToken },
         body: JSON.stringify({

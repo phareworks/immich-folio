@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { getConfigOrNull } from '@/lib/config';
 import { accentForMode } from '@/lib/config/theme';
+import { withBasePath } from '@/lib/basePath';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,18 +21,18 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: title,
     description:
       config?.seo.description || config?.siteSubtitle || 'Photography portfolio powered by Immich',
-    start_url: '/',
+    start_url: withBasePath('/'),
     display: 'standalone',
     background_color: isLight ? '#f5f4f0' : '#0c0c0c',
     theme_color: themeColor,
     icons: [
       {
-        src: '/icon-192.png',
+        src: withBasePath('/icon-192.png'),
         sizes: '192x192',
         type: 'image/png',
       },
       {
-        src: '/icon-512.png',
+        src: withBasePath('/icon-512.png'),
         sizes: '512x512',
         type: 'image/png',
       },

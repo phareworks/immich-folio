@@ -6,6 +6,7 @@ import { useModalDialog } from '@/hooks/useModalDialog';
 import { IconFolder } from './Icons';
 import { useAdminDictionary } from './AdminI18n';
 import { toggleSelection } from '@/lib/admin/assetSelection';
+import { withBasePath } from '@/lib/basePath';
 
 interface ImmichAlbumInfo {
   id: string;
@@ -122,7 +123,7 @@ export default function AlbumPicker({
                   {album.thumbnailAssetId ? (
                     <img
                       className="picker-thumb-img"
-                      src={`/api/admin/thumbnail/${album.thumbnailAssetId}`}
+                      src={withBasePath(`/api/admin/thumbnail/${album.thumbnailAssetId}`)}
                       alt=""
                       loading="lazy"
                     />

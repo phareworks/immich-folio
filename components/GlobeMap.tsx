@@ -19,6 +19,7 @@ import { useEffect, useRef } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useDictionary } from './I18nProvider';
 import { getMapTileLayerOptions, type MapTilesConfig } from '@/lib/mapTiles';
+import { withBasePath } from '@/lib/basePath';
 import type { LeafletMarker } from './LeafletMap';
 
 interface GlobeMapProps {
@@ -75,9 +76,11 @@ export function GlobeMap({
        * origin, per the library-assets rule (#699).
        */
       const version = typeof maplibregl.getVersion === 'function' ? maplibregl.getVersion() : '';
-      const workerUrl = version
-        ? `/maplibre-gl-worker.mjs?v=${encodeURIComponent(version)}`
-        : '/maplibre-gl-worker.mjs';
+      const workerUrl = withBasePath(
+        version
+          ? `/maplibre-gl-worker.mjs?v=${encodeURIComponent(version)}`
+          : '/maplibre-gl-worker.mjs',
+      );
       maplibregl.setWorkerUrl(workerUrl);
 
       /*

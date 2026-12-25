@@ -8,6 +8,7 @@ import { IconCheck, IconFolder, IconImage, IconSearch, IconSparkles, IconStar } 
 import { useAdminDictionary } from '../AdminI18n';
 import { adminGet } from '../useAdminFetch';
 import { useLatest } from '../useLatest';
+import { withBasePath } from '@/lib/basePath';
 
 export interface FilmstripAsset {
   id: string;
@@ -84,7 +85,7 @@ function DraggableFilmstripTile({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`/api/admin/thumbnail/${asset.id}`}
+        src={withBasePath(`/api/admin/thumbnail/${asset.id}`)}
         alt={asset.originalFileName || ''}
         loading="lazy"
         draggable={false}

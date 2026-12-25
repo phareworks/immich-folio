@@ -6,6 +6,7 @@
 import { encodeAssetId } from './tokens';
 import { env } from './env';
 import { cdnBase } from './cdn';
+import { withBasePath } from './basePath';
 import { thumbHashToBlurDataUrl, thumbHashToDominantHex } from './thumbhash';
 import type { ImmichAsset } from './immich';
 import { formatLens } from './exif';
@@ -72,14 +73,16 @@ export function imageUrl(
   const ref = typeof asset === 'string' ? { id: asset } : asset;
   const marker = editMarker(ref);
   const edit = marker ? `&e=${marker}` : '';
-  return `${cdnBase()}/api/image/${encodeAssetId(ref.id)}?size=${size}${edit}${cacheBuster}`;
+  const base = cdnBase();
+  const path = `/api/image/${encodeAssetId(ref.id)}?size=${size}${edit}${cacheBuster}`;
+  return base ? `${base}${path}` : withBasePath(path);
 }
 
 /**
  * Generate a public EXIF API URL for an asset.
  */
 export function exifUrl(assetId: string): string {
-  return `/api/exif/${encodeAssetId(assetId)}`;
+  return withBasePath(`/api/exif/${encodeAssetId(assetId)}`);
 }
 
 /**
@@ -94,7 +97,9 @@ export function exifUrl(assetId: string): string {
 const VIDEO_REVISION = '2';
 
 export function videoUrl(assetId: string): string {
-  return `${cdnBase()}/api/video/${encodeAssetId(assetId)}?r=${VIDEO_REVISION}${cacheBuster}`;
+  const base = cdnBase();
+  const path = `/api/video/${encodeAssetId(assetId)}?r=${VIDEO_REVISION}${cacheBuster}`;
+  return base ? `${base}${path}` : withBasePath(path);
 }
 
 /**
@@ -155,7 +160,7 @@ export function assetExifSummary(asset: Pick<ImmichAsset, 'exifInfo'>): ExifSumm
  * that album.
  */
 export function downloadUrl(albumId: string, assetId: string): string {
-  return `/api/download/${encodeAssetId(albumId)}/${encodeAssetId(assetId)}`;
+  return withBasePath(`/api/download/${encodeAssetId(albumId)}/${encodeAssetId(assetId)}`);
 }
 
 /**
@@ -168,7 +173,7 @@ export function downloadUrl(albumId: string, assetId: string): string {
  * must not be cached at the edge.
  */
 export function zoomUrl(albumId: string, assetId: string): string {
-  return `/api/zoom/${encodeAssetId(albumId)}/${encodeAssetId(assetId)}`;
+  return withBasePath(`/api/zoom/${encodeAssetId(albumId)}/${encodeAssetId(assetId)}`);
 }
 
 /**
@@ -178,7 +183,7 @@ export function zoomUrl(albumId: string, assetId: string): string {
  * unpublished proofing albums can still offer 1:1 sharpness zoom.
  */
 export function proofZoomUrl(token: string, assetId: string): string {
-  return `/api/proof/${encodeURIComponent(token)}/zoom/${encodeAssetId(assetId)}`;
+  return withBasePath(`/api/proof/${encodeURIComponent(token)}/zoom/${encodeAssetId(assetId)}`);
 }
 
 /**
@@ -190,7 +195,7 @@ export function proofZoomUrl(token: string, assetId: string): string {
  * returns just those assets.
  */
 export function archiveUrl(albumId: string): string {
-  return `/api/download/${encodeAssetId(albumId)}/archive`;
+  return withBasePath(`/api/download/${encodeAssetId(albumId)}/archive`);
 }
 
 /**

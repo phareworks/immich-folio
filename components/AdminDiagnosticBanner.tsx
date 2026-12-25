@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { IconGear, IconRefresh } from './Icons';
 import { adminEn } from '@/lib/i18n/admin/en';
 import type { AdminDictionary } from '@/lib/i18n/admin';
+import { withBasePath } from '@/lib/basePath';
 
 interface AdminDiagnosticBannerProps {
   slug: string;
@@ -66,7 +67,7 @@ export function AdminDiagnosticBanner({
       </div>
 
       <div className="admin-diagnostic-banner__actions">
-        <a href={`/${slug}?fresh=1`} className="empty-state__button">
+        <a href={withBasePath(`/${slug}?fresh=1`)} className="empty-state__button">
           <IconRefresh size={14} aria-hidden="true" /> {dict.reloadFresh}
         </a>
         <Link href="/admin/pages" className="empty-state__button empty-state__button--quiet">

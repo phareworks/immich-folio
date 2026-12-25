@@ -20,6 +20,7 @@ import { useCallback, type MutableRefObject } from 'react';
 import { useChoice } from './ConfirmDialog';
 import { useAdminDictionary } from './AdminI18n';
 import type { AdminDictionary } from '@/lib/i18n/admin';
+import { withBasePath } from '@/lib/basePath';
 
 /** What a versioned save writes; named in the conflict dialog. */
 export type SaveSubject = keyof AdminDictionary['shell']['conflict']['subjects'];
@@ -67,7 +68,7 @@ export function useVersionedSave() {
     ): Promise<VersionedSaveResult> => {
       let version = versionRef.current;
       for (;;) {
-        const res = await fetch(url, {
+        const res = await fetch(withBasePath(url), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', ...ifMatch(version) },
           body: JSON.stringify(body),

@@ -10,6 +10,7 @@ import { isAdminPath } from '@/lib/admin/paths';
 import { isInstallPath } from '@/lib/install';
 import { cdnOrigin } from '@/lib/cdn';
 import { getMapTileLayerOptions, resolveRenderer } from '@/lib/mapTiles';
+import { withBasePath } from '@/lib/basePath';
 
 /** Where a locked-out visitor is rewritten to. */
 const GATE_PATH = '/gate';
@@ -72,8 +73,9 @@ function siteGate(request: NextRequest): NextResponse | null {
   if (unlocked) return null;
 
   // Rewrite, not redirect: the URL the visitor asked for stays in the address
-  // bar, so unlocking lands them where they were going.
-  return NextResponse.rewrite(new URL(GATE_PATH, request.url));
+  // bar, so unlocking lands them where they were going. Prefix with basePath
+  // while keeping request.url's origin so Next routes internally (#704).
+  return NextResponse.rewrite(new URL(withBasePath(GATE_PATH), request.url));
 }
 
 /**

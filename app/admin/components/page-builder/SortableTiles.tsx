@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { IconFileText, IconFolder, IconGripVertical, IconLock, IconX } from '../Icons';
 import type { Subpage } from './types';
 import { useAdminDictionary } from '../AdminI18n';
+import { withBasePath } from '@/lib/basePath';
 
 // ── Sortable Hero Tile ─────────────────────────────────────────
 
@@ -51,7 +52,7 @@ export function SortableHeroTile({
       >
         <IconGripVertical size={18} className="svg-icon svg-drag" />
       </div>
-      <img src={`/api/admin/thumbnail/${id}`} alt="" loading="lazy" />
+      <img src={withBasePath(`/api/admin/thumbnail/${id}`)} alt="" loading="lazy" />
       <button className="hero-tile-remove" onClick={onRemove} title={dict.common.remove}>
         <IconX size={14} />
       </button>
@@ -111,7 +112,7 @@ export function SortableSubpageRow({
       <button type="button" className="pb-row-main" onClick={onClick} aria-current={isActive}>
         <span className="pb-row-thumb">
           {thumb ? (
-            <img src={`/api/admin/thumbnail/${thumb}`} alt="" loading="lazy" />
+            <img src={withBasePath(`/api/admin/thumbnail/${thumb}`)} alt="" loading="lazy" />
           ) : (
             <IconFolder size={14} />
           )}

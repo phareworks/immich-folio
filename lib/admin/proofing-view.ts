@@ -5,6 +5,7 @@
 
 import { immich, type ImmichAlbum } from '@/lib/immich';
 import { imageUrl } from '@/lib/urls';
+import { withBasePath } from '@/lib/basePath';
 import {
   agreedAssetIds,
   downloadsRemaining,
@@ -114,7 +115,7 @@ export function toAdminSession(
       label: c.label,
       canUpload: Boolean(c.shareKey || c.shareSlug),
     })),
-    link: `/proof/${session.token}`,
+    link: withBasePath(`/proof/${session.token}`),
     createdAt: session.createdAt,
     expiresOn: session.expiresOn ?? null,
     download: session.download,
