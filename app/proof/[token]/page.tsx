@@ -118,7 +118,8 @@ export default async function ProofPage({ params }: ProofPageProps) {
   const serverClusters = clusterProofAssets(media, { locationPrecision });
 
   const assetById = new Map(media.map((a) => [a.id, a]));
-  const tokenById = new Map(media.map((a) => [a.id, encodeAssetId(a.id)]));
+  const tokenById = new Map(media.map((a, i) => [a.id, images[i].id]));
+  const tokenOf = (id: string) => tokenById.get(id) ?? encodeAssetId(id);
 
   const clientClusters: ClientProofCluster[] = serverClusters.map((c) => {
     const coverAsset = c.coverAssetId ? assetById.get(c.coverAssetId) : undefined;
@@ -145,7 +146,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
     };
   });
 
-  const snapshot = buildClientProofSnapshot(session, media, encodeAssetId);
+  const snapshot = buildClientProofSnapshot(session, media, tokenOf);
   const clusteringMode = session.clustering ?? 'auto';
   const defaultToClusters = shouldDefaultToClusters(serverClusters, media.length, clusteringMode);
   const showClusteringControls = clusteringMode !== 'off' && clientClusters.length > 0;

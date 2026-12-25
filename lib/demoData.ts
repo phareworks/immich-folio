@@ -332,9 +332,9 @@ export async function demoStreamAsset(
     entry.file,
   );
   try {
-    const st = await fs.stat(filePath);
+    const st = await fs.stat(/* turbopackIgnore: true */ filePath);
     if (!st.isFile()) return null;
-    const nodeStream = createReadStream(filePath);
+    const nodeStream = createReadStream(/* turbopackIgnore: true */ filePath);
     return {
       stream: Readable.toWeb(nodeStream) as ReadableStream,
       contentType: 'image/jpeg',

@@ -514,4 +514,17 @@ describe('POST upload', () => {
     expect(res.status).toBe(413);
     expect(mockUploadViaShare).not.toHaveBeenCalled();
   });
+
+  it('returns unchanged: true from /state without loading the Immich album', async () => {
+    const s = await session();
+    mockAlbum.mockClear();
+
+    const stateRes = await stateGet(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/state?since=99`),
+      ctx(s.token),
+    );
+    expect(stateRes.status).toBe(200);
+    expect(await stateRes.json()).toMatchObject({ unchanged: true });
+    expect(mockAlbum).not.toHaveBeenCalled();
+  });
 });

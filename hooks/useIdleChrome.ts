@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 
+const RESET_THROTTLE_MS = 150;
+
 /**
  * Marks viewer chrome idle after `delayMs` of inactivity while `canHide` is true (#611).
  *
@@ -15,14 +17,26 @@ export function useIdleChrome(canHide: boolean, delayMs = 3000): boolean {
     if (!canHide) return;
 
     let idleTimer: number;
-    const resetIdle = () => {
-      setIdle(false);
+    let isIdle = false;
+    let lastResetAt = 0;
+    const schedule = () => {
       window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => setIdle(true), delayMs);
+      idleTimer = window.setTimeout(() => {
+        isIdle = true;
+        setIdle(true);
+      }, delayMs);
+    };
+    const resetIdle = () => {
+      const now = Date.now();
+      if (!isIdle && now - lastResetAt < RESET_THROTTLE_MS) return;
+      lastResetAt = now;
+      isIdle = false;
+      setIdle(false);
+      schedule();
     };
 
-    idleTimer = window.setTimeout(() => setIdle(true), delayMs);
-    window.addEventListener('pointermove', resetIdle);
+    schedule();
+    window.addEventListener('pointermove', resetIdle, { passive: true });
     window.addEventListener('pointerdown', resetIdle);
     window.addEventListener('keydown', resetIdle);
     window.addEventListener('touchstart', resetIdle, { passive: true });

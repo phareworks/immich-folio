@@ -67,6 +67,7 @@ import {
   flushPrewarm,
   getPrewarmStatus,
   resetPrewarmForTest,
+  schedulePrewarmAlbum,
 } from '@/lib/diskCachePrewarm';
 import { encodeAssetId } from '@/lib/tokens';
 import { editMarker } from '@/lib/urls';
@@ -251,5 +252,31 @@ describe('diskCachePrewarm (#890)', () => {
     await flushPrewarm();
     expect(invalidateAllMock).toHaveBeenCalledTimes(1);
     expect(getPrewarmStatus().lastReason).toBe('webhook:asset.updated');
+  });
+
+  it('preserves editMarker for edited album cover photos in schedulePrewarmAlbum', async () => {
+    const coverAsset = {
+      id: '33333333-3333-4333-8333-333333333333',
+      type: 'IMAGE',
+      isEdited: true,
+      updatedAt: '2026-12-05T10:00:00.000Z',
+    };
+    getAlbumMock.mockResolvedValueOnce({
+      id: 'alb-edited',
+      albumThumbnailAssetId: coverAsset.id,
+      assets: [coverAsset],
+    });
+    streamAssetMock.mockImplementation(async () => makeStream(Buffer.from('ok'), 'image/jpeg'));
+
+    schedulePrewarmAlbum('alb-edited', 'webhook:album.updated');
+    await flushPrewarm();
+
+    const expectedKey = diskImageCache.keyFor({
+      token: encodeAssetId(coverAsset.id),
+      size: 'preview',
+      edit: editMarker(coverAsset),
+      cacheVersion: '',
+    });
+    expect(await diskImageCache.has(expectedKey, 'preview')).toBe(true);
   });
 });

@@ -29,12 +29,15 @@ export interface PrewarmStatus {
 }
 
 interface PrewarmItem {
+  key: string;
   assetId: string;
   edit: string | null;
+  bulk: boolean;
 }
 
 interface PrewarmState {
   queue: PrewarmItem[];
+  queueHead: number;
   pendingIds: Set<string>;
   activeIds: Set<string>;
   running: boolean;
@@ -45,17 +48,26 @@ interface PrewarmState {
   lastReason: string | null;
   runnerPromise: Promise<void> | null;
   schedulePromises: Set<Promise<void>>;
+  publishedRunning: boolean;
+  publishedPendingReason: string | null;
 }
 
 const CONCURRENCY = 2;
+const STREAM_READ_TIMEOUT_MS = 30_000;
+const BULK_CAPACITY_RATIO = 0.9;
 const TIERS = ['thumbnail', 'preview'] as const;
 const STATE_KEY = Symbol.for('immich-folio.disk-cache-prewarm.v1');
+
+function itemKey(assetId: string, edit: string | null): string {
+  return `${assetId}\0${edit ?? ''}`;
+}
 
 function getState(): PrewarmState {
   const holder = globalThis as unknown as Record<symbol, PrewarmState | undefined>;
   if (!holder[STATE_KEY]) {
     holder[STATE_KEY] = {
       queue: [],
+      queueHead: 0,
       pendingIds: new Set(),
       activeIds: new Set(),
       running: false,
@@ -66,15 +78,25 @@ function getState(): PrewarmState {
       lastReason: null,
       runnerPromise: null,
       schedulePromises: new Set(),
+      publishedRunning: false,
+      publishedPendingReason: null,
     };
   }
   return holder[STATE_KEY];
+}
+
+function remainingQueue(state: PrewarmState): number {
+  return Math.max(0, state.queue.length - state.queueHead);
 }
 
 async function warmOneAsset(state: PrewarmState, item: PrewarmItem): Promise<void> {
   const token = encodeAssetId(item.assetId);
   for (const tier of TIERS) {
     if (!diskImageCache.isEnabled()) return;
+    if (item.bulk && diskImageCache.isNearCapacity(BULK_CAPACITY_RATIO)) {
+      state.skipped++;
+      continue;
+    }
     const key = diskImageCache.keyFor({
       token,
       size: tier,
@@ -92,7 +114,9 @@ async function warmOneAsset(state: PrewarmState, item: PrewarmItem): Promise<voi
         continue;
       }
       const contentType = sanitizeImageContentType(res.contentType);
-      const stored = await diskImageCache.storeStream(key, tier, res.stream, contentType);
+      const stored = await diskImageCache.storeStream(key, tier, res.stream, contentType, {
+        readTimeoutMs: STREAM_READ_TIMEOUT_MS,
+      });
       if (stored) {
         state.warmed++;
       } else {
@@ -105,15 +129,23 @@ async function warmOneAsset(state: PrewarmState, item: PrewarmItem): Promise<voi
 }
 
 async function runWorker(state: PrewarmState): Promise<void> {
-  while (state.queue.length > 0 && diskImageCache.isEnabled()) {
-    const item = state.queue.shift();
+  while (state.queueHead < state.queue.length && diskImageCache.isEnabled()) {
+    const item = state.queue[state.queueHead++];
+    if (state.queueHead >= state.queue.length) {
+      state.queue = [];
+      state.queueHead = 0;
+    }
     if (!item) break;
-    state.pendingIds.delete(item.assetId);
-    state.activeIds.add(item.assetId);
+    state.pendingIds.delete(item.key);
+    state.activeIds.add(item.key);
     try {
+      if (item.bulk && diskImageCache.isNearCapacity(BULK_CAPACITY_RATIO)) {
+        state.skipped += TIERS.length;
+        continue;
+      }
       await warmOneAsset(state, item);
     } finally {
-      state.activeIds.delete(item.assetId);
+      state.activeIds.delete(item.key);
     }
   }
 }
@@ -121,7 +153,7 @@ async function runWorker(state: PrewarmState): Promise<void> {
 function ensureRunner(state: PrewarmState): Promise<void> {
   if (state.runnerPromise) return state.runnerPromise;
   state.running = true;
-  const workerCount = Math.min(CONCURRENCY, Math.max(1, state.queue.length));
+  const workerCount = Math.min(CONCURRENCY, Math.max(1, remainingQueue(state)));
   const promise = Promise.all(Array.from({ length: workerCount }, () => runWorker(state)))
     .then(() => {
       state.running = false;
@@ -130,7 +162,7 @@ function ensureRunner(state: PrewarmState): Promise<void> {
     .finally(() => {
       state.runnerPromise = null;
       // Pick up anything enqueued right as the previous batch finished.
-      if (state.queue.length > 0 && diskImageCache.isEnabled()) {
+      if (remainingQueue(state) > 0 && diskImageCache.isEnabled()) {
         void ensureRunner(state);
       }
     });
@@ -145,26 +177,30 @@ function ensureRunner(state: PrewarmState): Promise<void> {
 export async function enqueuePrewarmAssets(
   items: Array<string | ImageRef>,
   reason: string,
+  options?: { bulk?: boolean },
 ): Promise<void> {
   if (!diskImageCache.isEnabled() || items.length === 0) return;
 
   const state = getState();
-  if (!state.running && state.queue.length === 0) {
+  if (!state.running && remainingQueue(state) === 0) {
     state.warmed = 0;
     state.skipped = 0;
     state.failed = 0;
   }
   state.lastReason = reason;
+  const bulk = options?.bulk === true;
 
   for (const raw of items) {
     const ref: ImageRef = typeof raw === 'string' ? { id: raw } : raw;
     if (!ref.id) continue;
-    if (state.pendingIds.has(ref.id) || state.activeIds.has(ref.id)) continue;
-    state.pendingIds.add(ref.id);
-    state.queue.push({ assetId: ref.id, edit: editMarker(ref) });
+    const edit = editMarker(ref);
+    const key = itemKey(ref.id, edit);
+    if (state.pendingIds.has(key) || state.activeIds.has(key)) continue;
+    state.pendingIds.add(key);
+    state.queue.push({ key, assetId: ref.id, edit, bulk });
   }
 
-  if (state.queue.length > 0) {
+  if (remainingQueue(state) > 0) {
     void ensureRunner(state);
   }
 }
@@ -175,6 +211,24 @@ function trackSchedule(task: Promise<void>): void {
   void task.finally(() => {
     state.schedulePromises.delete(task);
   });
+}
+
+function collectAlbumRefs(
+  album: { albumThumbnailAssetId?: string | null; assets: Array<ImageRef & { type: string }> },
+  refs: Array<string | ImageRef>,
+): void {
+  const seenIds = new Set<string>();
+  // Full asset objects carry edit markers (isEdited/updatedAt), so enqueue
+  // them before falling back to a bare albumThumbnailAssetId string.
+  for (const asset of album.assets) {
+    if (asset.type === 'IMAGE' || asset.type === 'VIDEO') {
+      seenIds.add(asset.id);
+      refs.push(asset);
+    }
+  }
+  if (album.albumThumbnailAssetId && !seenIds.has(album.albumThumbnailAssetId)) {
+    refs.push(album.albumThumbnailAssetId);
+  }
 }
 
 /**
@@ -189,12 +243,7 @@ export function schedulePrewarmAlbum(albumId: string, reason = 'webhook-album'):
         const album = await immich.getAlbum(albumId).catch(() => null);
         if (!album) return;
         const refs: Array<string | ImageRef> = [];
-        if (album.albumThumbnailAssetId) refs.push(album.albumThumbnailAssetId);
-        for (const asset of album.assets) {
-          if (asset.type === 'IMAGE' || asset.type === 'VIDEO') {
-            refs.push(asset);
-          }
-        }
+        collectAlbumRefs(album, refs);
         await enqueuePrewarmAssets(refs, reason);
       } catch {
         // Background pre-warming is best-effort and must never crash a request.
@@ -206,50 +255,61 @@ export function schedulePrewarmAlbum(albumId: string, reason = 'webhook-album'):
 /**
  * Fire-and-forget pre-warming for all currently published albums, hero images,
  * and journal entries (e.g. after saving `gallery.yaml`, a journal entry, or a
- * wildcard webhook).
+ * wildcard webhook). Concurrent calls coalesce into a single follow-up pass.
  */
 export function schedulePrewarmPublished(reason: string): void {
   if (!diskImageCache.isEnabled()) return;
+  const state = getState();
+  if (state.publishedRunning) {
+    state.publishedPendingReason = reason;
+    return;
+  }
+  state.publishedRunning = true;
   trackSchedule(
     (async () => {
+      let currentReason: string | null = reason;
       try {
-        const config = getConfig();
-        const refs: Array<string | ImageRef> = [];
-        const online = onlineAlbumIds(config);
+        while (currentReason && diskImageCache.isEnabled()) {
+          const activeReason = currentReason;
+          state.publishedPendingReason = null;
 
-        const albums = await Promise.all(
-          [...online].map((id) => immich.getAlbum(id).catch(() => null)),
-        );
-        for (const album of albums) {
-          if (!album) continue;
-          if (album.albumThumbnailAssetId) refs.push(album.albumThumbnailAssetId);
-          for (const asset of album.assets) {
-            if (asset.type === 'IMAGE' || asset.type === 'VIDEO') {
-              refs.push(asset);
+          const config = getConfig();
+          const refs: Array<string | ImageRef> = [];
+          const online = onlineAlbumIds(config);
+
+          const [albums, entries] = await Promise.all([
+            Promise.all([...online].map((id) => immich.getAlbum(id).catch(() => null))),
+            listJournalEntries().catch(() => []),
+          ]);
+          for (const album of albums) {
+            if (album) collectAlbumRefs(album, refs);
+          }
+
+          for (const heroId of config.heroImages) refs.push(heroId);
+          for (const [albumId, settings] of Object.entries(config.albumSettings)) {
+            if (settings.heroImage && online.has(albumId)) refs.push(settings.heroImage);
+          }
+
+          const reads = await Promise.all(
+            entries.map((entry) => readJournalEntry(entry.slug).catch(() => null)),
+          );
+          for (const read of reads) {
+            if (!read) continue;
+            if (read.parsed.frontmatter.coverAssetId) {
+              refs.push(read.parsed.frontmatter.coverAssetId);
+            }
+            for (const id of collectAssetIds(read.parsed.blocks)) {
+              refs.push(id);
             }
           }
-        }
 
-        for (const heroId of config.heroImages) refs.push(heroId);
-        for (const [albumId, settings] of Object.entries(config.albumSettings)) {
-          if (settings.heroImage && online.has(albumId)) refs.push(settings.heroImage);
+          await enqueuePrewarmAssets(refs, activeReason, { bulk: true });
+          currentReason = state.publishedPendingReason;
         }
-
-        const entries = await listJournalEntries().catch(() => []);
-        for (const entry of entries) {
-          const read = await readJournalEntry(entry.slug).catch(() => null);
-          if (!read) continue;
-          if (read.parsed.frontmatter.coverAssetId) {
-            refs.push(read.parsed.frontmatter.coverAssetId);
-          }
-          for (const id of collectAssetIds(read.parsed.blocks)) {
-            refs.push(id);
-          }
-        }
-
-        await enqueuePrewarmAssets(refs, reason);
       } catch {
         // Background pre-warming is best-effort and must never crash a request.
+      } finally {
+        state.publishedRunning = false;
       }
     })(),
   );
@@ -259,7 +319,7 @@ export function getPrewarmStatus(): PrewarmStatus {
   const state = getState();
   return {
     running: state.running,
-    queued: state.queue.length + state.activeIds.size,
+    queued: remainingQueue(state) + state.activeIds.size,
     warmed: state.warmed,
     skipped: state.skipped,
     failed: state.failed,
@@ -286,6 +346,7 @@ export async function flushPrewarm(): Promise<void> {
 export function resetPrewarmForTest(): void {
   const state = getState();
   state.queue = [];
+  state.queueHead = 0;
   state.pendingIds.clear();
   state.activeIds.clear();
   state.running = false;
@@ -296,4 +357,6 @@ export function resetPrewarmForTest(): void {
   state.lastReason = null;
   state.runnerPromise = null;
   state.schedulePromises.clear();
+  state.publishedRunning = false;
+  state.publishedPendingReason = null;
 }
