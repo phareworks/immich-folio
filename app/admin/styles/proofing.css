@@ -10,6 +10,18 @@
   margin-bottom: 0;
 }
 
+.proofing-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.proofing-create-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
 .proofing-create-primary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

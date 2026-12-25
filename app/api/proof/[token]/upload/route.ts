@@ -3,7 +3,7 @@ import { getConfig } from '@/lib/config';
 import { immich } from '@/lib/immich';
 import { getClientIp } from '@/lib/rate-limit';
 import { proofError, resolveProofAccess } from '@/lib/proofAccess';
-import { uploadTargetsForSession } from '@/lib/proofSessions';
+import { recordUploadedAsset, uploadTargetsForSession } from '@/lib/proofSessions';
 import {
   MAX_PROOF_UPLOAD_BYTES,
   ProofUploadError,
@@ -14,10 +14,10 @@ import { encodeAssetId } from '@/lib/tokens';
 
 export const dynamic = 'force-dynamic';
 
-const UPLOAD_RPM = 180;
+const UPLOAD_RPM = 360;
 const MAX_MULTIPART_BYTES = MAX_PROOF_UPLOAD_BYTES + 256 * 1024;
-const MAX_CONCURRENT_PER_IP = 4;
-const MAX_CONCURRENT_GLOBAL = 8;
+const MAX_CONCURRENT_PER_IP = 8;
+const MAX_CONCURRENT_GLOBAL = 16;
 
 const UPLOAD_SLOTS_KEY = Symbol.for('immich-folio.proof-upload-slots.v1');
 const PAYLOAD_TOO_LARGE = new Error('PAYLOAD_TOO_LARGE');
@@ -159,17 +159,28 @@ export async function POST(
 
     const rawLastMod = formData.get('lastModified');
     const parsedLastMod = typeof rawLastMod === 'string' ? Number(rawLastMod) : NaN;
+    const rawUploaderName = formData.get('uploaderName');
+    const uploaderName =
+      typeof rawUploaderName === 'string' ? rawUploaderName.trim().slice(0, 40) : '';
+    const effectiveUploader =
+      uploaderName ||
+      (access.session.allowOpenGuests || (access.session.reviewers?.length ?? 0) > 0
+        ? access.reviewer
+        : '');
 
     const result = await uploadFileViaShareLink({
       shareKey: target.shareKey,
       shareSlug: target.shareSlug,
       albumId: target.albumId,
       file,
-      reviewer: access.reviewer,
+      reviewer: effectiveUploader || access.reviewer,
       sessionId: access.session.id,
       lastModified: Number.isFinite(parsedLastMod) ? parsedLastMod : undefined,
     });
 
+    if (effectiveUploader) {
+      await recordUploadedAsset(token, result.assetId, effectiveUploader).catch(() => {});
+    }
     immich.invalidateProofingAlbum(target.albumId);
     markPublishedAsset(result.assetId);
 

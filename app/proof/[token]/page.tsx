@@ -22,7 +22,9 @@ import {
   findSessionByToken,
   isCollaborative,
   isExpired,
+  isSubmitAllowed,
   requiresProofGate,
+  uploadTargetsForSession,
 } from '@/lib/proofSessions';
 import {
   clusterProofAssets,
@@ -79,6 +81,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
     );
   }
 
+  const config = getConfig();
   const cookieStore = await cookies();
   const activeReviewer = getProofReviewer(session, (name) => cookieStore.get(name)?.value);
   if (!activeReviewer && requiresProofGate(session)) {
@@ -88,6 +91,10 @@ export default async function ProofPage({ params }: ProofPageProps) {
         clientName={session.clientName}
         reviewers={session.reviewers ?? []}
         hasPassword={Boolean(session.passwordHash)}
+        allowOpenGuests={Boolean(session.allowOpenGuests)}
+        hasUploads={
+          config.proofing.allowGuestUploads && uploadTargetsForSession(session).length > 0
+        }
       />
     );
   }
@@ -95,8 +102,6 @@ export default async function ProofPage({ params }: ProofPageProps) {
   const merged = await immich.getProofingSessionAlbum(session);
   if (!merged) notFound();
   const album = merged.album;
-
-  const config = getConfig();
   const media = album.assets.filter((a) => a.type === 'IMAGE' || a.type === 'VIDEO');
   const images = toPhotoItems(
     media,
@@ -106,7 +111,8 @@ export default async function ProofPage({ params }: ProofPageProps) {
     undefined,
     session.token,
   ).map((item, i) => {
-    const contributor = merged.sourceByAssetId.get(media[i].id);
+    const contributor =
+      session.uploadedBy?.[media[i].id] ?? merged.sourceByAssetId.get(media[i].id);
     return {
       ...item,
       thumbUrl: imageUrl(media[i], 'thumbnail'),
@@ -179,6 +185,8 @@ export default async function ProofPage({ params }: ProofPageProps) {
         downloadsRemaining: downloadsRemaining(session),
         useAtomic: true,
         collaborative: isCollaborative(session),
+        allowOpenGuests: Boolean(session.allowOpenGuests),
+        allowSubmit: isSubmitAllowed(session),
         reviewers: session.reviewers ?? [],
         activeReviewer: activeReviewer ?? session.clientName,
         bookVotes: snapshot.bookVotes,

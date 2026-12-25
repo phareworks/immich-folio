@@ -350,6 +350,50 @@ describe('ProofUploadDrawer upload feedback', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('retries automatically after HTTP 429 and sends uploaderName for open guest uploads', async () => {
+    let calls = 0;
+    const seenUploaderNames: (FormDataEntryValue | null)[] = [];
+    const fetchMock = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      calls += 1;
+      const body = init?.body as FormData;
+      seenUploaderNames.push(body.get('uploaderName'));
+      if (calls === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: 'Too many concurrent uploads' }), {
+            status: 429,
+            headers: { 'Retry-After': '0' },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ ok: true, id: 'asset-retry', status: 'created' }), {
+          status: 201,
+        }),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={[{ id: 'shared-inbox', label: 'Wedding Guests' }]}
+        activeReviewer=""
+        allowOpenGuests
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    const nameInput = screen.getByLabelText('Your name (optional)');
+    fireEvent.change(nameInput, { target: { value: 'Lisa & Tom' } });
+    addFilesViaInput([makeFile('dancefloor.jpg')]);
+
+    expect(await screen.findByText('1 file uploaded')).toBeTruthy();
+    expect(calls).toBe(2);
+    expect(seenUploaderNames).toEqual(['Lisa & Tom', 'Lisa & Tom']);
+  });
 });
 
 describe('ProofClusterWorkspace post-upload notice', () => {

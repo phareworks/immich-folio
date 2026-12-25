@@ -8,6 +8,8 @@ interface ProofReviewerGateProps {
   clientName: string;
   reviewers: string[];
   hasPassword: boolean;
+  allowOpenGuests?: boolean;
+  hasUploads?: boolean;
 }
 
 function retryAfterSeconds(res: Response): number | null {
@@ -26,21 +28,25 @@ export function ProofReviewerGate({
   clientName,
   reviewers,
   hasPassword,
+  allowOpenGuests = false,
+  hasUploads = false,
 }: ProofReviewerGateProps) {
   const t = useDictionary();
   const p = t.proofSession;
   const [selectedReviewer, setSelectedReviewer] = useState(
-    reviewers.length === 1 ? reviewers[0] : '',
+    reviewers.length === 1 && !allowOpenGuests ? reviewers[0] : '',
   );
+  const [customName, setCustomName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const pinInputRef = useRef<HTMLInputElement | null>(null);
 
-  const needsReviewer = reviewers.length > 0;
+  const needsReviewer = reviewers.length > 0 || allowOpenGuests;
+  const effectiveReviewer = selectedReviewer || customName.trim();
   const canSubmit =
     !loading &&
-    (!needsReviewer || Boolean(selectedReviewer)) &&
+    (!needsReviewer || Boolean(effectiveReviewer)) &&
     (!hasPassword || Boolean(password));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -54,7 +60,7 @@ export function ProofReviewerGate({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...(needsReviewer ? { reviewer: selectedReviewer } : {}),
+          ...(needsReviewer ? { reviewer: effectiveReviewer } : {}),
           ...(hasPassword ? { password } : {}),
         }),
       });
@@ -88,11 +94,21 @@ export function ProofReviewerGate({
         <div className="proof-gate__content">
           <h1 className="proof-gate__title">{p.greeting(clientName)}</h1>
           <p className="proof-gate__subtitle">
-            {needsReviewer ? p.gateReviewerSubtitle : p.gatePinSubtitle}
+            {reviewers.length > 0
+              ? p.gateReviewerSubtitle
+              : allowOpenGuests
+                ? p.gateOpenGuestSubtitle
+                : p.gatePinSubtitle}
           </p>
 
+          <ul className="proof-gate__hints">
+            <li>{p.gateHintOwnVotes}</li>
+            <li>{p.gateHintAutoSave}</li>
+            {hasUploads && <li>{p.gateHintUploads}</li>}
+          </ul>
+
           <form className="proof-gate__form" onSubmit={handleSubmit}>
-            {needsReviewer && (
+            {reviewers.length > 0 && (
               <div>
                 <span className="proof-gate__label">{p.gateWhoAreYou}</span>
                 <div className="proof-gate__reviewers" role="group" aria-label={p.gateWhoAreYou}>
@@ -102,7 +118,10 @@ export function ProofReviewerGate({
                       type="button"
                       className="proof-gate__reviewer-btn"
                       aria-pressed={selectedReviewer === name}
-                      onClick={() => setSelectedReviewer(name)}
+                      onClick={() => {
+                        setSelectedReviewer(name);
+                        setCustomName('');
+                      }}
                       disabled={loading}
                     >
                       <span className="proof-gate__avatar" aria-hidden="true">
@@ -112,6 +131,29 @@ export function ProofReviewerGate({
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {allowOpenGuests && (
+              <div>
+                <label className="proof-gate__label" htmlFor="proof-gate-name">
+                  {reviewers.length > 0 ? p.gateOrEnterName : p.gateNameLabel}
+                </label>
+                <input
+                  id="proof-gate-name"
+                  type="text"
+                  className="proof-gate__input"
+                  value={customName}
+                  onChange={(e) => {
+                    setCustomName(e.target.value);
+                    if (e.target.value.trim()) setSelectedReviewer('');
+                  }}
+                  placeholder={p.gateNamePlaceholder}
+                  maxLength={40}
+                  autoFocus={reviewers.length === 0}
+                  required={reviewers.length === 0}
+                  disabled={loading}
+                />
               </div>
             )}
 

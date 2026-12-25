@@ -100,4 +100,24 @@ describe('collaborative proofing reviewer auth', () => {
     expect(cleared).toContain(`${proofReviewerCookieName('s3')}=;`);
     expect(cleared).toContain('Max-Age=0');
   });
+
+  it('allows free-text guest names when allowOpenGuests is enabled', async () => {
+    const standalone = { id: 's4', clientName: 'Wedding', allowOpenGuests: true };
+    expect(getProofReviewer(standalone, () => undefined)).toBeNull();
+    expect(await authenticateProofReviewer(standalone, '   ', undefined, false)).toBeNull();
+
+    const ok = await authenticateProofReviewer(standalone, 'Lisa & Tom', undefined, false);
+    expect(ok?.reviewer).toBe('Lisa & Tom');
+    expect(getProofReviewer(standalone, () => cookieValue(ok!.cookie))).toBe('Lisa & Tom');
+
+    const hybrid = {
+      id: 's5',
+      clientName: 'Wedding',
+      reviewers: ['Anna', 'Ben'],
+      allowOpenGuests: true,
+    };
+    const hybridOk = await authenticateProofReviewer(hybrid, 'Tante Maria', undefined, false);
+    expect(hybridOk?.reviewer).toBe('Tante Maria');
+    expect(getProofReviewer(hybrid, () => cookieValue(hybridOk!.cookie))).toBe('Tante Maria');
+  });
 });

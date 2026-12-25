@@ -13,12 +13,13 @@ import {
 } from '@/lib/auth';
 import { proofError } from '@/lib/proofAccess';
 import { findSessionByToken, isExpired } from '@/lib/proofSessions';
-import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp, peekRateLimit, retryAfterSeconds } from '@/lib/rate-limit';
 import { readJsonCapped } from '@/lib/requestBody';
 
 export const dynamic = 'force-dynamic';
 
-const AUTH_RPM = 10;
+const AUTH_OPEN_RPM = 120;
+const AUTH_FAIL_RPM = 10;
 const MAX_BODY_BYTES = 4096;
 
 const authBodySchema = z.object({
@@ -31,10 +32,17 @@ export async function POST(
   { params }: { params: Promise<{ token: string }> },
 ) {
   const ip = getClientIp(request);
-  const rl = checkRateLimit(`proof-auth:${ip}`, AUTH_RPM);
-  if (!rl.success) {
+  const openRl = checkRateLimit(`proof-auth-open:${ip}`, AUTH_OPEN_RPM);
+  if (!openRl.success) {
     return proofError(429, 'Too many requests', {
-      'Retry-After': String(retryAfterSeconds(rl.resetAt)),
+      'Retry-After': String(retryAfterSeconds(openRl.resetAt)),
+    });
+  }
+
+  const failPeek = peekRateLimit(`proof-auth-fail:${ip}`, AUTH_FAIL_RPM);
+  if (!failPeek.success) {
+    return proofError(429, 'Too many requests', {
+      'Retry-After': String(retryAfterSeconds(failPeek.resetAt)),
     });
   }
 
@@ -58,6 +66,12 @@ export async function POST(
     isHttpsRequest(request),
   );
   if (!result) {
+    const failRl = checkRateLimit(`proof-auth-fail:${ip}`, AUTH_FAIL_RPM);
+    if (!failRl.success) {
+      return proofError(429, 'Too many requests', {
+        'Retry-After': String(retryAfterSeconds(failRl.resetAt)),
+      });
+    }
     return proofError(401, 'Invalid reviewer or password');
   }
 

@@ -20,7 +20,38 @@ interface QueuedUpload {
   error?: string;
 }
 
-const MAX_CONCURRENCY = 3;
+const MAX_CONCURRENCY = 2;
+const MAX_429_RETRIES = 4;
+const UPLOADER_STORAGE_KEY = 'immich-folio:proof-uploader-name';
+
+function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function retryDelayMs(res: Response, attempt: number): number {
+  const raw = res.headers.get('retry-after');
+  if (raw !== null) {
+    const secs = Number.parseFloat(raw);
+    if (Number.isFinite(secs) && secs >= 0) {
+      return Math.min(15_000, Math.round(secs * 1000));
+    }
+  }
+  return Math.min(15_000, 2000 * attempt + Math.floor(Math.random() * 800));
+}
 
 export function ProofUploadDrawer({
   open,
@@ -28,6 +59,7 @@ export function ProofUploadDrawer({
   token,
   uploadTargets,
   activeReviewer,
+  allowOpenGuests = false,
   onBatchComplete,
   onUploadedAny,
 }: {
@@ -36,6 +68,7 @@ export function ProofUploadDrawer({
   token: string;
   uploadTargets: ProofClientUploadTarget[];
   activeReviewer: string;
+  allowOpenGuests?: boolean;
   onBatchComplete?: (summary: ProofUploadSummary) => void;
   onUploadedAny: (summary: ProofUploadSummary) => void;
 }) {
@@ -49,6 +82,18 @@ export function ProofUploadDrawer({
   }, [uploadTargets, activeReviewer]);
 
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
+  const [uploaderName, setUploaderName] = useState<string>(() => {
+    const initial = activeReviewer.trim();
+    if (initial) return initial;
+    if (typeof window !== 'undefined') {
+      try {
+        return window.sessionStorage.getItem(UPLOADER_STORAGE_KEY) ?? '';
+      } catch {
+        return '';
+      }
+    }
+    return '';
+  });
   const [queue, setQueue] = useState<QueuedUpload[]>([]);
   const [running, setRunning] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -97,7 +142,9 @@ export function ProofUploadDrawer({
       let batchCreated = 0;
       let batchDuplicate = 0;
       const uploadUrl = `/api/proof/${encodeURIComponent(token)}/upload`;
-      const targetLabel = uploadTargets.find((u) => u.id === chosenTargetId)?.label ?? '';
+      const trimmedUploader = uploaderName.trim().slice(0, 40);
+      const targetLabel =
+        trimmedUploader || (uploadTargets.find((u) => u.id === chosenTargetId)?.label ?? '');
 
       const worker = async () => {
         while (!cancelRef.current) {
@@ -116,18 +163,29 @@ export function ProofUploadDrawer({
           abortControllersRef.current.add(ac);
 
           try {
-            const form = new FormData();
-            form.set('file', entry.file, entry.file.name);
-            form.set('targetId', chosenTargetId);
-            if (Number.isFinite(entry.file.lastModified) && entry.file.lastModified > 0) {
-              form.set('lastModified', String(entry.file.lastModified));
+            let res: Response | null = null;
+            for (let attempt = 1; attempt <= MAX_429_RETRIES + 1; attempt += 1) {
+              const form = new FormData();
+              form.set('file', entry.file, entry.file.name);
+              form.set('targetId', chosenTargetId);
+              if (trimmedUploader) {
+                form.set('uploaderName', trimmedUploader);
+              }
+              if (Number.isFinite(entry.file.lastModified) && entry.file.lastModified > 0) {
+                form.set('lastModified', String(entry.file.lastModified));
+              }
+
+              res = await fetch(uploadUrl, {
+                method: 'POST',
+                body: form,
+                signal: ac.signal,
+              });
+
+              if (res.status !== 429 || attempt > MAX_429_RETRIES) break;
+              await sleepWithSignal(retryDelayMs(res, attempt), ac.signal);
             }
 
-            const res = await fetch(uploadUrl, {
-              method: 'POST',
-              body: form,
-              signal: ac.signal,
-            });
+            if (!res) throw new Error(p.uploadStatusFailed);
             const data = (await res.json().catch(() => ({}))) as {
               error?: string;
               status?: 'created' | 'duplicate';
@@ -180,7 +238,7 @@ export function ProofUploadDrawer({
         });
       }
     },
-    [token, uploadTargets, p.uploadCancel, p.uploadStatusFailed, onBatchComplete],
+    [token, uploadTargets, uploaderName, p.uploadCancel, p.uploadStatusFailed, onBatchComplete],
   );
 
   const enqueueFiles = useCallback(
@@ -278,6 +336,29 @@ export function ProofUploadDrawer({
             <IconX size={18} aria-hidden="true" />
           </button>
         </div>
+
+        {(allowOpenGuests || !activeReviewer.trim()) && (
+          <div className="proof-upload-target">
+            <label htmlFor="proof-upload-name">{p.uploadNameLabel}</label>
+            <input
+              id="proof-upload-name"
+              type="text"
+              value={uploaderName}
+              maxLength={40}
+              disabled={running}
+              placeholder={p.uploadNamePlaceholder}
+              onChange={(e) => {
+                const next = e.target.value;
+                setUploaderName(next);
+                try {
+                  window.sessionStorage.setItem(UPLOADER_STORAGE_KEY, next);
+                } catch {
+                  // Ignore storage errors (private browsing)
+                }
+              }}
+            />
+          </div>
+        )}
 
         {uploadTargets.length > 1 && (
           <div className="proof-upload-target">

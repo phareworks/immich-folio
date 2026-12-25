@@ -443,7 +443,16 @@ function ProofClusterWorkspaceInner({
         setLightboxState({ assets: images, index: idx });
       }
     }
-  }, [clusters, images]);
+
+    if (
+      params.get('upload') === '1' &&
+      session &&
+      !session.submitted &&
+      session.uploadTargets.length > 0
+    ) {
+      setUploadOpen(true);
+    }
+  }, [clusters, images, session]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -1461,6 +1470,7 @@ function ProofClusterWorkspaceInner({
           token={session.token}
           uploadTargets={session.uploadTargets}
           activeReviewer={session.activeReviewer}
+          allowOpenGuests={session.allowOpenGuests}
           onBatchComplete={() => {
             startRefreshTransition(() => {
               router.refresh();

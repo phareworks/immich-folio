@@ -60,6 +60,17 @@
   color: var(--text-secondary);
 }
 
+.proof-gate__hints {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 .proof-gate__form {
   display: flex;
   flex-direction: column;
@@ -1059,7 +1070,8 @@
   font-weight: 500;
 }
 
-.proof-upload-target select {
+.proof-upload-target select,
+.proof-upload-target input {
   padding: 10px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);

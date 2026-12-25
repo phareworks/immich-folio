@@ -13,11 +13,13 @@ import {
   getSessionById,
   isCollaborative,
   isExpired,
+  isSubmitAllowed,
   isTokenShaped,
   listSessions,
   newToken,
   patchProofAsset,
   ProofError,
+  recordUploadedAsset,
   requiresProofGate,
   saveSelection,
   sessionInputSchema,
@@ -284,5 +286,37 @@ describe('store', () => {
 
     expect((await getSessionById(one.id))?.selection).toEqual(['a1']);
     expect((await getSessionById(two.id))?.selection).toEqual(['b1']);
+  });
+
+  it('supports >10 reviewers, open guest mode, disabled submit, and per-asset uploader attribution', async () => {
+    const manyReviewers = Array.from({ length: 20 }, (_, i) => `Guest ${i + 1}`);
+    const created = await createSession(
+      input({
+        reviewers: manyReviewers,
+        allowOpenGuests: true,
+        allowSubmit: false,
+      }),
+    );
+
+    expect(created.reviewers).toHaveLength(20);
+    expect(created.allowOpenGuests).toBe(true);
+    expect(isSubmitAllowed(created)).toBe(false);
+    expect(isCollaborative(created)).toBe(true);
+    expect(requiresProofGate(created)).toBe(true);
+
+    await saveSelection(created.token, ['a1']);
+    await expect(submitSelection(created.token)).rejects.toMatchObject({ code: 'forbidden' });
+
+    await recordUploadedAsset(created.token, 'asset-w1', '  Lisa & Tom  ');
+    const afterUpload = (await getSessionById(created.id))!;
+    expect(afterUpload.uploadedBy?.['asset-w1']).toBe('Lisa & Tom');
+
+    const reenabled = await updateSession(created.id, {
+      allowSubmit: true,
+      allowOpenGuests: false,
+    });
+    expect(reenabled.allowSubmit).toBeUndefined();
+    expect(reenabled.allowOpenGuests).toBeUndefined();
+    expect(isSubmitAllowed(reenabled)).toBe(true);
   });
 });

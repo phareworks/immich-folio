@@ -81,6 +81,11 @@ export const visitors: AdminDictionary['visitors'] = {
       unlimited: 'Illimitati',
       reviewers: 'Revisori (facoltativo, separati da virgola)',
       reviewersPlaceholder: 'Anna, Luca',
+      presetLabel: 'Modalità sessione',
+      presetSelection: 'Fotolibro / selezione',
+      presetEvent: 'Evento / foto ospiti',
+      allowOpenGuests: 'Consenti agli ospiti di inserire il proprio nome (senza lista fissa)',
+      allowSubmit: 'Consenti agli ospiti di inviare e bloccare la selezione',
       pin: 'PIN / password di accesso (facoltativo)',
       pinPlaceholder: 'Min. 4 caratteri…',
       clustering: 'Raggruppamento tappe',
@@ -100,6 +105,13 @@ export const visitors: AdminDictionary['visitors'] = {
       submitted: (date: string) => `inviato il ${date}`,
       copied: 'Copiato',
       copyLink: 'Copia link',
+      copyInvite: 'Copia invito',
+      openGuestsBadge: 'Ospiti liberi',
+      noSubmitBadge: 'Raccolta aperta',
+      inviteSelectionText: (url: string) =>
+        `Scegliete insieme le vostre foto preferite qui:\n${url}\n\nScegliete il vostro nome e toccate l’icona del libro — tutto si salva automaticamente.`,
+      inviteEventText: (url: string, uploadUrl: string) =>
+        `Guardate e condividete le foto dell’evento qui:\n${url}\n\nCaricate direttamente le vostre foto:\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Copia:',
       open: 'Apri',

@@ -253,7 +253,7 @@ describe('ProofingView ConfirmDialog and inline copy fallback', () => {
     expect(promptSpy).not.toHaveBeenCalled();
 
     // Expand & delete uses ConfirmDialog, never window.confirm
-    fireEvent.click(screen.getByRole('button', { name: /Selection/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Selection$/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Delete link/i }));
     expect(await screen.findByRole('alertdialog')).toBeTruthy();
     expect(confirmSpy).not.toHaveBeenCalled();
