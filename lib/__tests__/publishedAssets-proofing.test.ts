@@ -43,7 +43,12 @@ vi.mock('../admin/pages-service', () => ({
   readPage: async () => null,
 }));
 
-import { isPublishedAsset, resetPublishedAssetsForTest } from '../publishedAssets';
+import {
+  clearUploadedPublishedAssets,
+  isPublishedAsset,
+  markPublishedAsset,
+  resetPublishedAssetsForTest,
+} from '../publishedAssets';
 import {
   createSession,
   patchProofAsset,
@@ -104,5 +109,37 @@ describe('publishedAssets proofing stamp stability', () => {
     await updateSession(session.id, { expiresOn: '2000-01-01' });
     expect(await isPublishedAsset('proof-a1')).toBe(false);
     expect(state.builds).toBe(3);
+  });
+
+  it('expires upload grace entries and invalidates them on stamp change or reload clear', async () => {
+    vi.useFakeTimers();
+    try {
+      const session = await createSession(
+        sessionInputSchema.parse({
+          clientName: 'Grace Test',
+          albumId: '11111111-1111-1111-1111-111111111111',
+        }),
+      );
+      expect(await isPublishedAsset('proof-a1')).toBe(true);
+
+      markPublishedAsset('fresh-upload-1');
+      expect(await isPublishedAsset('fresh-upload-1')).toBe(true);
+
+      // Admin reload clears grace immediately.
+      clearUploadedPublishedAssets();
+      expect(await isPublishedAsset('fresh-upload-1')).toBe(false);
+
+      // Stamp change (session expiry/revocation) invalidates grace immediately.
+      markPublishedAsset('fresh-upload-2');
+      await updateSession(session.id, { expiresOn: '2000-01-01' });
+      expect(await isPublishedAsset('fresh-upload-2')).toBe(false);
+
+      // Time-based expiry removes grace after 30s.
+      markPublishedAsset('fresh-upload-3');
+      vi.advanceTimersByTime(31_000);
+      expect(await isPublishedAsset('fresh-upload-3')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

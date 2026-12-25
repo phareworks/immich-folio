@@ -441,7 +441,7 @@ export class DiskImageCache {
     let fh: fs.FileHandle | null = null;
     try {
       await fs.mkdir(paths.shardDir, { recursive: true });
-      fh = await fs.open(tmpPath, 'w');
+      fh = await fs.open(tmpPath, 'w', 0o600);
       await fh.writeFile(header);
       await fh.writeFile(data);
       await fh.close();
@@ -482,7 +482,7 @@ export class DiskImageCache {
 
     try {
       await fs.mkdir(paths.shardDir, { recursive: true });
-      fh = await fs.open(tmpPath, 'w');
+      fh = await fs.open(tmpPath, 'w', 0o600);
       await fh.writeFile(header);
 
       while (true) {

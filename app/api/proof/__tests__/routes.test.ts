@@ -459,4 +459,59 @@ describe('POST upload', () => {
     expect(stateJson.unchanged).toBe(false);
     expect(stateJson.uploadTargets).toEqual([]);
   });
+
+  it('rejects oversized uploads with 413 based on Content-Length before reading body', async () => {
+    const s = await session({
+      contributorAlbums: [
+        {
+          albumId: INBOX_ALBUM_ID,
+          label: 'Julia',
+          shareKey: 'JuliaShareKey123',
+        },
+      ],
+    });
+    const req = new NextRequest(`https://folio.example/api/proof/${s.token}/upload`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'multipart/form-data; boundary=---test',
+        'content-length': String(101 * 1024 * 1024),
+      },
+    });
+    const res = await uploadPost(req, ctx(s.token));
+    expect(res.status).toBe(413);
+    expect(mockUploadViaShare).not.toHaveBeenCalled();
+  });
+
+  it('rejects chunked oversized upload bodies with 413 without buffering unbounded data', async () => {
+    const s = await session({
+      contributorAlbums: [
+        {
+          albumId: INBOX_ALBUM_ID,
+          label: 'Julia',
+          shareKey: 'JuliaShareKey123',
+        },
+      ],
+    });
+    const chunk = new Uint8Array(1024 * 1024);
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent >= 102) {
+          controller.close();
+          return;
+        }
+        sent += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    const req = new NextRequest(`https://folio.example/api/proof/${s.token}/upload`, {
+      method: 'POST',
+      headers: { 'content-type': 'multipart/form-data; boundary=---test' },
+      body: stream,
+      duplex: 'half',
+    });
+    const res = await uploadPost(req, ctx(s.token));
+    expect(res.status).toBe(413);
+    expect(mockUploadViaShare).not.toHaveBeenCalled();
+  });
 });

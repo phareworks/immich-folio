@@ -15,6 +15,7 @@ import { isPublishedAsset } from '@/lib/publishedAssets';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { decodeAssetId } from '@/lib/tokens';
 import { getConfig } from '@/lib/config';
+import { env } from '@/lib/env';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 import { siteLockResponse } from '@/lib/auth';
 
@@ -28,6 +29,7 @@ const STRIP_VERSION = 's1';
 
 /** The shape of lib/urls.ts editMarker(): a base-36 timestamp. */
 const EDIT_MARKER = /^[0-9a-z]{1,16}$/;
+const CACHE_VERSION_RE = /^[A-Za-z0-9._%-]{1,64}$/;
 
 function sanitizeImageContentType(raw: string): string {
   const lower = raw.toLowerCase();
@@ -118,8 +120,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // replaying the old ETag against the new URL — the response is served
   // `immutable`, so this only matters after expiry or a cache eviction, but a
   // matching ETag across two different URLs would be wrong either way.
-  const cacheVersion = request.nextUrl.searchParams.get('v') ?? '';
-  const etag = `W/"${token}-${size}-${STRIP_VERSION}${edit ? `-e${edit}` : ''}${cacheVersion ? `-${cacheVersion}` : ''}"`;
+  const rawV = request.nextUrl.searchParams.get('v') ?? '';
+  const etagVersion = rawV && CACHE_VERSION_RE.test(rawV) ? rawV : '';
+  const etag = `W/"${token}-${size}-${STRIP_VERSION}${edit ? `-e${edit}` : ''}${etagVersion ? `-${etagVersion}` : ''}"`;
   if (request.headers.get('if-none-match') === etag) {
     return new NextResponse(null, {
       status: 304,
@@ -131,8 +134,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     });
   }
 
-  const canDiskCache = diskImageCache.isEnabled() && (size === 'thumbnail' || size === 'preview');
-  const diskKey = canDiskCache ? diskImageCache.keyFor({ token, size, edit, cacheVersion }) : null;
+  const canDiskCache =
+    diskImageCache.isEnabled() && published && (size === 'thumbnail' || size === 'preview');
+  const diskKey = canDiskCache
+    ? diskImageCache.keyFor({ token, size, edit, cacheVersion: env.IMAGE_CACHE_VERSION })
+    : null;
 
   if (canDiskCache && diskKey) {
     const cached = await diskImageCache.get(diskKey, size);

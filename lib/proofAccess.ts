@@ -28,7 +28,7 @@ export async function resolveProofAccess(
   token: string,
   bucket: string,
   rpm: number,
-  options?: { requireReviewer?: boolean },
+  options?: { requireReviewer?: boolean; skipAlbum?: boolean },
 ): Promise<ProofAccess> {
   const ip = getClientIp(request);
   const rl = checkRateLimit(`${bucket}:${ip}`, rpm);
@@ -50,6 +50,15 @@ export async function resolveProofAccess(
   const reviewer = getProofReviewerFromRequest(session, request);
   if (options?.requireReviewer !== false && !reviewer) {
     return { error: proofError(401, 'Reviewer authentication required') };
+  }
+
+  if (options?.skipAlbum) {
+    return {
+      session,
+      albumName: '',
+      assets: [],
+      reviewer: reviewer ?? session.clientName,
+    };
   }
 
   let merged;

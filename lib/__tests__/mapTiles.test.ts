@@ -162,6 +162,37 @@ describe('custom raster tile provider (#947)', () => {
     }
   });
 
+  it('rejects wildcard and CSP-directive-injection hostnames in tileUrl and attributionUrl', () => {
+    const badTileUrls = [
+      'https://*/{z}/{x}/{y}.png',
+      'https://*.example.com/{z}/{x}/{y}.png',
+      'https://a;sandbox/{z}/{x}/{y}.png',
+      'https://a,b/{z}/{x}/{y}.png',
+      'https://evil.com;script-src/{z}/{x}/{y}.png',
+    ];
+    for (const tileUrl of badTileUrls) {
+      expect(resolveMapTiles({ provider: 'custom', tileUrl, attribution: '© Test' })).toEqual({
+        provider: 'osm',
+      });
+    }
+
+    const badAttrUrls = [
+      'https://*/about',
+      'https://*.example.com/about',
+      'https://a;sandbox/about',
+      'https://a,b/about',
+    ];
+    for (const attributionUrl of badAttrUrls) {
+      const resolved = resolveMapTiles({
+        provider: 'custom',
+        tileUrl: 'https://tiles.example.net/{z}/{x}/{y}.png',
+        attribution: '© Example',
+        attributionUrl,
+      });
+      expect(getMapTileLayerOptions(resolved).attribution).not.toContain('<a ');
+    }
+  });
+
   it('ignores unsafe attributionUrl and clamps out-of-range maxZoom to 18', () => {
     const resolved = resolveMapTiles({
       provider: 'custom',

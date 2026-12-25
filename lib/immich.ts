@@ -213,6 +213,7 @@ class ImmichClient {
    * deployment rather than about HTTP.
    */
   private async request<T>(endpoint: string, body?: unknown): Promise<T | null> {
+    if (isDemoMode()) return null;
     const config = this.config;
     if (!this.hasCredentials(config)) {
       this.warnNoCredentials(endpoint);
@@ -242,6 +243,7 @@ class ImmichClient {
     contentRange: string | null;
     status: 200 | 206;
   } | null> {
+    if (isDemoMode()) return null;
     const config = this.config;
     if (!this.hasCredentials(config)) return null;
 

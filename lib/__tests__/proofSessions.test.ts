@@ -270,4 +270,19 @@ describe('store', () => {
     expect(cleared.passwordHash).toBeUndefined();
     expect(cleared.clustering).toBeUndefined();
   });
+
+  it('serialises concurrent writes across separate module instances via globalThis queue', async () => {
+    const one = await createSession(input({ clientName: 'Chunk A' }));
+    const two = await createSession(input({ clientName: 'Chunk B' }));
+
+    vi.resetModules();
+    const otherInstance = await import('../proofSessions');
+    await Promise.all([
+      saveSelection(one.token, ['a1']),
+      otherInstance.saveSelection(two.token, ['b1']),
+    ]);
+
+    expect((await getSessionById(one.id))?.selection).toEqual(['a1']);
+    expect((await getSessionById(two.id))?.selection).toEqual(['b1']);
+  });
 });

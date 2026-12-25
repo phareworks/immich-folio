@@ -15,10 +15,17 @@ if [ -d /app/content ] && ! su-exec nextjs:nodejs test -w /app/content; then
 fi
 
 if [ -n "$CACHE_DIR" ]; then
-  mkdir -p "$CACHE_DIR" 2>/dev/null || true
-  if [ -d "$CACHE_DIR" ] && ! su-exec nextjs:nodejs test -w "$CACHE_DIR"; then
-    chown -hR nextjs:nodejs "$CACHE_DIR" 2>/dev/null || true
-  fi
+  case "$CACHE_DIR" in
+    /|/app|/app/content|/bin|/etc|/lib|/root|/sbin|/tmp|/usr|/var)
+      echo "Refusing unsafe CACHE_DIR: $CACHE_DIR" >&2
+      ;;
+    *)
+      mkdir -p "$CACHE_DIR" 2>/dev/null || true
+      if [ -d "$CACHE_DIR" ] && ! su-exec nextjs:nodejs test -w "$CACHE_DIR"; then
+        chown -hR nextjs:nodejs "$CACHE_DIR" 2>/dev/null || true
+      fi
+      ;;
+  esac
 fi
 
 # Drop UID and GID privileges and run the app as nextjs:nodejs
