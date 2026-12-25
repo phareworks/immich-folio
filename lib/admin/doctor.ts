@@ -197,6 +197,50 @@ export function checkCdn(
   return { id: 'cdn', level: 'ok', title: t.okTitle, detail: t.okDetail(cdnUrl) };
 }
 
+const HEADER_NAME_REGEX = /^[a-z0-9-]+$/;
+
+/**
+ * Reverse-proxy admin authentication (`ADMIN_AUTH_HEADER`).
+ *
+ * Returns null when unset so password-only deployments see no extra finding.
+ * Reports a warning when the header name is invalid or when
+ * `TRUSTED_PROXY_HOPS` is 0, since both leave proxy auth inactive (fail-closed).
+ */
+export function checkAdminProxyAuth(
+  adminAuthHeader: string | undefined,
+  trustedProxyHops: number,
+  text: DoctorText = doctorEn,
+): DoctorFinding | null {
+  const raw = adminAuthHeader?.trim().toLowerCase() ?? '';
+  if (!raw) return null;
+  const t = text.adminProxyAuth;
+
+  if (!HEADER_NAME_REGEX.test(raw)) {
+    return {
+      id: 'admin-proxy-auth',
+      level: 'warn',
+      title: t.invalidHeaderTitle,
+      detail: t.invalidHeaderDetail,
+    };
+  }
+
+  if (trustedProxyHops < 1) {
+    return {
+      id: 'admin-proxy-auth',
+      level: 'warn',
+      title: t.noHopsTitle,
+      detail: t.noHopsDetail(raw),
+    };
+  }
+
+  return {
+    id: 'admin-proxy-auth',
+    level: 'ok',
+    title: t.okTitle(raw),
+    detail: t.okDetail,
+  };
+}
+
 /** Headers a reverse proxy sets and Next never synthesises. */
 export const PROXY_MARKER_HEADERS = ['x-real-ip', 'forwarded', 'via'];
 

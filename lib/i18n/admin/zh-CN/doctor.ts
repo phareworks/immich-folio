@@ -51,6 +51,18 @@ export const doctor = {
     okDetail: (cdnUrl: string) => `照片和视频通过 ${cdnUrl} 分发。`,
   },
 
+  adminProxyAuth: {
+    invalidHeaderTitle: 'ADMIN_AUTH_HEADER 无效，已忽略',
+    invalidHeaderDetail:
+      '只能包含字母、数字和连字符（例如 Remote-User）。修复前反向代理管理员认证将保持禁用。',
+    noHopsTitle: '已设置 ADMIN_AUTH_HEADER，但 TRUSTED_PROXY_HOPS 为 0',
+    noHopsDetail: (header: string) =>
+      `为防止直连客户端伪造请求头，TRUSTED_PROXY_HOPS 为 0 时通过 ${header} 的反向代理管理员认证保持禁用。请将 TRUSTED_PROXY_HOPS 设为应用前方的代理层数。`,
+    okTitle: (header: string) => `反向代理管理员认证已启用 (${header})`,
+    okDetail:
+      '携带非空请求头值的请求将被视为已登录管理员。请确保反向代理会移除客户端自行发送的同名请求头。',
+  },
+
   albumIds: {
     noneTitle: '未配置任何相册',
     noneDetail: 'gallery.yaml 中没有列出任何相册，画廊目前没有可展示的内容。',

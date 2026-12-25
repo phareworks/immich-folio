@@ -8,6 +8,8 @@ export const shell = {
     disabledTitle: '管理后台',
     disabledBody: '管理后台未启用。请在环境变量中设置 {env} 以激活。',
     sessionExpired: '登录已过期，请重新登录。',
+    proxyUnauthorizedTitle: '需要管理员权限',
+    proxyUnauthorizedBody: '身份验证由反向代理管理。请通过反向代理登录后刷新此页面。',
   },
 
   login: {
@@ -58,6 +60,8 @@ export const shell = {
     reloadSuccess: '配置已重新加载，缓存已清空。',
     reloadNetworkError: '无法连接服务器以重新加载。',
     signOut: '退出登录',
+    proxyAuth: '代理认证',
+    proxyAuthTitle: '已通过反向代理完成身份验证',
   },
 
   status: {

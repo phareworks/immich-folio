@@ -19,6 +19,7 @@ import { immich } from '@/lib/immich';
 import { isLocationScrubbable } from '@/lib/locationScrub';
 import { getAdminDictionary, resolveAdminLocale } from '@/lib/i18n/admin';
 import {
+  checkAdminProxyAuth,
   checkAlbumIds,
   checkAlbumSlugCollisions,
   checkAlbumsShared,
@@ -80,6 +81,9 @@ export const GET = withAdmin(async (request: NextRequest) => {
 
   const cdn = checkCdn(env.CDN_URL, !!config.sitePassword, config.trustedProxyHops, t);
   if (cdn) findings.push(cdn);
+
+  const adminProxyAuth = checkAdminProxyAuth(env.ADMIN_AUTH_HEADER, config.trustedProxyHops, t);
+  if (adminProxyAuth) findings.push(adminProxyAuth);
 
   // ── Immich: the three calls Folio actually depends on ────────────────
   let albums: AlbumRef[] = [];

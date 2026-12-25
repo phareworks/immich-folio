@@ -35,18 +35,27 @@ function installContentDir(): string {
 /**
  * Existing configuration detected upfront before running the wizard (#973).
  * Used to warn the operator before they pick albums/settings that won't
- * overwrite existing files, and to reflect env-configured ADMIN_PASSWORD.
+ * overwrite existing files, and to reflect env-configured ADMIN_PASSWORD or
+ * trusted reverse-proxy admin auth.
  */
+const HEADER_NAME_REGEX = /^[a-z0-9-]+$/;
+
 export function getExistingConfigStatus(): {
   hasGalleryYaml: boolean;
   hasSettingsYaml: boolean;
   hasEnvAdminPassword: boolean;
+  hasProxyAdminAuth: boolean;
 } {
   const dir = installContentDir();
+  const proxyHeader = env.ADMIN_AUTH_HEADER?.trim().toLowerCase() ?? '';
+  const hasProxyAdminAuth =
+    Boolean(proxyHeader && HEADER_NAME_REGEX.test(proxyHeader)) &&
+    (env.TRUSTED_PROXY_HOPS ?? 0) >= 1;
   return {
     hasGalleryYaml: fs.existsSync(path.join(dir, 'gallery.yaml')),
     hasSettingsYaml: fs.existsSync(path.join(dir, 'settings.yaml')),
     hasEnvAdminPassword: Boolean(env.ADMIN_PASSWORD),
+    hasProxyAdminAuth,
   };
 }
 

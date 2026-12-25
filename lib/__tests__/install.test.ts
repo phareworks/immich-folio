@@ -19,6 +19,12 @@ vi.mock('@/lib/env', () => ({
     get ADMIN_PASSWORD() {
       return process.env.__T_INSTALL_ADMIN || '';
     },
+    get ADMIN_AUTH_HEADER() {
+      return process.env.__T_INSTALL_PROXY_HEADER;
+    },
+    get TRUSTED_PROXY_HOPS() {
+      return Number(process.env.__T_INSTALL_PROXY_HOPS ?? '0');
+    },
     get INSTALL_CONTENT_DIR() {
       return process.env.INSTALL_CONTENT_DIR || '';
     },
@@ -53,6 +59,8 @@ afterEach(() => {
   delete process.env.__T_INSTALL_KEY;
   delete process.env.__T_INSTALL_SECRET;
   delete process.env.__T_INSTALL_ADMIN;
+  delete process.env.__T_INSTALL_PROXY_HEADER;
+  delete process.env.__T_INSTALL_PROXY_HOPS;
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -513,26 +521,41 @@ describe('setup token', () => {
     expect(fs.existsSync(path.join(dir, '.setup-token'))).toBe(false);
   });
 
-  it('detects existing gallery.yaml, settings.yaml, and ADMIN_PASSWORD upfront', async () => {
+  it('detects existing gallery.yaml, settings.yaml, ADMIN_PASSWORD, and trusted proxy admin auth upfront', async () => {
     const first = await loadInstall();
     expect(first.getExistingConfigStatus()).toEqual({
       hasGalleryYaml: false,
       hasSettingsYaml: false,
       hasEnvAdminPassword: false,
+      hasProxyAdminAuth: false,
     });
 
     fs.writeFileSync(path.join(dir, 'gallery.yaml'), 'hero: []\n');
     fs.writeFileSync(path.join(dir, 'settings.yaml'), 'title: Test\n');
     process.env.__T_INSTALL_ADMIN = 'secret-env-password';
+    process.env.__T_INSTALL_PROXY_HEADER = 'Remote-User';
+    process.env.__T_INSTALL_PROXY_HOPS = '0';
     try {
-      const second = await loadInstall();
-      expect(second.getExistingConfigStatus()).toEqual({
+      const untrusted = await loadInstall();
+      expect(untrusted.getExistingConfigStatus()).toEqual({
         hasGalleryYaml: true,
         hasSettingsYaml: true,
         hasEnvAdminPassword: true,
+        hasProxyAdminAuth: false,
+      });
+
+      process.env.__T_INSTALL_PROXY_HOPS = '1';
+      const trusted = await loadInstall();
+      expect(trusted.getExistingConfigStatus()).toEqual({
+        hasGalleryYaml: true,
+        hasSettingsYaml: true,
+        hasEnvAdminPassword: true,
+        hasProxyAdminAuth: true,
       });
     } finally {
       delete process.env.__T_INSTALL_ADMIN;
+      delete process.env.__T_INSTALL_PROXY_HEADER;
+      delete process.env.__T_INSTALL_PROXY_HOPS;
     }
   });
 });

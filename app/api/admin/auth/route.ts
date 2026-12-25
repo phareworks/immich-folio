@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   verifyAdminPassword,
   createAdminToken,
-  isAdminAuthenticated,
+  getAdminAuthSession,
   isAdminEnabled,
+  isAdminPasswordEnabled,
   COOKIE_NAME,
   SESSION_DURATION_MS,
   MAX_PASSWORD_LENGTH,
@@ -32,7 +33,17 @@ export async function POST(request: NextRequest) {
 
   if (!isAdminEnabled()) {
     return NextResponse.json(
-      { error: 'Admin panel is not enabled. Set ADMIN_PASSWORD in your environment.' },
+      {
+        error:
+          'Admin panel is not enabled. Set ADMIN_PASSWORD (or ADMIN_AUTH_HEADER with TRUSTED_PROXY_HOPS >= 1) in your environment.',
+      },
+      { status: 403 },
+    );
+  }
+
+  if (!isAdminPasswordEnabled()) {
+    return NextResponse.json(
+      { error: 'Password login is disabled. Authentication is managed by the reverse proxy.' },
       { status: 403 },
     );
   }
@@ -67,19 +78,39 @@ export async function POST(request: NextRequest) {
 
 /** GET: Check session status. */
 export async function GET() {
-  if (!isAdminEnabled()) {
+  const session = await getAdminAuthSession();
+  if (!session.enabled) {
     return NextResponse.json({ authenticated: false, enabled: false });
   }
 
-  const authenticated = await isAdminAuthenticated();
-  if (authenticated) {
-    return NextResponse.json({ authenticated: true, enabled: true });
+  if (session.authenticated) {
+    if (!session.proxyAuthEnabled) {
+      return NextResponse.json({ authenticated: true, enabled: true });
+    }
+    return NextResponse.json({
+      authenticated: true,
+      enabled: true,
+      authMethod: session.authMethod,
+      ...(session.proxyUser ? { proxyUser: session.proxyUser } : {}),
+      passwordEnabled: session.passwordEnabled,
+    });
   }
 
-  const loginPhotoUrl = await pickPublicLoginPhoto(getConfigOrNull());
+  const loginPhotoUrl = session.passwordEnabled
+    ? await pickPublicLoginPhoto(getConfigOrNull())
+    : null;
+  if (!session.proxyAuthEnabled) {
+    return NextResponse.json({
+      authenticated: false,
+      enabled: true,
+      ...(loginPhotoUrl ? { loginPhotoUrl } : {}),
+    });
+  }
   return NextResponse.json({
     authenticated: false,
     enabled: true,
+    proxyAuth: true,
+    passwordEnabled: session.passwordEnabled,
     ...(loginPhotoUrl ? { loginPhotoUrl } : {}),
   });
 }

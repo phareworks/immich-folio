@@ -67,6 +67,18 @@ export const doctor = {
     okDetail: (cdnUrl: string) => `Photos and videos are served through ${cdnUrl}.`,
   },
 
+  adminProxyAuth: {
+    invalidHeaderTitle: 'ADMIN_AUTH_HEADER is invalid and ignored',
+    invalidHeaderDetail:
+      'Use only letters, digits and hyphens (for example, Remote-User). Reverse-proxy admin authentication stays disabled until it is fixed.',
+    noHopsTitle: 'ADMIN_AUTH_HEADER is set, but TRUSTED_PROXY_HOPS is 0',
+    noHopsDetail: (header: string) =>
+      `Reverse-proxy admin authentication via ${header} stays disabled while TRUSTED_PROXY_HOPS is 0 so direct clients cannot spoof it. Set TRUSTED_PROXY_HOPS to the number of proxies in front of the app.`,
+    okTitle: (header: string) => `Reverse-proxy admin auth is enabled (${header})`,
+    okDetail:
+      'Requests with a non-empty header value are treated as signed-in admins. Ensure your reverse proxy strips client-supplied copies of this header.',
+  },
+
   albumIds: {
     noneTitle: 'No albums configured',
     noneDetail: 'gallery.yaml lists no albums, so the gallery has nothing to show.',

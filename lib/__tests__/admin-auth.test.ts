@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import crypto from 'crypto';
 
-// next/headers is only used by isAdminAuthenticated(), which we do not exercise here.
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+const headerState = vi.hoisted(() => ({
+  headers: new Headers(),
+}));
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: () => undefined }),
+  headers: async () => headerState.headers,
+}));
 
 const ADMIN_PASSWORD = 'correct-horse-battery-staple';
 const AUTH_SECRET = 'test-auth-secret-32-chars-long-min';
@@ -17,7 +23,12 @@ vi.mock('../env', () => ({
     IMAGE_CACHE_VERSION: '',
     IMMICH_TIMEOUT_MS: 15000,
     RATE_LIMIT_RPM: 1500,
-    TRUSTED_PROXY_HOPS: 0,
+    get TRUSTED_PROXY_HOPS() {
+      return Number(process.env.__TEST_TRUSTED_PROXY_HOPS ?? '0');
+    },
+    get ADMIN_AUTH_HEADER() {
+      return process.env.__TEST_ADMIN_AUTH_HEADER;
+    },
     get AUTH_SECRET() {
       return process.env.__TEST_AUTH_SECRET;
     },
@@ -70,11 +81,17 @@ function signingKey(secret: string, password: string): Buffer {
 beforeEach(() => {
   process.env.__TEST_AUTH_SECRET = AUTH_SECRET;
   process.env.__TEST_ADMIN_PASSWORD = ADMIN_PASSWORD;
+  delete process.env.__TEST_ADMIN_AUTH_HEADER;
+  delete process.env.__TEST_TRUSTED_PROXY_HOPS;
+  headerState.headers = new Headers();
 });
 
 afterEach(() => {
   delete process.env.__TEST_AUTH_SECRET;
   delete process.env.__TEST_ADMIN_PASSWORD;
+  delete process.env.__TEST_ADMIN_AUTH_HEADER;
+  delete process.env.__TEST_TRUSTED_PROXY_HOPS;
+  headerState.headers = new Headers();
   vi.unstubAllEnvs();
 });
 
@@ -244,6 +261,97 @@ describe('verifyAdminPassword', () => {
 
       const { verifyAdminPassword } = await loadAuth();
       expect(await verifyAdminPassword(hash)).toBe(false);
+    });
+  });
+});
+
+describe('reverse-proxy admin authentication (ADMIN_AUTH_HEADER)', () => {
+  it('fails closed when TRUSTED_PROXY_HOPS is 0', async () => {
+    delete process.env.__TEST_ADMIN_PASSWORD;
+    process.env.__TEST_ADMIN_AUTH_HEADER = 'remote-user';
+    process.env.__TEST_TRUSTED_PROXY_HOPS = '0';
+    headerState.headers = new Headers({ 'remote-user': 'alice' });
+
+    const {
+      isProxyAdminAuthEnabled,
+      isAdminEnabled,
+      getProxyAdminUser,
+      isAdminAuthenticated,
+      getAdminAuthSession,
+    } = await loadAuth();
+
+    expect(isProxyAdminAuthEnabled()).toBe(false);
+    expect(isAdminEnabled()).toBe(false);
+    expect(getProxyAdminUser(headerState.headers)).toBeNull();
+    expect(await isAdminAuthenticated()).toBe(false);
+    expect(await getAdminAuthSession()).toEqual({
+      enabled: false,
+      authenticated: false,
+      proxyAuthEnabled: false,
+      passwordEnabled: false,
+    });
+  });
+
+  it('rejects invalid header names even when TRUSTED_PROXY_HOPS >= 1', async () => {
+    delete process.env.__TEST_ADMIN_PASSWORD;
+    process.env.__TEST_ADMIN_AUTH_HEADER = 'Bad Header!';
+    process.env.__TEST_TRUSTED_PROXY_HOPS = '1';
+
+    const { isProxyAdminAuthEnabled, isAdminEnabled, getProxyAdminUser } = await loadAuth();
+    expect(isProxyAdminAuthEnabled()).toBe(false);
+    expect(isAdminEnabled()).toBe(false);
+    expect(getProxyAdminUser(new Headers({ 'x-user': 'alice' }))).toBeNull();
+  });
+
+  it('accepts a non-empty header value (case-insensitive name, trimmed) when TRUSTED_PROXY_HOPS >= 1', async () => {
+    delete process.env.__TEST_ADMIN_PASSWORD;
+    process.env.__TEST_ADMIN_AUTH_HEADER = 'Remote-User';
+    process.env.__TEST_TRUSTED_PROXY_HOPS = '1';
+    headerState.headers = new Headers({ 'rEmOtE-uSeR': '  alice@example.com  ' });
+
+    const {
+      isProxyAdminAuthEnabled,
+      isAdminEnabled,
+      isAdminPasswordEnabled,
+      getProxyAdminUser,
+      isAdminAuthenticated,
+      getAdminAuthSession,
+    } = await loadAuth();
+
+    expect(isProxyAdminAuthEnabled()).toBe(true);
+    expect(isAdminPasswordEnabled()).toBe(false);
+    expect(isAdminEnabled()).toBe(true);
+    expect(getProxyAdminUser(headerState.headers)).toBe('alice@example.com');
+    expect(await isAdminAuthenticated()).toBe(true);
+    expect(await getAdminAuthSession()).toEqual({
+      enabled: true,
+      authenticated: true,
+      authMethod: 'proxy',
+      proxyUser: 'alice@example.com',
+      proxyAuthEnabled: true,
+      passwordEnabled: false,
+    });
+  });
+
+  it('rejects missing or whitespace-only header values', async () => {
+    delete process.env.__TEST_ADMIN_PASSWORD;
+    process.env.__TEST_ADMIN_AUTH_HEADER = 'remote-user';
+    process.env.__TEST_TRUSTED_PROXY_HOPS = '2';
+
+    const { isAdminEnabled, getProxyAdminUser, isAdminAuthenticated, getAdminAuthSession } =
+      await loadAuth();
+
+    expect(isAdminEnabled()).toBe(true);
+    expect(getProxyAdminUser(new Headers())).toBeNull();
+    expect(getProxyAdminUser(new Headers({ 'remote-user': '   ' }))).toBeNull();
+
+    headerState.headers = new Headers({ 'remote-user': '   ' });
+    expect(await isAdminAuthenticated()).toBe(false);
+    expect(await getAdminAuthSession()).toEqual({
+      enabled: true,
+      authenticated: false,
+      proxyAuthEnabled: true,
+      passwordEnabled: false,
     });
   });
 });

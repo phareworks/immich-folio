@@ -46,7 +46,12 @@ vi.mock('@/lib/config', () => ({
       .replace(/^-+|-+$/g, ''),
 }));
 
-vi.mock('@/lib/env', () => ({ env: { AUTH_SECRET: 'x'.repeat(64) } }));
+const envMock = vi.hoisted(() => ({
+  AUTH_SECRET: 'x'.repeat(64),
+  ADMIN_AUTH_HEADER: undefined as string | undefined,
+}));
+
+vi.mock('@/lib/env', () => ({ env: envMock }));
 vi.mock('@/lib/admin/journal-service', () => ({ listJournalEntries: async () => [] }));
 const readSettingsYamlMock = vi.fn(async (): Promise<unknown> => null);
 vi.mock('@/lib/admin/yaml-service', () => ({ readSettingsYaml: () => readSettingsYamlMock() }));
@@ -62,6 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   enabled.mockReturnValue(true);
   authed.mockResolvedValue(true);
+  envMock.ADMIN_AUTH_HEADER = undefined;
 });
 
 describe('GET /api/admin/doctor', () => {
@@ -256,5 +262,15 @@ describe('GET /api/admin/doctor — Impressum', () => {
 
     expect(finding?.level).toBe('warn');
     expect(finding?.detail).toContain('contact form URL is ignored');
+  });
+});
+
+describe('GET /api/admin/doctor — reverse-proxy admin auth', () => {
+  it('warns when ADMIN_AUTH_HEADER is set with TRUSTED_PROXY_HOPS=0', async () => {
+    envMock.ADMIN_AUTH_HEADER = 'remote-user';
+    const body = await (await GET(req())).json();
+    const finding = body.findings.find((f: { id: string }) => f.id === 'admin-proxy-auth');
+    expect(finding?.level).toBe('warn');
+    expect(finding?.detail).toContain('remote-user');
   });
 });

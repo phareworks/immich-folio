@@ -21,6 +21,8 @@ export interface Env {
   TRUSTED_PROXY_HOPS: number;
   WEBHOOK_SECRET?: string;
   ADMIN_PASSWORD?: string;
+  /** Optional reverse-proxy header carrying an authenticated admin identity. */
+  ADMIN_AUTH_HEADER?: string;
   SITE_PASSWORD?: string;
   CONTACT_NOTIFY_URL?: string;
   INSTALL_CONTENT_DIR?: string;
@@ -81,6 +83,19 @@ export function normalizeCdnUrl(raw: string | undefined): string {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
   if (url.search || url.hash || url.username || url.password) return '';
   return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+}
+
+const ADMIN_AUTH_HEADER_REGEX = /^[a-z0-9-]+$/;
+
+/**
+ * Validate and normalize ADMIN_AUTH_HEADER: trimmed, lowercased, and restricted
+ * to safe HTTP header token characters (`/^[a-z0-9-]+$/`). Returns `''` when
+ * unset or invalid.
+ */
+export function normalizeAdminAuthHeader(raw: string | undefined): string {
+  const value = raw?.trim().toLowerCase() ?? '';
+  if (!value) return '';
+  return ADMIN_AUTH_HEADER_REGEX.test(value) ? value : '';
 }
 
 function parseEnv(): Env {
@@ -178,6 +193,20 @@ function parseEnv(): Env {
   const proofingAllowGuestUploads =
     rawGuestUploads === 'true' ? true : rawGuestUploads === 'false' ? false : undefined;
 
+  const adminAuthHeaderRaw = process.env.ADMIN_AUTH_HEADER;
+  const adminAuthHeader = normalizeAdminAuthHeader(adminAuthHeaderRaw);
+  if (adminAuthHeaderRaw?.trim() && !adminAuthHeader) {
+    console.warn(
+      '⚠️ ADMIN_AUTH_HEADER must contain only letters, digits, and hyphens — ignoring it.',
+    );
+  } else if (adminAuthHeader && trustedProxyHops === 0) {
+    console.warn(
+      `\n⚠️  SECURITY WARNING: ADMIN_AUTH_HEADER (${adminAuthHeader}) is set while TRUSTED_PROXY_HOPS=0.\n` +
+        '   Refusing to trust proxy authentication headers because direct clients could spoof them.\n' +
+        '   Set TRUSTED_PROXY_HOPS to the number of reverse proxies in front of the app (e.g. 1).\n',
+    );
+  }
+
   return {
     IMMICH_API_URL: apiUrl,
     IMMICH_API_KEY: apiKey as string,
@@ -197,6 +226,7 @@ function parseEnv(): Env {
     TRUSTED_PROXY_HOPS: trustedProxyHops,
     WEBHOOK_SECRET: process.env.WEBHOOK_SECRET || undefined,
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || undefined,
+    ADMIN_AUTH_HEADER: adminAuthHeader || undefined,
     SITE_PASSWORD: process.env.SITE_PASSWORD || undefined,
     CONTACT_NOTIFY_URL: process.env.CONTACT_NOTIFY_URL || undefined,
     INSTALL_CONTENT_DIR: process.env.INSTALL_CONTENT_DIR || undefined,

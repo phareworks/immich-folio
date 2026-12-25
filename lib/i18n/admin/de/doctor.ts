@@ -68,6 +68,18 @@ export const doctor: AdminDictionary['doctor'] = {
     okDetail: (cdnUrl: string) => `Fotos und Videos werden über ${cdnUrl} ausgeliefert.`,
   },
 
+  adminProxyAuth: {
+    invalidHeaderTitle: 'ADMIN_AUTH_HEADER ist ungültig und wird ignoriert',
+    invalidHeaderDetail:
+      'Verwende nur Buchstaben, Ziffern und Bindestriche (z. B. Remote-User). Die Admin-Anmeldung per Reverse Proxy bleibt deaktiviert, bis das behoben ist.',
+    noHopsTitle: 'ADMIN_AUTH_HEADER ist gesetzt, aber TRUSTED_PROXY_HOPS ist 0',
+    noHopsDetail: (header: string) =>
+      `Die Admin-Anmeldung per Reverse Proxy über ${header} bleibt deaktiviert, solange TRUSTED_PROXY_HOPS 0 ist, damit direkte Clients sie nicht fälschen können. Setze TRUSTED_PROXY_HOPS auf die Zahl der Proxys vor der App.`,
+    okTitle: (header: string) => `Admin-Anmeldung per Reverse Proxy ist aktiv (${header})`,
+    okDetail:
+      'Anfragen mit einem nicht-leeren Header-Wert gelten als angemeldete Admins. Stelle sicher, dass dein Reverse Proxy von Clients gesendete Kopien dieses Headers entfernt.',
+  },
+
   albumIds: {
     noneTitle: 'Keine Alben konfiguriert',
     noneDetail: 'gallery.yaml enthält keine Alben, daher hat die Galerie nichts zu zeigen.',

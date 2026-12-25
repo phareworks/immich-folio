@@ -55,6 +55,18 @@ export const doctor = {
     okDetail: (cdnUrl: string) => `写真と動画は ${cdnUrl} 経由で配信されています。`,
   },
 
+  adminProxyAuth: {
+    invalidHeaderTitle: 'ADMIN_AUTH_HEADER が無効なため無視されます',
+    invalidHeaderDetail:
+      '使用できるのは英字、数字、ハイフンのみです（例: Remote-User）。修正されるまでリバースプロキシによる管理認証は無効のままです。',
+    noHopsTitle: 'ADMIN_AUTH_HEADER が設定されていますが、TRUSTED_PROXY_HOPS が 0 です',
+    noHopsDetail: (header: string) =>
+      `直接接続によるなりすましを防ぐため、TRUSTED_PROXY_HOPS が 0 の間は ${header} を用いた管理認証は無効のままです。TRUSTED_PROXY_HOPS に前段プロキシの数を設定してください。`,
+    okTitle: (header: string) => `リバースプロキシ管理認証は有効です (${header})`,
+    okDetail:
+      '空でないヘッダー値を持つリクエストはログイン済みの管理者として扱われます。リバースプロキシでクライアント送信分の同名ヘッダーを削除してください。',
+  },
+
   albumIds: {
     noneTitle: 'アルバムが設定されていません',
     noneDetail:
