@@ -18,8 +18,13 @@ import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from '
 import { createPortal } from 'react-dom';
 import type { PhotoItem } from '@/app/[...path]/PhotoGrid';
 import { useExif } from '@/hooks/useExif';
+import { useFullscreen } from '@/hooks/useFullscreen';
+import { useIdleChrome } from '@/hooks/useIdleChrome';
+import { useLightboxFocus } from '@/hooks/useLightboxFocus';
+import { usePreloadNeighbors } from '@/hooks/usePreloadNeighbors';
+import { useScrollLock } from '@/hooks/useScrollLock';
+import { useSlideshow } from '@/hooks/useSlideshow';
 import { useSwipe } from '@/hooks/useSwipe';
-import { useWakeLock } from '@/hooks/useWakeLock';
 import { useZoom } from '@/hooks/useZoom';
 import { zoomFitsDevice } from '@/lib/zoom';
 import styles from './Lightbox.module.css';
@@ -39,14 +44,8 @@ import { useDictionary } from './I18nProvider';
 import { resolveWatermarkOpacity } from '@/lib/config/schema';
 import { APERTURE_SIGN, formatCamera, formatLens } from '@/lib/exif';
 import { buildPhotoPermalink } from '@/lib/photoHash';
-import { trapTabKey } from '@/lib/focusTrap';
 import { canonicalImageUrl } from '@/lib/imageSize';
-import {
-  LIVING_ROOM_SPEEDS,
-  nextSlideshowSpeed,
-  pickRandomNextIndex,
-  type SlideshowSpeed,
-} from '@/lib/slideshow';
+import { LIVING_ROOM_SPEEDS } from '@/lib/slideshow';
 import {
   LIGHTBOX_SHORTCUTS,
   lightboxActionFor,
@@ -99,20 +98,6 @@ function useIsClient(): boolean {
   );
 }
 
-/**
- * Whether this browser can put an element in fullscreen. `fullscreenEnabled`
- * is the honest gate: iPhone Safari implements the API on `<video>` only, so
- * the key and its shortcut row are simply absent there rather than failing
- * silently.
- */
-function useCanFullscreen(): boolean {
-  return useSyncExternalStore(
-    subscribeNothing,
-    () => !!document.fullscreenEnabled,
-    () => false,
-  );
-}
-
 /** A touch device, where very large images are not offered for zoom. */
 function useCanShare(): boolean {
   return useSyncExternalStore(
@@ -148,15 +133,11 @@ export function Lightbox({
   const [commentText, setCommentText] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const canFullscreen = useCanFullscreen();
   const canShare = useCanShare();
   const { exifData, exifLoading, fetchExif, clearExif } = useExif();
   const [imageLoaded, setImageLoaded] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
-  const [speedToast, setSpeedToast] = useState<string | null>(null);
-  const speedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
    * 'manual' is the honest outcome when the clipboard is unavailable — which is
    * not a rarity here: `navigator.clipboard` is undefined outside a secure
@@ -165,15 +146,6 @@ export function Lightbox({
    * rather than the button appearing to do nothing.
    */
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>('idle');
-  /**
-   * Slideshow interval in seconds, or null for off. Controlled both via the
-   * living-room Play/Pause + speed controls and the `s` keyboard shortcut.
-   */
-  const [slideshowSeconds, setSlideshowSeconds] = useState<SlideshowSpeed>(() =>
-    initialSlideshow && assets.length > 1 ? 5 : null,
-  );
-  const [slideshowShuffle, setSlideshowShuffle] = useState(false);
-  const [chromeHidden, setChromeHidden] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
@@ -225,49 +197,10 @@ export function Lightbox({
     setCommentText('');
   }
 
-  /*
-   * Focus stays inside the dialog while it is open, and goes back to the grid
-   * when it closes (#696) — to the tile of the photo that was on screen last,
-   * not necessarily the one that opened the viewer, so a keyboard visitor who
-   * browsed ahead continues from where they are. Tiles mark themselves with
-   * `data-lightbox-index` inside a `data-lightbox-group`; without them the
-   * opener gets focus back.
-   *
-   * The opener must be captured before anything inside the lightbox takes
-   * focus (the close button auto-focuses in an effect). Capturing during the
-   * initial render pass guarantees we see what was active before mount (#900).
-   */
-  const [opener] = useState<HTMLElement | null>(() =>
-    typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null,
-  );
-
-  const indexRef = useRef(currentIndex);
-  useEffect(() => {
-    indexRef.current = currentIndex;
-  }, [currentIndex]);
-
-  useEffect(() => {
-    const onTab = (e: KeyboardEvent) => {
-      if (overlayRef.current) trapTabKey(overlayRef.current, e);
-    };
-    document.addEventListener('keydown', onTab);
-    return () => {
-      document.removeEventListener('keydown', onTab);
-      const group = opener?.closest('[data-lightbox-group]');
-      const tile = group?.querySelector<HTMLElement>(`[data-lightbox-index="${indexRef.current}"]`);
-      const target = tile ?? opener;
-      if (target?.isConnected) target.focus();
-    };
-  }, [opener]);
-
-  // Auto-focus the close button when the modal mounts
-  useEffect(() => {
-    if (mounted) {
-      closeBtnRef.current?.focus();
-    }
-  }, [mounted]);
+  useLightboxFocus({ overlayRef, closeBtnRef, currentIndex, mounted });
+  useScrollLock(true);
+  const { canFullscreen, isFullscreen, toggleFullscreen } = useFullscreen(overlayRef, mounted);
+  usePreloadNeighbors(assets, currentIndex);
 
   // Reset EXIF data when switching images; refetch if panel is open
   useEffect(() => {
@@ -364,83 +297,37 @@ export function Lightbox({
     }
   }, [permalink, albumName, handleCopyLink]);
 
-  /** Keep the screen awake on tablets/TVs while the slideshow is running. */
-  useWakeLock(slideshowSeconds !== null);
-
-  /**
-   * Auto-advance, so a gallery can run unattended at an exhibition, a fair
-   * booth or on a second screen (#473), or in living-room shuffle mode.
-   */
-  useEffect(
-    () => () => {
-      if (speedToastTimerRef.current !== null) clearTimeout(speedToastTimerRef.current);
-    },
-    [],
-  );
-
-  const cycleSlideshow = useCallback(() => {
-    const next = nextSlideshowSpeed(slideshowSeconds);
-    setSlideshowSeconds(next);
-    setSpeedToast(next === null ? t.lightbox.slideshowStopped : t.lightbox.slideshowSpeed(next));
-    if (speedToastTimerRef.current !== null) clearTimeout(speedToastTimerRef.current);
-    speedToastTimerRef.current = setTimeout(() => setSpeedToast(null), 1800);
-  }, [slideshowSeconds, t.lightbox]);
-
-  const toggleSlideshow = useCallback(() => {
-    setSlideshowSeconds((speed) => (speed === null ? 5 : null));
-  }, []);
-
-  // Paused, not stopped, while zoomed or while a video plays to completion.
-  const advanceSlide = useCallback(() => {
-    if (slideshowShuffle && assets.length > 1 && onJumpTo) {
-      onJumpTo(pickRandomNextIndex(currentIndex, assets.length));
-      return;
-    }
-    onNext();
-  }, [slideshowShuffle, assets.length, onJumpTo, currentIndex, onNext]);
-
-  useEffect(() => {
-    if (slideshowSeconds === null || zoom.zoomed || current.type === 'video') return;
-    const timer = setInterval(advanceSlide, slideshowSeconds * 1000);
-    return () => clearInterval(timer);
-  }, [slideshowSeconds, advanceSlide, zoom.zoomed, current.type]);
+  const {
+    seconds: slideshowSeconds,
+    shuffle: slideshowShuffle,
+    speedToast,
+    setSeconds: setSlideshowSeconds,
+    setShuffle: setSlideshowShuffle,
+    cycleSpeed: cycleSlideshow,
+    toggle: toggleSlideshow,
+    stop: stopSlideshow,
+    advance: advanceSlide,
+  } = useSlideshow({
+    assetCount: assets.length,
+    currentIndex,
+    isVideo: current.type === 'video',
+    paused: zoom.zoomed,
+    initialActive: initialSlideshow,
+    onNext,
+    onJumpTo,
+    formatStopped: t.lightbox.slideshowStopped,
+    formatSpeed: t.lightbox.slideshowSpeed,
+  });
 
   // Auto-hide chrome & cursor after 3s of inactivity during a running slideshow.
-  useEffect(() => {
-    const canHide =
-      slideshowSeconds !== null &&
+  const chromeHidden = useIdleChrome(
+    slideshowSeconds !== null &&
       !showExif &&
       !showComments &&
       !showShortcuts &&
       copyState === 'idle' &&
-      !zoom.zoomed;
-    if (!canHide) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setChromeHidden(false);
-      return;
-    }
-
-    let idleTimer: number;
-    const resetIdle = () => {
-      setChromeHidden(false);
-      window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => setChromeHidden(true), 3000);
-    };
-
-    idleTimer = window.setTimeout(() => setChromeHidden(true), 3000);
-    window.addEventListener('pointermove', resetIdle);
-    window.addEventListener('pointerdown', resetIdle);
-    window.addEventListener('keydown', resetIdle);
-    window.addEventListener('touchstart', resetIdle, { passive: true });
-
-    return () => {
-      window.clearTimeout(idleTimer);
-      window.removeEventListener('pointermove', resetIdle);
-      window.removeEventListener('pointerdown', resetIdle);
-      window.removeEventListener('keydown', resetIdle);
-      window.removeEventListener('touchstart', resetIdle);
-    };
-  }, [slideshowSeconds, showExif, showComments, showShortcuts, copyState, zoom.zoomed]);
+      !zoom.zoomed,
+  );
 
   /*
    * Any deliberate move through the album stops the slideshow. Someone
@@ -452,78 +339,21 @@ export function Lightbox({
    */
   const manualNext = useCallback(() => {
     if (assets.length <= 1) return;
-    setSlideshowSeconds(null);
+    stopSlideshow();
     onNext();
-  }, [assets.length, onNext]);
+  }, [assets.length, stopSlideshow, onNext]);
 
   const manualPrev = useCallback(() => {
     if (assets.length <= 1) return;
-    setSlideshowSeconds(null);
+    stopSlideshow();
     onPrev();
-  }, [assets.length, onPrev]);
+  }, [assets.length, stopSlideshow, onPrev]);
 
   useEffect(() => {
     if (copyState !== 'copied') return;
     const timer = setTimeout(() => setCopyState('idle'), 2000);
     return () => clearTimeout(timer);
   }, [copyState]);
-
-  /*
-   * Real fullscreen. The overlay already covers the viewport, but the browser's
-   * own chrome sits above it — tab strip, URL bar, bookmarks — which is exactly
-   * the frame a photograph should not be shown in. Whether it is offered at
-   * all is useCanFullscreen().
-   */
-
-  const toggleFullscreen = useCallback(() => {
-    const overlay = overlayRef.current;
-    if (!overlay) return;
-    // Every rejection here is a decision the browser is entitled to make
-    // (denied permission, gesture requirement, already exiting) — the state
-    // then simply stays where it was.
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => {});
-    } else {
-      void overlay.requestFullscreen().catch(() => {});
-    }
-  }, []);
-
-  /*
-   * The state is derived from the event, never from the click: F11, the browser
-   * Esc and the window manager all leave fullscreen without asking us.
-   */
-  useEffect(() => {
-    const syncFullscreen = () => setIsFullscreen(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
-  }, []);
-
-  /*
-   * Leaving the lightbox by any route — X, backdrop click, Esc, a navigation —
-   * unmounts this component while the document is still fullscreen. Without
-   * this the visitor is left in a fullscreen *gallery page* with no obvious way
-   * back. Only ever exits a fullscreen this component asked for.
-   */
-  useEffect(() => {
-    const overlay = overlayRef.current;
-    return () => {
-      if (overlay && document.fullscreenElement === overlay) {
-        void document.exitFullscreen().catch(() => {});
-      }
-    };
-  }, []);
-
-  // Preload adjacent images (skip videos — they stream on demand)
-  useEffect(() => {
-    const preload = (index: number) => {
-      if (index >= 0 && index < assets.length && assets[index].type !== 'video') {
-        const img = new Image();
-        img.src = canonicalImageUrl(assets[index].previewUrl);
-      }
-    };
-    preload(currentIndex + 1);
-    preload(currentIndex - 1);
-  }, [currentIndex, assets]);
 
   // While zoomed one finger pans the photo, so it must not also navigate.
   const { handleTouchStart, handleTouchEnd } = useSwipe({
@@ -640,11 +470,9 @@ export function Lightbox({
     };
 
     document.addEventListener('keydown', handleKeyDown);
-    document.body.style.overflow = 'hidden';
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
     };
   }, [
     canFullscreen,
