@@ -14,6 +14,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:admin": "playwright test e2e/admin-smoke.spec.ts",
+    "test:e2e:demo": "DEMO_MODE=true playwright test e2e/demo-gallery.spec.ts",
     "doctor": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/doctor.mjs",
     "audit:contrast": "node scripts/contrast-audit.mjs",
     "knip": "knip",

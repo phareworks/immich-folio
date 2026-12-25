@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAdmin';
 import { getConfig } from '@/lib/config';
+import { demoStreamAsset, isDemoMode } from '@/lib/demoData';
 import { isUuid } from '@/lib/uuid';
 
 export const GET = withAdmin(
@@ -22,6 +23,19 @@ export const GET = withAdmin(
 
     if (!isUuid(assetId)) {
       return NextResponse.json({ error: 'Invalid asset ID' }, { status: 400 });
+    }
+
+    if (isDemoMode()) {
+      const demo = await demoStreamAsset(assetId);
+      if (!demo) {
+        return NextResponse.json({ error: 'Asset not found' }, { status: 404 });
+      }
+      return new NextResponse(demo.stream, {
+        headers: {
+          'Content-Type': demo.contentType,
+          'Cache-Control': 'private, max-age=3600',
+        },
+      });
     }
 
     const requestedSize = request.nextUrl.searchParams.get('size');

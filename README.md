@@ -65,6 +65,16 @@ Prefer a curated visual tour you can flip through offline? The **Immich Folio Sh
 
 ## Quick start
 
+**Try it in 10 seconds (no Immich server required):**
+
+```bash
+docker run --rm -p 7211:7211 -e DEMO_MODE=true ghcr.io/phareworks/immich-folio:latest
+```
+
+Open `http://localhost:7211` to browse bundled sample albums, the fullscreen lightbox, EXIF panel, client proofing, and the world map.
+
+**Connect your own Immich server:**
+
 You need an Immich server (3.0 or newer, including 4.x) and Node.js 20+, or just Docker. [Immich setup](docs/immich-setup.md) covers the API key and its permissions.
 
 ```bash

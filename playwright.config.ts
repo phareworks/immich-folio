@@ -36,6 +36,7 @@ export default defineConfig({
       // Without this the admin panel reports itself disabled and the smoke
       // test skips. A local run that already exports ADMIN_PASSWORD keeps it.
       ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || 'e2e-admin-password',
+      ...(process.env.DEMO_MODE ? { DEMO_MODE: process.env.DEMO_MODE } : {}),
     },
   },
 });
