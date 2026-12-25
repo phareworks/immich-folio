@@ -22,6 +22,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { immich } from '@/lib/immich';
+import { schedulePrewarmAlbum, schedulePrewarmPublished } from '@/lib/diskCachePrewarm';
 import { env } from '@/lib/env';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { readBytesCapped } from '@/lib/requestBody';
@@ -116,10 +117,14 @@ export async function POST(request: NextRequest) {
   // ── Cache invalidation ─────────────────────────────
   if (ALBUM_EVENTS.has(event) && albumId && typeof albumId === 'string') {
     immich.invalidateAlbum(albumId);
+    if (event !== 'album.assetRemoved') {
+      schedulePrewarmAlbum(albumId, `webhook:${event}`);
+    }
     return NextResponse.json({ ok: true, invalidated: albumId });
   }
 
   // Any unrecognised event → full cache clear
   immich.invalidateAll();
+  schedulePrewarmPublished(`webhook:${event}`);
   return NextResponse.json({ ok: true, invalidated: 'all' });
 }

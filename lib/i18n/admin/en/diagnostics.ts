@@ -127,6 +127,10 @@ export const diagnostics = {
       hits + misses > 0
         ? `${Math.round((hits / (hits + misses)) * 100)}% hit rate (${hits} hits, ${misses} misses). Cleared together with the in-memory cache on Reload.`
         : 'Thumbnails and previews cached on disk. Cleared together with the in-memory cache on Reload.',
+    diskCachePrewarming: (warmed: number, queued: number) =>
+      `Pre-warming in background (${warmed} warmed, ${queued} queued).`,
+    diskCachePrewarmed: (warmed: number, skipped: number) =>
+      `Last pre-warm: ${warmed} warmed, ${skipped} already cached.`,
     clearing: 'Reloading…',
     clearCache: 'Reload',
     clearCacheSuccess: 'Cache cleared and config reloaded.',

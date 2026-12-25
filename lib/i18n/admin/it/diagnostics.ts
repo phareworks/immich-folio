@@ -128,6 +128,10 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       hits + misses > 0
         ? `${Math.round((hits / (hits + misses)) * 100)}% hit rate (${hits} hit, ${misses} miss). Svuotata insieme alla cache in memoria al ricaricamento.`
         : 'Miniature e anteprime memorizzate su disco. Svuotata insieme alla cache in memoria al ricaricamento.',
+    diskCachePrewarming: (warmed: number, queued: number) =>
+      `Preriscaldamento in background (${warmed} caricate, ${queued} in coda).`,
+    diskCachePrewarmed: (warmed: number, skipped: number) =>
+      `Ultimo preriscaldamento: ${warmed} caricate, ${skipped} già in cache.`,
     clearing: 'Ricaricamento…',
     clearCache: 'Ricarica',
     clearCacheSuccess: 'Cache svuotata e configurazione ricaricata.',

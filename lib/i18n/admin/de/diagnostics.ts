@@ -137,6 +137,10 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
       hits + misses > 0
         ? `${Math.round((hits / (hits + misses)) * 100)} % Trefferquote (${hits} Treffer, ${misses} Misses). Wird beim Neu laden zusammen mit dem Arbeitsspeicher-Cache geleert.`
         : 'Thumbnails und Vorschauen auf der Festplatte gecacht. Wird beim Neu laden zusammen mit dem Arbeitsspeicher-Cache geleert.',
+    diskCachePrewarming: (warmed: number, queued: number) =>
+      `Vorwärmen läuft im Hintergrund (${warmed} geladen, ${queued} in Warteschlange).`,
+    diskCachePrewarmed: (warmed: number, skipped: number) =>
+      `Letztes Vorwärmen: ${warmed} geladen, ${skipped} bereits gecacht.`,
     clearing: 'Wird neu geladen…',
     clearCache: 'Neu laden',
     clearCacheSuccess: 'Cache geleert und Konfiguration neu geladen.',

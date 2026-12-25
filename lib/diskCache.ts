@@ -52,6 +52,17 @@ const HEX_KEY_RE = /^[0-9a-f]{64}$/;
 const BIN_FILE_RE = /^([0-9a-f]{64})\.bin$/;
 const TIERS: DiskCacheTier[] = ['thumbnail', 'preview'];
 
+export function sanitizeImageContentType(raw: string): string {
+  const lower = raw.toLowerCase();
+  if (lower.includes('application/octet-stream')) {
+    return 'image/jpeg';
+  }
+  if (!lower.startsWith('image/') || lower.includes('svg') || lower.includes('xml')) {
+    return 'application/octet-stream';
+  }
+  return lower;
+}
+
 function encodeHeader(contentType: string): Buffer {
   const safeCt = contentType.slice(0, MAX_CONTENT_TYPE_BYTES);
   const ctBuf = Buffer.from(safeCt, 'utf8').subarray(0, MAX_CONTENT_TYPE_BYTES);
@@ -289,6 +300,44 @@ export class DiskImageCache {
       }
     });
     return this.evictChain;
+  }
+
+  /**
+   * Check whether a cached file already exists on disk without reading its
+   * bytes or counting against hit/miss statistics.
+   */
+  async has(key: string, tier: DiskCacheTier): Promise<boolean> {
+    const paths = this.entryPaths(tier, key);
+    if (!paths) return false;
+    try {
+      const st = await fs.stat(paths.absPath);
+      return st.isFile();
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Persist an upstream stream directly to disk without teeing or buffering it
+   * in memory. Used by background cache pre-warming (#890).
+   */
+  async storeStream(
+    key: string,
+    tier: DiskCacheTier,
+    stream: ReadableStream<Uint8Array>,
+    contentType: string,
+  ): Promise<boolean> {
+    const paths = this.entryPaths(tier, key);
+    if (!paths || this.inFlightWrites.has(paths.mapKey)) {
+      await stream.cancel().catch(() => {});
+      return false;
+    }
+    const writePromise = this.writeStreamToDisk(paths, stream, contentType).finally(() => {
+      this.inFlightWrites.delete(paths.mapKey);
+    });
+    this.inFlightWrites.set(paths.mapKey, writePromise);
+    await writePromise;
+    return this.has(key, tier);
   }
 
   /**
