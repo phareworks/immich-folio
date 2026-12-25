@@ -14,10 +14,10 @@
  * Three or more segments: 404.
  */
 
-import { Suspense } from 'react';
+import { Suspense, cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import type { ImmichAsset } from '@/lib/immich';
+import { immich, type ImmichAsset } from '@/lib/immich';
 import { ogImageUrl, ogPhotoImageUrl } from '@/lib/ogImage';
 import { encodeAssetId, decodeAssetId } from '@/lib/tokens';
 import { getConfig, normalizeSlug } from '@/lib/config';
@@ -62,6 +62,10 @@ function lockedMetadata(): Metadata {
   return { title: getServerDictionary().password.protectedPage, robots: { index: false } };
 }
 
+const resolveMetadataPath = cache((key: string) =>
+  resolvePath(JSON.parse(key) as string[], { resolveContentPage: contentPageMetadata }),
+);
+
 export async function generateMetadata({ params, searchParams }: PathPageProps): Promise<Metadata> {
   // Next hands catch-all segments over percent-encoded, so a non-ASCII slug
   // ("/家族相册") would never match a stored one. Decode once, here, and every
@@ -78,7 +82,9 @@ export async function generateMetadata({ params, searchParams }: PathPageProps):
     typeof sp.photo === 'string' ? sp.photo.trim().split(/\s+/)[0] || undefined : undefined;
   const photoAssetId = photoToken ? decodeAssetId(photoToken) : null;
 
-  const target = await resolvePath(path, { resolveContentPage: contentPageMetadata });
+  const target = path
+    ? await resolveMetadataPath(JSON.stringify(path))
+    : await resolvePath(path, { resolveContentPage: contentPageMetadata });
   if (target.kind === 'not-found') return notFoundMetadata();
   if (target.kind === 'locked') return lockedMetadata();
   if (target.kind === 'content-page') return target.content;
@@ -112,6 +118,21 @@ export async function generateMetadata({ params, searchParams }: PathPageProps):
       hidden = isHiddenSubpage(target.slug);
       break;
     case 'story':
+      title = target.subpage.title || target.subpage.name;
+      description =
+        target.subpage.subtitle ??
+        (target.albums.length > 1
+          ? `${title} — ${t.common.albums(target.albums.length)}`
+          : undefined);
+      if (photoAssetId && target.albums.length === 1) {
+        const storyAlbum = await immich.getAlbumBySlug(target.albums[0].slug, target.slug);
+        if (storyAlbum) {
+          photoAsset = storyAlbum.assets.find((a) => a.id === photoAssetId);
+          if (!description) subtitle = photoCount(storyAlbum.assets);
+        }
+      }
+      hidden = isHiddenSubpage(target.slug);
+      break;
     case 'subpage-grid':
       title = target.subpage.title || target.subpage.name;
       // A cover grid has no photo count to describe it by; without this it

@@ -143,4 +143,42 @@ describe('useSlideshow', () => {
     unmount();
     act(() => vi.advanceTimersByTime(2000));
   });
+
+  it('ignores cycleSpeed and toggle for single-photo albums', () => {
+    let latest!: Result;
+    const { unmount } = render(
+      <Harness options={baseOptions({ assetCount: 1 })} onState={(s) => (latest = s)} />,
+    );
+    act(() => latest.toggle());
+    expect(latest.seconds).toBeNull();
+    act(() => latest.cycleSpeed());
+    expect(latest.seconds).toBeNull();
+    expect(latest.speedToast).toBeNull();
+    unmount();
+  });
+
+  it('does not reset the running interval when onNext changes identity', () => {
+    let latest!: Result;
+    const firstOnNext = vi.fn();
+    const secondOnNext = vi.fn();
+    const { rerender, unmount } = render(
+      <Harness
+        options={baseOptions({ initialActive: true, onNext: firstOnNext })}
+        onState={(s) => (latest = s)}
+      />,
+    );
+
+    act(() => vi.advanceTimersByTime(3_000));
+    rerender(
+      <Harness
+        options={baseOptions({ initialActive: true, onNext: secondOnNext })}
+        onState={(s) => (latest = s)}
+      />,
+    );
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(firstOnNext).not.toHaveBeenCalled();
+    expect(secondOnNext).toHaveBeenCalledTimes(1);
+    expect(latest.seconds).toBe(5);
+    unmount();
+  });
 });

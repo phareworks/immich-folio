@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { encodeProofBitmask, decodeProofBitmask } from '@/lib/proofing';
 import type { ProofClientUploadTarget, ProofComment } from '@/lib/proofSessions';
 import { useDictionary } from './I18nProvider';
@@ -451,6 +451,18 @@ export function ProofingProvider({
       setInFlightCount((n) => n + 1);
       setSaveState('saving');
 
+      const finishInFlight = (markSaved: boolean) => {
+        const remainingForAsset = (inFlightAssetsRef.current.get(assetToken) ?? 1) - 1;
+        if (remainingForAsset <= 0) inFlightAssetsRef.current.delete(assetToken);
+        else inFlightAssetsRef.current.set(assetToken, remainingForAsset);
+        setInFlightCount((n) => {
+          const next = Math.max(0, n - 1);
+          if (markSaved && next === 0) setSaveState('saved');
+          return next;
+        });
+        return remainingForAsset;
+      };
+
       try {
         const res = await fetch(`/api/proof/${encodeURIComponent(sessionToken)}/asset`, {
           method: 'PATCH',
@@ -459,8 +471,8 @@ export function ProofingProvider({
         });
 
         if (res.status === 409) {
+          finishInFlight(true);
           setSubmitted(true);
-          setSaveState('saved');
           rollback();
           return false;
         }
@@ -476,9 +488,8 @@ export function ProofingProvider({
           revisionRef.current = Math.max(revisionRef.current, data.revision);
         }
 
-        const remainingForAsset = (inFlightAssetsRef.current.get(assetToken) ?? 1) - 1;
+        const remainingForAsset = finishInFlight(true);
         if (remainingForAsset <= 0) {
-          inFlightAssetsRef.current.delete(assetToken);
           // Reconcile authoritative server state for this asset when no newer edit is pending.
           if (Array.isArray(data.bookVotes)) {
             const votes = data.bookVotes;
@@ -513,21 +524,10 @@ export function ProofingProvider({
               return next;
             });
           }
-        } else {
-          inFlightAssetsRef.current.set(assetToken, remainingForAsset);
         }
-
-        setInFlightCount((n) => {
-          const next = Math.max(0, n - 1);
-          if (next === 0) setSaveState('saved');
-          return next;
-        });
         return true;
       } catch {
-        const remainingForAsset = (inFlightAssetsRef.current.get(assetToken) ?? 1) - 1;
-        if (remainingForAsset <= 0) inFlightAssetsRef.current.delete(assetToken);
-        else inFlightAssetsRef.current.set(assetToken, remainingForAsset);
-        setInFlightCount((n) => Math.max(0, n - 1));
+        finishInFlight(false);
         rollback();
         setSaveState('error');
         return false;
@@ -539,11 +539,11 @@ export function ProofingProvider({
   const toggleBookVote = useCallback(
     (token: string) => {
       if (!sessionToken || submitted) return;
-      const prevVotes = bookVotesRef.current;
-      const prevFavs = favoritesRef.current;
-      const currentVoters = prevVotes[token] ?? [];
+      const prevTokenVotes = bookVotesRef.current[token];
+      const prevTokenFav = favoritesRef.current.has(token);
+      const currentVoters = prevTokenVotes ?? [];
       const voter = activeReviewer;
-      const currentlyVoted = voter ? currentVoters.includes(voter) : prevFavs.has(token);
+      const currentlyVoted = voter ? currentVoters.includes(voter) : prevTokenFav;
       const nextValue = !currentlyVoted;
 
       setBookVotes((prev) => {
@@ -562,7 +562,7 @@ export function ProofingProvider({
       });
       setFavorites((prev) => {
         const next = new Set(prev);
-        const currentList = prevVotes[token] ?? [];
+        const currentList = prevTokenVotes ?? [];
         const hasAnyAfter = nextValue ? true : currentList.filter((r) => r !== voter).length > 0;
         if (hasAnyAfter) next.add(token);
         else next.delete(token);
@@ -570,8 +570,18 @@ export function ProofingProvider({
       });
 
       void sendAssetPatch(token, { op: 'toggleBookVote', value: nextValue }, () => {
-        setBookVotes(prevVotes);
-        setFavorites(prevFavs);
+        setBookVotes((cur) => {
+          const next = { ...cur };
+          if (prevTokenVotes && prevTokenVotes.length > 0) next[token] = prevTokenVotes;
+          else delete next[token];
+          return next;
+        });
+        setFavorites((cur) => {
+          const next = new Set(cur);
+          if (prevTokenFav) next.add(token);
+          else next.delete(token);
+          return next;
+        });
       });
     },
     [sessionToken, submitted, activeReviewer, sendAssetPatch],
@@ -580,8 +590,8 @@ export function ProofingProvider({
   const toggleNeedsEdit = useCallback(
     (token: string) => {
       if (!sessionToken || submitted) return;
-      const prev = needsEditRef.current;
-      const nextValue = !prev.has(token);
+      const hadFlag = needsEditRef.current.has(token);
+      const nextValue = !hadFlag;
       setNeedsEditSet((cur) => {
         const next = new Set(cur);
         if (nextValue) next.add(token);
@@ -589,7 +599,12 @@ export function ProofingProvider({
         return next;
       });
       void sendAssetPatch(token, { op: 'toggleNeedsEdit', value: nextValue }, () => {
-        setNeedsEditSet(prev);
+        setNeedsEditSet((cur) => {
+          const next = new Set(cur);
+          if (hadFlag) next.add(token);
+          else next.delete(token);
+          return next;
+        });
       });
     },
     [sessionToken, submitted, sendAssetPatch],
@@ -599,7 +614,6 @@ export function ProofingProvider({
     async (token: string, text: string): Promise<boolean> => {
       const trimmed = text.trim();
       if (!sessionToken || submitted || !trimmed) return false;
-      const prev = commentsRef.current;
       const tempComment: ProofComment = {
         id: `pending-${Date.now()}`,
         author: activeReviewer,
@@ -611,7 +625,13 @@ export function ProofingProvider({
         [token]: [...(cur[token] ?? []), tempComment],
       }));
       return sendAssetPatch(token, { op: 'addComment', text: trimmed }, () => {
-        setComments(prev);
+        setComments((cur) => {
+          const list = (cur[token] ?? []).filter((c) => c.id !== tempComment.id);
+          const next = { ...cur };
+          if (list.length > 0) next[token] = list;
+          else delete next[token];
+          return next;
+        });
       });
     },
     [sessionToken, submitted, activeReviewer, sendAssetPatch],
@@ -620,7 +640,7 @@ export function ProofingProvider({
   const deleteComment = useCallback(
     async (token: string, commentId: string): Promise<boolean> => {
       if (!sessionToken || submitted) return false;
-      const prev = commentsRef.current;
+      const deleted = (commentsRef.current[token] ?? []).find((c) => c.id === commentId);
       setComments((cur) => {
         const list = (cur[token] ?? []).filter((c) => c.id !== commentId);
         const next = { ...cur };
@@ -629,7 +649,12 @@ export function ProofingProvider({
         return next;
       });
       return sendAssetPatch(token, { op: 'deleteComment', commentId }, () => {
-        setComments(prev);
+        if (!deleted) return;
+        setComments((cur) => {
+          const existing = cur[token] ?? [];
+          if (existing.some((c) => c.id === deleted.id)) return cur;
+          return { ...cur, [token]: [...existing, deleted] };
+        });
       });
     },
     [sessionToken, submitted, sendAssetPatch],
@@ -868,63 +893,120 @@ export function ProofingProvider({
     ],
   );
 
-  return (
-    <ProofingContext.Provider
-      value={{
-        favorites,
-        toggleFavorite,
-        isFavorite,
-        clearFavorites,
-        isFilterActive,
-        setIsFilterActive,
-        isModalOpen,
-        setIsModalOpen,
-        getProofingUrl,
-        getFormattedList,
-        getSelectedTokens,
-        allowMailto,
-        encodedMailto,
-        downloadArchiveUrl,
-        mergedProofCount,
-        dismissMergedNotice,
-        session: sessionInit
-          ? {
-              saveState,
-              unsaved: useAtomic ? inFlightCount > 0 : edits > savedEditsShown,
-              submitted,
-              submit,
-              retrySave,
-              refreshSession,
-              download: sessionInit.download,
-              downloadsRemaining,
-              countDownload: () =>
-                setDownloadsRemaining((n) => (n === null ? null : Math.max(0, n - 1))),
-              archiveUrl: `/api/proof/${encodeURIComponent(sessionInit.token)}/archive`,
-              token: sessionInit.token,
-              uploadTargets: sessionInit.uploadTargets ?? [],
-              collaborative,
-              reviewers,
-              activeReviewer,
-              bookVotes,
-              needsEditSet,
-              comments,
-              filter,
-              setFilter,
-              hasBookVote,
-              isAgreed,
-              isNeedsEdit,
-              getComments,
-              matchesFilter,
-              toggleBookVote,
-              toggleNeedsEdit,
-              addComment,
-              deleteComment,
-              switchReviewer,
-            }
-          : undefined,
-      }}
-    >
-      {children}
-    </ProofingContext.Provider>
+  const countDownload = useCallback(() => {
+    setDownloadsRemaining((n) => (n === null ? null : Math.max(0, n - 1)));
+  }, []);
+
+  const sessionValue = useMemo(
+    () =>
+      sessionInit
+        ? {
+            saveState,
+            unsaved: useAtomic ? inFlightCount > 0 : edits > savedEditsShown,
+            submitted,
+            submit,
+            retrySave,
+            refreshSession,
+            download: sessionInit.download,
+            downloadsRemaining,
+            countDownload,
+            archiveUrl: `/api/proof/${encodeURIComponent(sessionInit.token)}/archive`,
+            token: sessionInit.token,
+            uploadTargets: sessionInit.uploadTargets ?? [],
+            collaborative,
+            reviewers,
+            activeReviewer,
+            bookVotes,
+            needsEditSet,
+            comments,
+            filter,
+            setFilter,
+            hasBookVote,
+            isAgreed,
+            isNeedsEdit,
+            getComments,
+            matchesFilter,
+            toggleBookVote,
+            toggleNeedsEdit,
+            addComment,
+            deleteComment,
+            switchReviewer,
+          }
+        : undefined,
+    [
+      sessionInit,
+      saveState,
+      useAtomic,
+      inFlightCount,
+      edits,
+      savedEditsShown,
+      submitted,
+      submit,
+      retrySave,
+      refreshSession,
+      downloadsRemaining,
+      countDownload,
+      collaborative,
+      reviewers,
+      activeReviewer,
+      bookVotes,
+      needsEditSet,
+      comments,
+      filter,
+      setFilter,
+      hasBookVote,
+      isAgreed,
+      isNeedsEdit,
+      getComments,
+      matchesFilter,
+      toggleBookVote,
+      toggleNeedsEdit,
+      addComment,
+      deleteComment,
+      switchReviewer,
+    ],
   );
+
+  const contextValue = useMemo(
+    () => ({
+      favorites,
+      toggleFavorite,
+      isFavorite,
+      clearFavorites,
+      isFilterActive,
+      setIsFilterActive,
+      isModalOpen,
+      setIsModalOpen,
+      getProofingUrl,
+      getFormattedList,
+      getSelectedTokens,
+      allowMailto,
+      encodedMailto,
+      downloadArchiveUrl,
+      mergedProofCount,
+      dismissMergedNotice,
+      session: sessionValue,
+    }),
+    [
+      favorites,
+      toggleFavorite,
+      isFavorite,
+      clearFavorites,
+      isFilterActive,
+      setIsFilterActive,
+      isModalOpen,
+      setIsModalOpen,
+      getProofingUrl,
+      getFormattedList,
+      getSelectedTokens,
+      allowMailto,
+      encodedMailto,
+      downloadArchiveUrl,
+      mergedProofCount,
+      dismissMergedNotice,
+      sessionValue,
+    ],
+  );
+
+  return <ProofingContext.Provider value={contextValue}>{children}</ProofingContext.Provider>;
 }

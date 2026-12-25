@@ -232,4 +232,54 @@ describe('DiskImageCache (#490)', () => {
     expect(await cache.get(k1, 'thumbnail')).toBeNull();
     expect(await cache.get(k2, 'preview')).toBeNull();
   });
+
+  it('keeps hot entries accessed during cold hydration at the MRU end', async () => {
+    const writer = new DiskImageCache({ dir: tempDir, maxBytes: 10 * 1024 });
+    const kHot = writer.keyFor({ token: 'tok-hot', size: 'preview' });
+    const kCold = writer.keyFor({ token: 'tok-cold', size: 'preview' });
+    const payload = Buffer.alloc(900, 0x42);
+
+    await writer.putBuffer(kHot, 'preview', payload, 'image/jpeg');
+    await writer.putBuffer(kCold, 'preview', payload, 'image/jpeg');
+
+    // Make kCold appear newer on disk so a naive hydration would place it after kHot.
+    const now = Date.now() / 1000;
+    await fs.utimes(
+      path.join(tempDir, 'preview', kHot.slice(0, 2), `${kHot}.bin`),
+      now - 100,
+      now - 100,
+    );
+    await fs.utimes(
+      path.join(tempDir, 'preview', kCold.slice(0, 2), `${kCold}.bin`),
+      now - 10,
+      now - 10,
+    );
+
+    // Cold instance with budget for only 1 entry: reading kHot before hydration finishes
+    // must keep kHot and evict kCold.
+    const reader = new DiskImageCache({ dir: tempDir, maxBytes: 1200 });
+    const hit = await reader.get(kHot, 'preview');
+    expect(hit).not.toBeNull();
+    await readAllBytes(hit!.stream);
+    await reader.flush();
+
+    expect(await reader.has(kHot, 'preview')).toBe(true);
+    expect(await reader.has(kCold, 'preview')).toBe(false);
+  });
+
+  it('aborts a stalled storeStream when readTimeoutMs expires and returns false', async () => {
+    const cache = new DiskImageCache({ dir: tempDir, maxBytes: 1024 * 1024 });
+    const key = cache.keyFor({ token: 'tok-stall', size: 'preview' });
+    const stalled = new ReadableStream<Uint8Array>({
+      start() {
+        // Never enqueue or close.
+      },
+    });
+
+    const ok = await cache.storeStream(key, 'preview', stalled, 'image/jpeg', {
+      readTimeoutMs: 40,
+    });
+    expect(ok).toBe(false);
+    expect(await cache.has(key, 'preview')).toBe(false);
+  });
 });

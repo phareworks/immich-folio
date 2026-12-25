@@ -16,8 +16,11 @@ export async function renderSubpageAlbum(
   const { subpageSlug, albumSlug, album } = target;
   const { config } = ctx;
 
-  // Look up subpage config for grid overrides and back link
-  const subpageData = await immich.getSubpageAlbums(subpageSlug, forceFresh);
+  // Fetch subpage metadata and hero image in parallel
+  const [subpageData, heroData] = await Promise.all([
+    immich.getSubpageAlbums(subpageSlug, forceFresh),
+    getAlbumHeroData(album.id, config),
+  ]);
   const spGrid = subpageData?.subpage.grid;
   const subpageName = subpageData
     ? subpageData.subpage.title || subpageData.subpage.name
@@ -30,8 +33,6 @@ export async function renderSubpageAlbum(
     ctx.downloadAlbumFor(album.id),
     ctx.zoomAlbumFor(album.id, subpageData?.subpage),
   );
-
-  const heroData = await getAlbumHeroData(album.id, config);
 
   // Neighbours come from the subpage list the visitor just came through, in
   // that list's own order, so "next" agrees with the grid they saw (#483).

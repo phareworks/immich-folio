@@ -18,7 +18,6 @@
  */
 
 import crypto from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -108,6 +107,7 @@ export class DiskImageCache {
   private evictions = 0;
   private hydrated = false;
   private hydratePromise: Promise<void> | null = null;
+  private hydrateRetryAfter = 0;
   private inFlightWrites = new Map<string, Promise<void>>();
   private evictChain: Promise<void> = Promise.resolve();
   private warnedWriteError = false;
@@ -122,7 +122,7 @@ export class DiskImageCache {
    */
   configure(options: { dir?: string; maxBytes?: number }): void {
     const trimmed = options.dir?.trim();
-    this.dir = trimmed ? path.resolve(trimmed) : null;
+    this.dir = trimmed ? path.resolve(/* turbopackIgnore: true */ trimmed) : null;
     this.maxBytes = Math.max(1024, Math.floor(options.maxBytes ?? 500 * 1024 * 1024));
     this.entries.clear();
     this.totalBytes = 0;
@@ -131,6 +131,7 @@ export class DiskImageCache {
     this.evictions = 0;
     this.hydrated = false;
     this.hydratePromise = null;
+    this.hydrateRetryAfter = 0;
     this.inFlightWrites.clear();
     this.evictChain = Promise.resolve();
     this.warnedWriteError = false;
@@ -138,6 +139,10 @@ export class DiskImageCache {
 
   isEnabled(): boolean {
     return this.dir !== null;
+  }
+
+  isNearCapacity(ratio = 0.9): boolean {
+    return this.hydrated && this.totalBytes >= this.maxBytes * ratio;
   }
 
   keyFor(params: {
@@ -158,20 +163,23 @@ export class DiskImageCache {
   ): { mapKey: string; shardDir: string; relPath: string; absPath: string } | null {
     if (!this.dir || !HEX_KEY_RE.test(key)) return null;
     const shard = key.slice(0, 2);
-    const relPath = path.join(tier, shard, `${key}.bin`);
+    const relPath = path.join(/* turbopackIgnore: true */ tier, shard, `${key}.bin`);
     return {
       mapKey: `${tier}/${key}`,
-      shardDir: path.join(this.dir, tier, shard),
+      shardDir: path.join(/* turbopackIgnore: true */ this.dir, tier, shard),
       relPath,
-      absPath: path.join(this.dir, relPath),
+      absPath: path.join(/* turbopackIgnore: true */ this.dir, relPath),
     };
   }
 
   private ensureHydrated(): Promise<void> {
     if (!this.dir || this.hydrated) return Promise.resolve();
+    if (Date.now() < this.hydrateRetryAfter) return Promise.resolve();
     if (!this.hydratePromise) {
       const rootDir = this.dir;
-      this.hydratePromise = this.scanExisting(rootDir).catch(() => {
+      this.hydratePromise = this.scanExisting(rootDir).catch((err) => {
+        this.warnOnce(err);
+        this.hydrateRetryAfter = Date.now() + 60_000;
         this.hydratePromise = null;
       });
     }
@@ -181,64 +189,99 @@ export class DiskImageCache {
   private async scanExisting(rootDir: string): Promise<void> {
     const discovered: Array<{ mapKey: string; relPath: string; bytes: number; mtimeMs: number }> =
       [];
+    const SCAN_BATCH = 16;
 
+    const shardTasks: Array<{ tier: DiskCacheTier; shard: string; shardDir: string }> = [];
     for (const tier of TIERS) {
-      const tierDir = path.join(rootDir, tier);
+      const tierDir = path.join(/* turbopackIgnore: true */ rootDir, tier);
       let shards: string[];
       try {
-        shards = await fs.readdir(tierDir);
+        shards = await fs.readdir(/* turbopackIgnore: true */ tierDir);
       } catch (err) {
         if (isEnoent(err)) continue;
         throw err;
       }
-
       for (const shard of shards) {
-        const shardDir = path.join(tierDir, shard);
-        let files: string[];
-        try {
-          files = await fs.readdir(shardDir);
-        } catch (err) {
-          if (isEnoent(err)) continue;
+        shardTasks.push({
+          tier,
+          shard,
+          shardDir: path.join(/* turbopackIgnore: true */ tierDir, shard),
+        });
+      }
+    }
+
+    const scanShard = async (task: { tier: DiskCacheTier; shard: string; shardDir: string }) => {
+      let files: string[];
+      try {
+        files = await fs.readdir(/* turbopackIgnore: true */ task.shardDir);
+      } catch {
+        return;
+      }
+
+      const binFiles: Array<{ file: string; key: string; filePath: string }> = [];
+      for (const file of files) {
+        const filePath = path.join(/* turbopackIgnore: true */ task.shardDir, file);
+        if (file.startsWith('.tmp-')) {
+          await fs.unlink(/* turbopackIgnore: true */ filePath).catch(() => {});
           continue;
         }
+        const match = BIN_FILE_RE.exec(file);
+        if (!match) continue;
+        binFiles.push({ file, key: match[1], filePath });
+      }
 
-        for (const file of files) {
-          const filePath = path.join(shardDir, file);
-          if (file.startsWith('.tmp-')) {
-            await fs.unlink(filePath).catch(() => {});
-            continue;
-          }
-          const match = BIN_FILE_RE.exec(file);
-          if (!match) continue;
-          try {
-            const st = await fs.stat(filePath);
-            if (!st.isFile()) continue;
-            discovered.push({
-              mapKey: `${tier}/${match[1]}`,
-              relPath: path.join(tier, shard, file),
-              bytes: st.size,
-              mtimeMs: st.mtimeMs,
-            });
-          } catch {
-            // File vanished between readdir and stat.
-          }
+      for (let i = 0; i < binFiles.length; i += SCAN_BATCH) {
+        const batch = binFiles.slice(i, i + SCAN_BATCH);
+        const results = await Promise.all(
+          batch.map(async ({ file, key, filePath }) => {
+            try {
+              const st = await fs.stat(/* turbopackIgnore: true */ filePath);
+              if (!st.isFile()) return null;
+              return {
+                mapKey: `${task.tier}/${key}`,
+                relPath: path.join(/* turbopackIgnore: true */ task.tier, task.shard, file),
+                bytes: st.size,
+                mtimeMs: st.mtimeMs,
+              };
+            } catch {
+              // File vanished between readdir and stat.
+              return null;
+            }
+          }),
+        );
+        for (const item of results) {
+          if (item) discovered.push(item);
         }
       }
+    };
+
+    for (let i = 0; i < shardTasks.length; i += SCAN_BATCH) {
+      await Promise.all(shardTasks.slice(i, i + SCAN_BATCH).map(scanShard));
     }
 
     // Abort if configure() or clear() switched instances while scanning.
     if (this.dir !== rootDir) return;
 
+    // Preserve entries touched/written during the scan at the MRU end so
+    // eviction removes older cold files before hot startup hits.
+    const hotEntries = new Map(this.entries);
+    this.entries.clear();
+    this.totalBytes = 0;
+
     // Oldest mtime first so insertion order matches LRU order.
     discovered.sort((a, b) => a.mtimeMs - b.mtimeMs);
     for (const item of discovered) {
-      if (this.entries.has(item.mapKey)) continue;
+      if (hotEntries.has(item.mapKey)) continue;
       this.entries.set(item.mapKey, {
         relPath: item.relPath,
         bytes: item.bytes,
         accessedAt: item.mtimeMs,
       });
       this.totalBytes += item.bytes;
+    }
+    for (const [k, v] of hotEntries) {
+      this.entries.set(k, v);
+      this.totalBytes += v.bytes;
     }
 
     this.hydrated = true;
@@ -259,7 +302,7 @@ export class DiskImageCache {
 
     if (!prev || now - prev.accessedAt > TOUCH_THROTTLE_MS) {
       const nowSec = now / 1000;
-      void fs.utimes(absPath, nowSec, nowSec).catch(() => {});
+      void fs.utimes(/* turbopackIgnore: true */ absPath, nowSec, nowSec).catch(() => {});
     }
   }
 
@@ -296,7 +339,9 @@ export class DiskImageCache {
         this.entries.delete(mapKey);
         this.totalBytes = Math.max(0, this.totalBytes - entry.bytes);
         this.evictions++;
-        await fs.unlink(path.join(this.dir, entry.relPath)).catch(() => {});
+        await fs
+          .unlink(path.join(/* turbopackIgnore: true */ this.dir, entry.relPath))
+          .catch(() => {});
       }
     });
     return this.evictChain;
@@ -310,7 +355,7 @@ export class DiskImageCache {
     const paths = this.entryPaths(tier, key);
     if (!paths) return false;
     try {
-      const st = await fs.stat(paths.absPath);
+      const st = await fs.stat(/* turbopackIgnore: true */ paths.absPath);
       return st.isFile();
     } catch {
       return false;
@@ -326,18 +371,24 @@ export class DiskImageCache {
     tier: DiskCacheTier,
     stream: ReadableStream<Uint8Array>,
     contentType: string,
+    options?: { readTimeoutMs?: number },
   ): Promise<boolean> {
     const paths = this.entryPaths(tier, key);
     if (!paths || this.inFlightWrites.has(paths.mapKey)) {
       await stream.cancel().catch(() => {});
       return false;
     }
-    const writePromise = this.writeStreamToDisk(paths, stream, contentType).finally(() => {
-      this.inFlightWrites.delete(paths.mapKey);
-    });
+    let stored = false;
+    const writePromise = this.writeStreamToDisk(paths, stream, contentType, options?.readTimeoutMs)
+      .then((ok) => {
+        stored = ok;
+      })
+      .finally(() => {
+        this.inFlightWrites.delete(paths.mapKey);
+      });
     this.inFlightWrites.set(paths.mapKey, writePromise);
     await writePromise;
-    return this.has(key, tier);
+    return stored;
   }
 
   /**
@@ -353,7 +404,7 @@ export class DiskImageCache {
 
     let fh: fs.FileHandle | null = null;
     try {
-      fh = await fs.open(paths.absPath, 'r');
+      fh = await fs.open(/* turbopackIgnore: true */ paths.absPath, 'r');
       const st = await fh.stat();
       if (!st.isFile()) {
         this.misses++;
@@ -368,21 +419,23 @@ export class DiskImageCache {
       if (!parsed || st.size <= parsed.dataOffset) {
         await fh.close();
         fh = null;
-        await fs.unlink(paths.absPath).catch(() => {});
+        await fs.unlink(/* turbopackIgnore: true */ paths.absPath).catch(() => {});
         this.dropEntry(paths.mapKey);
         this.misses++;
         return null;
       }
 
       const contentLength = st.size - parsed.dataOffset;
-      const nodeStream = createReadStream(paths.absPath, { start: parsed.dataOffset });
+      const nodeStream = fh.createReadStream({ start: parsed.dataOffset, autoClose: true });
+      // Ownership of the file descriptor transferred to nodeStream.
+      fh = null;
       const stream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
       this.touchEntry(paths.mapKey, paths.relPath, st.size, paths.absPath);
       this.hits++;
       return { stream, contentType: parsed.contentType, contentLength };
     } catch (err) {
       if (!isEnoent(err)) {
-        await fs.unlink(paths.absPath).catch(() => {});
+        await fs.unlink(/* turbopackIgnore: true */ paths.absPath).catch(() => {});
       }
       this.dropEntry(paths.mapKey);
       this.misses++;
@@ -408,9 +461,11 @@ export class DiskImageCache {
     if (this.inFlightWrites.has(paths.mapKey)) return stream;
 
     const [clientStream, cacheStream] = stream.tee();
-    const writePromise = this.writeStreamToDisk(paths, cacheStream, contentType).finally(() => {
-      this.inFlightWrites.delete(paths.mapKey);
-    });
+    const writePromise = this.writeStreamToDisk(paths, cacheStream, contentType)
+      .then(() => {})
+      .finally(() => {
+        this.inFlightWrites.delete(paths.mapKey);
+      });
     this.inFlightWrites.set(paths.mapKey, writePromise);
     return clientStream;
   }
@@ -435,24 +490,27 @@ export class DiskImageCache {
 
     await this.ensureHydrated();
     const tmpPath = path.join(
-      paths.shardDir,
+      /* turbopackIgnore: true */ paths.shardDir,
       `.tmp-${key}-${crypto.randomBytes(6).toString('hex')}`,
     );
     let fh: fs.FileHandle | null = null;
     try {
-      await fs.mkdir(paths.shardDir, { recursive: true });
-      fh = await fs.open(tmpPath, 'w', 0o600);
+      await fs.mkdir(/* turbopackIgnore: true */ paths.shardDir, { recursive: true });
+      fh = await fs.open(/* turbopackIgnore: true */ tmpPath, 'w', 0o600);
       await fh.writeFile(header);
       await fh.writeFile(data);
       await fh.close();
       fh = null;
-      await fs.rename(tmpPath, paths.absPath);
+      await fs.rename(
+        /* turbopackIgnore: true */ tmpPath,
+        /* turbopackIgnore: true */ paths.absPath,
+      );
       this.recordEntry(paths.mapKey, paths.relPath, totalSize);
       await this.scheduleEviction();
       return true;
     } catch (err) {
       if (fh) await fh.close().catch(() => {});
-      await fs.unlink(tmpPath).catch(() => {});
+      await fs.unlink(/* turbopackIgnore: true */ tmpPath).catch(() => {});
       this.warnOnce(err);
       return false;
     }
@@ -462,31 +520,48 @@ export class DiskImageCache {
     paths: { mapKey: string; shardDir: string; relPath: string; absPath: string },
     stream: ReadableStream<Uint8Array>,
     contentType: string,
-  ): Promise<void> {
+    readTimeoutMs?: number,
+  ): Promise<boolean> {
     const header = encodeHeader(contentType);
     const entryLimit = Math.min(MAX_SINGLE_ENTRY_BYTES, this.maxBytes);
     if (header.length >= entryLimit) {
       await stream.cancel().catch(() => {});
-      return;
+      return false;
     }
 
-    await this.ensureHydrated();
+    // Drain immediately without blocking on cold-start directory scans so
+    // tee()'s cache branch never buffers full images in RAM.
+    void this.ensureHydrated();
     const fileName = path.basename(paths.absPath, '.bin');
     const tmpPath = path.join(
-      paths.shardDir,
+      /* turbopackIgnore: true */ paths.shardDir,
       `.tmp-${fileName}-${crypto.randomBytes(6).toString('hex')}`,
     );
     const reader = stream.getReader();
     let fh: fs.FileHandle | null = null;
     let payloadBytes = 0;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let timedOut = false;
+    const deadlinePromise =
+      readTimeoutMs && readTimeoutMs > 0
+        ? new Promise<never>((_, reject) => {
+            timeoutId = setTimeout(() => {
+              timedOut = true;
+              reject(new Error(`Disk cache stream read timed out after ${readTimeoutMs}ms`));
+            }, readTimeoutMs);
+          })
+        : null;
 
     try {
-      await fs.mkdir(paths.shardDir, { recursive: true });
-      fh = await fs.open(tmpPath, 'w', 0o600);
+      await fs.mkdir(/* turbopackIgnore: true */ paths.shardDir, { recursive: true });
+      fh = await fs.open(/* turbopackIgnore: true */ tmpPath, 'w', 0o600);
       await fh.writeFile(header);
 
       while (true) {
-        const { done, value } = await reader.read();
+        const readResult = deadlinePromise
+          ? await Promise.race([reader.read(), deadlinePromise])
+          : await reader.read();
+        const { done, value } = readResult;
         if (done) break;
         if (!value || value.byteLength === 0) continue;
 
@@ -495,8 +570,8 @@ export class DiskImageCache {
           await reader.cancel().catch(() => {});
           await fh.close().catch(() => {});
           fh = null;
-          await fs.unlink(tmpPath).catch(() => {});
-          return;
+          await fs.unlink(/* turbopackIgnore: true */ tmpPath).catch(() => {});
+          return false;
         }
         await fh.writeFile(value);
       }
@@ -504,21 +579,33 @@ export class DiskImageCache {
       if (payloadBytes === 0) {
         await fh.close().catch(() => {});
         fh = null;
-        await fs.unlink(tmpPath).catch(() => {});
-        return;
+        await fs.unlink(/* turbopackIgnore: true */ tmpPath).catch(() => {});
+        return false;
       }
 
       await fh.close();
       fh = null;
-      await fs.rename(tmpPath, paths.absPath);
+      await fs.rename(
+        /* turbopackIgnore: true */ tmpPath,
+        /* turbopackIgnore: true */ paths.absPath,
+      );
       this.recordEntry(paths.mapKey, paths.relPath, header.length + payloadBytes);
-      await this.scheduleEviction();
+      if (this.hydrated) {
+        await this.scheduleEviction();
+      }
+      return true;
     } catch (err) {
-      await reader.cancel().catch(() => {});
+      if (timedOut) {
+        void reader.cancel().catch(() => {});
+      } else {
+        await reader.cancel().catch(() => {});
+      }
       if (fh) await fh.close().catch(() => {});
-      await fs.unlink(tmpPath).catch(() => {});
+      await fs.unlink(/* turbopackIgnore: true */ tmpPath).catch(() => {});
       this.warnOnce(err);
+      return false;
     } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
       reader.releaseLock();
     }
   }
@@ -542,7 +629,9 @@ export class DiskImageCache {
     if (!this.dir) return;
     await this.flush();
     for (const tier of TIERS) {
-      await fs.rm(path.join(this.dir, tier), { recursive: true, force: true }).catch(() => {});
+      await fs
+        .rm(path.join(/* turbopackIgnore: true */ this.dir, tier), { recursive: true, force: true })
+        .catch(() => {});
     }
     this.entries.clear();
     this.totalBytes = 0;

@@ -168,6 +168,16 @@ function EssayViewContent({
     [sequence, syncPhotoUrl],
   );
 
+  const handleLightboxNext = useCallback(() => {
+    setLightboxIndex((prev) => (prev !== null ? (prev + 1) % sequence.length : null));
+  }, [sequence.length]);
+
+  const handleLightboxPrev = useCallback(() => {
+    setLightboxIndex((prev) =>
+      prev !== null ? (prev - 1 + sequence.length) % sequence.length : null,
+    );
+  }, [sequence.length]);
+
   const closeLightbox = useCallback(() => {
     setLightboxIndex(null);
     if (!syncPhotoUrl) return;
@@ -770,14 +780,8 @@ function EssayViewContent({
           assets={sequence}
           currentIndex={lightboxIndex}
           onClose={closeLightbox}
-          onNext={() =>
-            setLightboxIndex((prev) => (prev !== null ? (prev + 1) % sequence.length : null))
-          }
-          onPrev={() =>
-            setLightboxIndex((prev) =>
-              prev !== null ? (prev - 1 + sequence.length) % sequence.length : null,
-            )
-          }
+          onNext={handleLightboxNext}
+          onPrev={handleLightboxPrev}
           onJumpTo={setLightboxIndex}
           albumName={displayTitle}
           watermark={watermark}

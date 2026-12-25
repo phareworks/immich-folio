@@ -55,9 +55,10 @@ export async function renderStory(
   // gate to pass through, so an album with its own password stays out
   // until it has been unlocked.
   const openAlbums = withoutLockedAlbums(albums, (name) => cookieStore.get(name)?.value);
-  const allAlbums = await Promise.all(
-    openAlbums.map((a) => immich.getAlbumBySlug(a.slug, slug, forceFresh)),
-  );
+  const [allAlbums, neighbours] = await Promise.all([
+    Promise.all(openAlbums.map((a) => immich.getAlbumBySlug(a.slug, slug, forceFresh))),
+    getSubpageNeighbours(slug, forceFresh),
+  ]);
   const allAssets = allAlbums.flatMap((a) => (a ? a.assets : []));
 
   // Album blocks in an essay file: expand them the way the journal page
@@ -103,15 +104,17 @@ export async function renderStory(
         title: subpage.title || subpage.name,
         subtitle: subpage.subtitle,
       },
-      blocks: openAlbums.flatMap((a) => [
-        { type: 'heading' as const, level: 2, text: a.albumName },
-        ...a.assets.map((asset) => ({
-          type: 'photo' as const,
-          assetId: encodeAssetId(asset.id),
-          caption: generatedEssayCaption(asset, config.exif.caption),
-          layout: 'contained' as const,
-        })),
-      ]),
+      blocks: allAlbums
+        .filter((a): a is NonNullable<typeof a> => a !== null)
+        .flatMap((a) => [
+          { type: 'heading' as const, level: 2, text: a.albumName },
+          ...a.assets.map((asset) => ({
+            type: 'photo' as const,
+            assetId: encodeAssetId(asset.id),
+            caption: generatedEssayCaption(asset, config.exif.caption),
+            layout: 'contained' as const,
+          })),
+        ]),
       referencedAssetIds: [],
     };
   }
@@ -146,7 +149,7 @@ export async function renderStory(
   // proofing controls when its subpage asks for them explicitly — the
   // global default does not reach in here.
   const essayProofing = subpage.proofing === true;
-  const { prevSubpage, nextSubpage } = await getSubpageNeighbours(slug, forceFresh);
+  const { prevSubpage, nextSubpage } = neighbours;
 
   return (
     <EssayView

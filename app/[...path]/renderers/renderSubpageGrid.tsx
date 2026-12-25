@@ -28,13 +28,20 @@ export async function renderSubpageGrid(
     };
   });
 
-  // Batch-fetch the cover assets: ThumbHash for the placeholders, and
-  // whether the cover was edited in Immich, which its URL has to say (#831).
-  const coverAssets = await Promise.all(
-    albumsWithHero.map((album) =>
-      album.albumThumbnailAssetId ? immich.getAssetInfo(album.albumThumbnailAssetId) : null,
+  const cardStyle: AlbumCardStyle = subpage.coverStyle ?? config.theme.albumCardStyle ?? 'default';
+
+  // Fetch cover assets, optional multi-photo previews, and neighbouring subpages in parallel.
+  const [coverAssets, fullAlbums, { prevSubpage, nextSubpage }] = await Promise.all([
+    Promise.all(
+      albumsWithHero.map((album) =>
+        album.albumThumbnailAssetId ? immich.getAssetInfo(album.albumThumbnailAssetId) : null,
+      ),
     ),
-  );
+    MULTI_PHOTO_CARD_STYLES.has(cardStyle)
+      ? Promise.all(albumsWithHero.map((album) => immich.getAlbum(album.id, forceFresh)))
+      : Promise.resolve(null),
+    getSubpageNeighbours(slug, forceFresh),
+  ]);
   const coverPlaceholders = coverAssets.map((asset) => (asset ? assetPlaceholder(asset) : null));
   const albumsWithCover = albumsWithHero.map((album, i) => {
     const asset = coverAssets[i];
@@ -46,32 +53,24 @@ export async function renderSubpageGrid(
       : album;
   });
 
-  const cardStyle: AlbumCardStyle = subpage.coverStyle ?? config.theme.albumCardStyle ?? 'default';
-
-  const albumsWithPreviews = MULTI_PHOTO_CARD_STYLES.has(cardStyle)
-    ? await (async () => {
-        const fullAlbums = await Promise.all(
-          albumsWithCover.map((album) => immich.getAlbum(album.id, forceFresh)),
-        );
-        return albumsWithCover.map((album, i) => {
-          const coverId = coverAssets[i]?.id ?? album.albumThumbnailAssetId;
-          const previewCovers = (fullAlbums[i]?.assets ?? [])
-            .filter((asset) => asset.type === 'IMAGE' && asset.id !== coverId)
-            .slice(0, 3)
-            .map((asset) => ({
-              id: asset.id,
-              isEdited: asset.isEdited,
-              updatedAt: asset.updatedAt,
-            }));
-          return previewCovers.length > 0 ? { ...album, previewCovers } : album;
-        });
-      })()
+  const albumsWithPreviews = fullAlbums
+    ? albumsWithCover.map((album, i) => {
+        const coverId = coverAssets[i]?.id ?? album.albumThumbnailAssetId;
+        const previewCovers = (fullAlbums[i]?.assets ?? [])
+          .filter((asset) => asset.type === 'IMAGE' && asset.id !== coverId)
+          .slice(0, 3)
+          .map((asset) => ({
+            id: asset.id,
+            isEdited: asset.isEdited,
+            updatedAt: asset.updatedAt,
+          }));
+        return previewCovers.length > 0 ? { ...album, previewCovers } : album;
+      })
     : albumsWithCover;
 
   // 1-based position among the enabled subpages — drives the header kicker.
   const enabledSubpages = config.subpages.filter((sp) => sp.enabled !== false);
   const subpageIndex = enabledSubpages.findIndex((sp) => sp.slug === slug);
-  const { prevSubpage, nextSubpage } = await getSubpageNeighbours(slug, forceFresh);
 
   return (
     <SubpageGridView

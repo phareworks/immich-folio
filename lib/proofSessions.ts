@@ -561,8 +561,12 @@ export async function patchProofAsset(token: string, op: ProofAssetPatchOp): Pro
               .map(([id]) => id),
           );
           const next = session.selection.filter((id) => votedIds.has(id));
+          const nextSet = new Set(next);
           for (const id of votedIds) {
-            if (!next.includes(id)) next.push(id);
+            if (!nextSet.has(id)) {
+              nextSet.add(id);
+              next.push(id);
+            }
           }
           session.selection = next.slice(0, MAX_SELECTION);
         } else {

@@ -24,8 +24,10 @@ export async function renderSingleAlbumSubpage(
     ctx.zoomAlbumFor(album.id, subpage),
   );
 
-  const heroData = await getAlbumHeroData(album.id, config);
-  const { prevSubpage, nextSubpage } = await getSubpageNeighbours(slug, forceFresh);
+  const [heroData, { prevSubpage, nextSubpage }] = await Promise.all([
+    getAlbumHeroData(album.id, config),
+    getSubpageNeighbours(slug, forceFresh),
+  ]);
   const mergedGrid = ctx.mergeAlbumGrid(album.id, subpage.grid);
 
   return (

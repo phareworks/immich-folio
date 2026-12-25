@@ -24,7 +24,10 @@ export async function renderStandaloneAlbum(
     ctx.zoomAlbumFor(album.id),
   );
 
-  const heroData = await getAlbumHeroData(album.id, config);
+  const [heroData, standaloneAlbums] = await Promise.all([
+    getAlbumHeroData(album.id, config),
+    immich.getStandaloneAlbums(forceFresh),
+  ]);
   const mergedGrid = ctx.mergeAlbumGrid(album.id);
 
   return (
@@ -35,7 +38,7 @@ export async function renderStandaloneAlbum(
       gridStyle={ctx.buildGridStyle(mergedGrid)}
       backLinkHref="/"
       backLinkLabel={getServerDictionary().common.backToGallery}
-      nav={albumNeighbours(await immich.getStandaloneAlbums(forceFresh), album.id)}
+      nav={albumNeighbours(standaloneAlbums, album.id)}
       structuredData={
         config.albumSettings[album.id]?.hidden
           ? undefined
