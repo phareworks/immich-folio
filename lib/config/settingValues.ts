@@ -22,6 +22,12 @@
  */
 
 import { normaliseSiteUrl } from '../siteUrl.ts';
+import {
+  CUSTOM_TILE_MAX_ZOOM_MAX,
+  CUSTOM_TILE_MAX_ZOOM_MIN,
+  validateCustomTileUrl,
+  validateHttpsUrl,
+} from '../mapTiles.ts';
 import { isAccentHex, THEME_RADIUS_MAX } from './theme.ts';
 import {
   CONTACT_RETENTION_MAX,
@@ -46,6 +52,13 @@ export function validateSettingValues(input: unknown): SettingsFieldError[] {
     theme?: unknown;
     grid?: { columns?: unknown; gap?: unknown } | null;
     contact?: { retentionDays?: unknown } | null;
+    mapTiles?: {
+      provider?: unknown;
+      tileUrl?: unknown;
+      attribution?: unknown;
+      attributionUrl?: unknown;
+      maxZoom?: unknown;
+    } | null;
     navLinks?: unknown;
   };
   const errors: SettingsFieldError[] = [];
@@ -144,6 +157,46 @@ export function validateSettingValues(input: unknown): SettingsFieldError[] {
         });
       }
     });
+  }
+
+  // resolveMapTiles falls back to OpenStreetMap when custom tile fields are invalid.
+  const mapTiles = s.mapTiles && typeof s.mapTiles === 'object' ? s.mapTiles : null;
+  if (mapTiles?.provider === 'custom') {
+    const tileUrl = typeof mapTiles.tileUrl === 'string' ? mapTiles.tileUrl : '';
+    if (!validateCustomTileUrl(tileUrl).valid) {
+      errors.push({
+        field: 'mapTiles.tileUrl',
+        code: 'mapTileUrl',
+        message: 'Must be an https:// tile URL containing {z}, {x}, and {y}.',
+      });
+    }
+    const attribution = typeof mapTiles.attribution === 'string' ? mapTiles.attribution.trim() : '';
+    if (!attribution) {
+      errors.push({
+        field: 'mapTiles.attribution',
+        code: 'mapTileAttribution',
+        message: 'Attribution text is required for custom tile servers.',
+      });
+    }
+    const attrUrl =
+      typeof mapTiles.attributionUrl === 'string' ? mapTiles.attributionUrl.trim() : '';
+    if (attrUrl && !validateHttpsUrl(attrUrl)) {
+      errors.push({
+        field: 'mapTiles.attributionUrl',
+        code: 'mapTileAttributionUrl',
+        message: 'Must be a valid https:// URL.',
+      });
+    }
+    if (
+      mapTiles.maxZoom != null &&
+      !inRange(mapTiles.maxZoom, CUSTOM_TILE_MAX_ZOOM_MIN, CUSTOM_TILE_MAX_ZOOM_MAX)
+    ) {
+      errors.push({
+        field: 'mapTiles.maxZoom',
+        code: 'mapTileMaxZoom',
+        message: `Must be a whole number from ${CUSTOM_TILE_MAX_ZOOM_MIN} to ${CUSTOM_TILE_MAX_ZOOM_MAX}.`,
+      });
+    }
   }
 
   return errors;

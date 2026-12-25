@@ -29,6 +29,7 @@ import {
   PHOTO_GRID_GAP_MAX,
 } from '@/lib/config/schema';
 import { THEME_RADIUS_MAX } from '@/lib/config/theme';
+import { CUSTOM_TILE_MAX_ZOOM_MAX, CUSTOM_TILE_MAX_ZOOM_MIN } from '@/lib/mapTiles';
 import type { SettingsFieldError } from '@/lib/config/settingsSchema';
 import GeneralSection from './settings/GeneralSection';
 import ThemeSection from './settings/ThemeSection';
@@ -499,6 +500,14 @@ export default function SettingsEditor() {
         return v.navLinkLabel;
       case 'navLinkUrl':
         return v.navLinkUrl;
+      case 'mapTileUrl':
+        return v.mapTileUrl;
+      case 'mapTileAttribution':
+        return v.mapTileAttribution;
+      case 'mapTileAttributionUrl':
+        return v.mapTileAttributionUrl;
+      case 'mapTileMaxZoom':
+        return v.mapTileMaxZoom(CUSTOM_TILE_MAX_ZOOM_MIN, CUSTOM_TILE_MAX_ZOOM_MAX);
       default:
         return err.message;
     }

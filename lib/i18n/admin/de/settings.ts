@@ -92,6 +92,11 @@ export const settings: AdminDictionary['settings'] = {
       retentionDays: (max: number) => `Muss eine ganze Zahl von 1 bis ${max} Tagen sein.`,
       navLinkLabel: 'Braucht eine Beschriftung, sonst wird der Link weggelassen.',
       navLinkUrl: 'Muss eine vollständige http(s)-Adresse sein, sonst wird der Link weggelassen.',
+      mapTileUrl: 'Muss eine https://-Kachel-URL mit {z}, {x} und {y} sein.',
+      mapTileAttribution: 'Für eigene Kachelserver ist eine Quellenangabe erforderlich.',
+      mapTileAttributionUrl: 'Muss eine gültige https://-URL sein.',
+      mapTileMaxZoom: (min: number, max: number) =>
+        `Muss eine ganze Zahl von ${min} bis ${max} sein.`,
     },
   },
 
@@ -132,6 +137,30 @@ export const settings: AdminDictionary['settings'] = {
     /** {variable}: CARTO_API_KEY. */
     mapTileApiKeyHint:
       'Wird vom Browser der Besucher in Kachelanfragen mitgesendet — beschränke den Schlüssel in deinem CARTO-Konto auf deine Domain. {variable} überschreibt dieses Feld.',
+    mapDisabledJournalNote:
+      '/map ist deaktiviert, Journal-Kartenblöcke nutzen aber weiterhin den unten gewählten Kachelanbieter.',
+    mapConfigSummary: 'Karten-Renderer & Kachelserver',
+    mapRenderer: 'Karten-Renderer',
+    mapRendererLeaflet: 'Flach 2D (Leaflet)',
+    mapRendererLeafletDesc: 'Klassische interaktive Karte mit geringem Ressourcenbedarf',
+    mapRendererGlobe: '3D-Globus (MapLibre)',
+    mapRendererGlobeDesc: 'Rotierender Globus auf /map, der beim Zoomen flach wird',
+    mapRendererMotionHint:
+      'Besucher mit reduzierter Bewegung sehen automatisch die flache 2D-Karte.',
+    mapTileProviderCustom: 'Eigener Kachelserver',
+    mapTileCustomApiKey: 'Kachel-API-Schlüssel',
+    mapTileUrl: 'Kachel-URL-Vorlage',
+    mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
+    mapTileUrlHint: 'Nur HTTPS. Muss {z}, {x} und {y} enthalten (optional {r} und {key}).',
+    mapTileAttribution: 'Quellenangabe',
+    mapTileAttributionPlaceholder: '© Example Maps',
+    mapTileAttributionUrl: 'Quellen-Link (optional)',
+    mapTileAttributionUrlPlaceholder: 'https://example.com',
+    mapTileMaxZoom: 'Max. Zoom',
+    mapTilePrivacyName: 'Anbietername für Datenschutz (optional)',
+    mapTilePrivacyNamePlaceholder: 'Standard: Hostname der Kachel-URL',
+    mapTileFilterTiles: 'Theme-Farbfilter anwenden',
+    mapTileFilterTilesDesc: 'Helle Kartenkacheln passend zum aktiven Theme abdunkeln/invertieren',
     proofing: 'Kundenauswahl',
     proofingDesc: 'Besucher markieren, filtern und exportieren eine Auswahl von Fotos',
     zoom: 'Foto-Zoom',

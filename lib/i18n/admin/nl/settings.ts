@@ -88,6 +88,11 @@ export const settings: AdminDictionary['settings'] = {
       retentionDays: (max: number) => `Moet een geheel aantal dagen van 1 tot ${max} zijn.`,
       navLinkLabel: 'Heeft een label nodig, anders wordt de link weggelaten.',
       navLinkUrl: 'Moet een volledig http(s)-adres zijn, anders wordt de link weggelaten.',
+      mapTileUrl: 'Moet een https://-tegel-URL zijn met {z}, {x} en {y}.',
+      mapTileAttribution: 'Bronvermelding is verplicht voor aangepaste tegelservers.',
+      mapTileAttributionUrl: 'Moet een geldige https://-URL zijn.',
+      mapTileMaxZoom: (min: number, max: number) =>
+        `Moet een geheel getal zijn van ${min} tot ${max}.`,
     },
   },
 
@@ -127,6 +132,30 @@ export const settings: AdminDictionary['settings'] = {
     /** {variable}: CARTO_API_KEY. */
     mapTileApiKeyHint:
       'Wordt door de browser van bezoekers meegestuurd bij tegelaanvragen — beperk de sleutel in je CARTO-account tot het domein van je site. {variable} overschrijft dit veld.',
+    mapDisabledJournalNote:
+      '/map staat uit, maar kaartblokken in het journaal gebruiken nog steeds de aanbieder hieronder.',
+    mapConfigSummary: 'Kaartweergave & tegelserver',
+    mapRenderer: 'Kaartweergave',
+    mapRendererLeaflet: 'Plat 2D (Leaflet)',
+    mapRendererLeafletDesc: 'Klassieke interactieve kaart met laag verbruik',
+    mapRendererGlobe: '3D-globe (MapLibre)',
+    mapRendererGlobeDesc: 'Draaiende globe op /map die vlak wordt bij inzoomen',
+    mapRendererMotionHint:
+      'Bezoekers met prefers-reduced-motion krijgen automatisch de platte 2D-kaart.',
+    mapTileProviderCustom: 'Aangepaste tegelserver',
+    mapTileCustomApiKey: 'Tegel-API-sleutel',
+    mapTileUrl: 'Tegel-URL-sjabloon',
+    mapTileUrlPlaceholder: 'https://tiles.example.com/{z}/{x}/{y}.png',
+    mapTileUrlHint: 'Alleen HTTPS. Moet {z}, {x} en {y} bevatten (optioneel {r} en {key}).',
+    mapTileAttribution: 'Bronvermelding',
+    mapTileAttributionPlaceholder: '© Example Maps',
+    mapTileAttributionUrl: 'Bronlink (optioneel)',
+    mapTileAttributionUrlPlaceholder: 'https://example.com',
+    mapTileMaxZoom: 'Max. zoom',
+    mapTilePrivacyName: 'Naam aanbieder voor privacy (optioneel)',
+    mapTilePrivacyNamePlaceholder: 'Standaard: hostnaam van tegel-URL',
+    mapTileFilterTiles: 'Themakleurfilter toepassen',
+    mapTileFilterTilesDesc: 'Lichte kaarttegels dempen/inverteren voor het actieve thema',
     proofing: 'Klantselectie',
     proofingDesc: 'Bezoekers geven foto’s een hartje, filteren en exporteren een selectie',
     zoom: 'Fotozoom',

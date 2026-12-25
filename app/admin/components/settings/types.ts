@@ -24,7 +24,17 @@ export interface Settings {
     caption?: boolean;
   };
   map?: boolean;
-  mapTiles?: { provider?: string; apiKey?: string };
+  mapTiles?: {
+    provider?: string;
+    apiKey?: string;
+    renderer?: string;
+    tileUrl?: string;
+    attribution?: string;
+    attributionUrl?: string;
+    maxZoom?: number;
+    filterTiles?: boolean;
+    privacyName?: string;
+  };
   transitions?: boolean;
   scrollToTop?: boolean;
   analytics?: boolean;

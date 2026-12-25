@@ -75,6 +75,38 @@ describe('Settings › General › Map tile provider', () => {
       'CARTO_API_KEY',
     );
   });
+
+  it('supports renderer OptionGrid, custom tile fields, validation errors, and collapsing (#947)', () => {
+    const update = vi.fn();
+    render(
+      <GeneralSection
+        settings={{
+          map: false,
+          mapTiles: { provider: 'custom', tileUrl: 'http://bad', renderer: 'leaflet' },
+        }}
+        fieldErrors={{
+          'mapTiles.tileUrl': 'Must be an https:// tile URL containing {z}, {x}, and {y}.',
+        }}
+        update={update}
+        updateMany={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/journal map blocks still use/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /3D Globe/i }));
+    expect(update).toHaveBeenCalledWith('mapTiles.renderer', 'globe');
+
+    expect(screen.getByLabelText('Tile URL template')).toBeTruthy();
+    expect(screen.getByLabelText('Attribution text')).toBeTruthy();
+    expect(
+      screen.getByText('Must be an https:// tile URL containing {z}, {x}, and {y}.'),
+    ).toBeTruthy();
+
+    const toggle = screen.getByRole('button', { name: /Map renderer & tile server/i });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+    expect(screen.queryByLabelText('Map tile provider')).toBeNull();
+  });
 });
 
 describe('ZoomOverrideField', () => {

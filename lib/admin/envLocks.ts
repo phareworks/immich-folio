@@ -34,6 +34,9 @@ export function resolveEnvLocks(env: object): EnvLocks {
       locks[path] = name;
     }
   }
+  if (typeof source.MAP_TILE_API_KEY === 'string' && source.MAP_TILE_API_KEY.trim() !== '') {
+    locks['mapTiles.apiKey'] = 'MAP_TILE_API_KEY';
+  }
   return locks;
 }
 

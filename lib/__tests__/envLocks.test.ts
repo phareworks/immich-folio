@@ -23,6 +23,17 @@ describe('resolveEnvLocks (#605)', () => {
     expect(JSON.stringify(locks)).not.toContain('carto-secret-key');
   });
 
+  it('prefers MAP_TILE_API_KEY over CARTO_API_KEY for mapTiles.apiKey (#947)', () => {
+    expect(resolveEnvLocks({ MAP_TILE_API_KEY: 'generic-key' })).toEqual({
+      'mapTiles.apiKey': 'MAP_TILE_API_KEY',
+    });
+    expect(
+      resolveEnvLocks({ CARTO_API_KEY: 'carto-key', MAP_TILE_API_KEY: 'generic-key' }),
+    ).toEqual({
+      'mapTiles.apiKey': 'MAP_TILE_API_KEY',
+    });
+  });
+
   it('locks proofing.allowGuestUploads when PROOFING_ALLOW_GUEST_UPLOADS is a boolean', () => {
     expect(resolveEnvLocks({ PROOFING_ALLOW_GUEST_UPLOADS: false })).toEqual({
       'proofing.allowGuestUploads': 'PROOFING_ALLOW_GUEST_UPLOADS',

@@ -5,14 +5,22 @@ import Link from 'next/link';
 import * as Icons from '../Icons';
 import type { SaveStatus } from '../SaveBar';
 import { resolveExifDisplay } from '@/lib/config/schema';
-import { MAP_TILE_PROVIDERS, MAP_TILE_PROVIDER_IDS, isMapTileProvider } from '@/lib/mapTiles';
+import {
+  CUSTOM_TILE_DEFAULT_MAX_ZOOM,
+  CUSTOM_TILE_MAX_ZOOM_MAX,
+  CUSTOM_TILE_MAX_ZOOM_MIN,
+  MAP_TILE_PROVIDERS,
+  MAP_TILE_PROVIDER_IDS,
+  isMapTileProvider,
+} from '@/lib/mapTiles';
 import {
   GALLERY_FALLBACK_TITLES,
   SUPPORTED_LOCALES,
   resolveLocale,
   type Locale,
 } from '@/lib/i18n/locales';
-import { InfoPopover, ModuleCard, SettingRow, SplitSection } from './fields';
+import { FieldError, InfoPopover, ModuleCard, SettingRow, SplitSection } from './fields';
+import OptionGrid from '../fields/OptionGrid';
 import EnvLockNote from '../fields/EnvLockNote';
 import type { SectionProps } from './types';
 import { useConfirm } from '../ConfirmDialog';
@@ -36,6 +44,7 @@ export default function GeneralSection({
   update,
   updateMany,
   envLocks,
+  fieldErrors,
   siteTitleEnv,
 }: SectionProps & { siteTitleEnv?: string | null }) {
   const confirm = useConfirm();
@@ -48,8 +57,13 @@ export default function GeneralSection({
       ? settings.mapTiles.provider
       : 'osm';
   const selectedMapProviderDef = MAP_TILE_PROVIDERS[selectedMapProvider];
+  const isCustomMapProvider = selectedMapProvider === 'custom';
+  const customUsesKey = isCustomMapProvider && (settings.mapTiles?.tileUrl ?? '').includes('{key}');
+  const showMapApiKey = selectedMapProviderDef.requiresApiKey || customUsesKey;
+  const selectedMapRenderer = settings.mapTiles?.renderer === 'globe' ? 'globe' : 'leaflet';
   const fallbackTitle = siteTitleEnv || GALLERY_FALLBACK_TITLES[resolveLocale(settings.lang)];
 
+  const [mapDetailsOpen, setMapDetailsOpen] = useState(true);
   const [metadataOpen, setMetadataOpen] = useState(false);
   const [faviconUploading, setFaviconUploading] = useState(false);
   const [faviconStatus, setFaviconStatus] = useState<SaveStatus>(null);
@@ -356,55 +370,235 @@ export default function GeneralSection({
             onToggle={() => update('map', !settings.map)}
             footer={
               <div className="v3-bento-field-stack">
-                <div className="admin-field v3-compact-field">
-                  <div className="v3-label-row">
-                    <label htmlFor="general-map-provider">{t.mapTileProvider}</label>
-                    <InfoPopover id="general-map-provider-hint" label={t.mapTileProvider}>
-                      <strong>{t.mapTileProvider}</strong>
-                      <span>
-                        {rich(t.mapTileProviderHint, { variable: <code>CARTO_API_KEY</code> })}
-                      </span>
-                    </InfoPopover>
-                  </div>
-                  <select
-                    id="general-map-provider"
-                    value={selectedMapProvider}
-                    onChange={(e) => update('mapTiles.provider', e.target.value)}
-                    aria-describedby="general-map-provider-hint"
-                  >
-                    {MAP_TILE_PROVIDER_IDS.map((id) => (
-                      <option key={id} value={id}>
-                        {MAP_TILE_PROVIDERS[id].label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {settings.map !== true && (
+                  <p className="admin-field-hint">{t.mapDisabledJournalNote}</p>
+                )}
 
-                {selectedMapProviderDef.requiresApiKey && (
-                  <div className="admin-field v3-compact-field">
-                    <div className="v3-label-row">
-                      <label htmlFor="general-map-api-key">{t.mapTileApiKey}</label>
-                      <InfoPopover id="general-map-api-key-hint" label={t.mapTileApiKey}>
-                        <strong>{t.mapTileApiKey}</strong>
-                        <span>
-                          {rich(t.mapTileApiKeyHint, { variable: <code>CARTO_API_KEY</code> })}
-                        </span>
-                      </InfoPopover>
+                <button
+                  type="button"
+                  className="v3-details-summary"
+                  onClick={() => setMapDetailsOpen((open) => !open)}
+                  aria-expanded={mapDetailsOpen}
+                >
+                  <Icons.IconChevronDown
+                    size={13}
+                    className={`v3-details-chevron${mapDetailsOpen ? ' open' : ''}`}
+                  />
+                  <span>{t.mapConfigSummary}</span>
+                </button>
+
+                {mapDetailsOpen && (
+                  <div className="v3-bento-field-stack">
+                    <div className="v3-compact-field">
+                      <OptionGrid
+                        label={t.mapRenderer}
+                        cardClassName="layout-card"
+                        value={selectedMapRenderer}
+                        onSelect={(next) => update('mapTiles.renderer', next)}
+                        options={[
+                          {
+                            value: 'leaflet',
+                            label: t.mapRendererLeaflet,
+                            desc: t.mapRendererLeafletDesc,
+                          },
+                          {
+                            value: 'globe',
+                            label: t.mapRendererGlobe,
+                            desc: t.mapRendererGlobeDesc,
+                          },
+                        ]}
+                      />
+                      {selectedMapRenderer === 'globe' && (
+                        <p className="admin-field-hint">{t.mapRendererMotionHint}</p>
+                      )}
                     </div>
-                    <input
-                      id="general-map-api-key"
-                      type="password"
-                      autoComplete="new-password"
-                      value={settings.mapTiles?.apiKey || ''}
-                      onChange={(e) => update('mapTiles.apiKey', e.target.value)}
-                      placeholder={t.mapTileApiKeyPlaceholder}
-                      disabled={!!mapApiKeyLock}
-                      aria-describedby={
-                        mapApiKeyLock ? 'general-map-api-key-lock' : 'general-map-api-key-hint'
-                      }
-                    />
-                    {mapApiKeyLock && (
-                      <EnvLockNote id="general-map-api-key-lock" variable={mapApiKeyLock} />
+
+                    <div className="admin-field v3-compact-field">
+                      <div className="v3-label-row">
+                        <label htmlFor="general-map-provider">{t.mapTileProvider}</label>
+                        <InfoPopover id="general-map-provider-hint" label={t.mapTileProvider}>
+                          <strong>{t.mapTileProvider}</strong>
+                          <span>
+                            {rich(t.mapTileProviderHint, {
+                              variable: <code>MAP_TILE_API_KEY / CARTO_API_KEY</code>,
+                            })}
+                          </span>
+                        </InfoPopover>
+                      </div>
+                      <select
+                        id="general-map-provider"
+                        value={selectedMapProvider}
+                        onChange={(e) => update('mapTiles.provider', e.target.value)}
+                        aria-describedby="general-map-provider-hint"
+                      >
+                        {MAP_TILE_PROVIDER_IDS.map((id) => (
+                          <option key={id} value={id}>
+                            {id === 'custom'
+                              ? t.mapTileProviderCustom
+                              : MAP_TILE_PROVIDERS[id].label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {isCustomMapProvider && (
+                      <div className="v3-bento-field-stack">
+                        <div className="admin-field v3-compact-field">
+                          <div className="v3-label-row">
+                            <label htmlFor="general-map-tile-url">{t.mapTileUrl}</label>
+                            <InfoPopover id="general-map-tile-url-hint" label={t.mapTileUrl}>
+                              <strong>{t.mapTileUrl}</strong>
+                              <span>{t.mapTileUrlHint}</span>
+                            </InfoPopover>
+                          </div>
+                          <input
+                            id="general-map-tile-url"
+                            type="url"
+                            value={settings.mapTiles?.tileUrl || ''}
+                            onChange={(e) => update('mapTiles.tileUrl', e.target.value)}
+                            placeholder={t.mapTileUrlPlaceholder}
+                            aria-invalid={fieldErrors?.['mapTiles.tileUrl'] ? true : undefined}
+                            aria-describedby={
+                              fieldErrors?.['mapTiles.tileUrl']
+                                ? 'general-map-tile-url-error'
+                                : 'general-map-tile-url-hint'
+                            }
+                          />
+                          <FieldError
+                            id="general-map-tile-url-error"
+                            message={fieldErrors?.['mapTiles.tileUrl']}
+                          />
+                        </div>
+
+                        <div className="admin-field v3-compact-field">
+                          <label htmlFor="general-map-attribution">{t.mapTileAttribution}</label>
+                          <input
+                            id="general-map-attribution"
+                            type="text"
+                            value={settings.mapTiles?.attribution || ''}
+                            onChange={(e) => update('mapTiles.attribution', e.target.value)}
+                            placeholder={t.mapTileAttributionPlaceholder}
+                            aria-invalid={fieldErrors?.['mapTiles.attribution'] ? true : undefined}
+                            aria-describedby={
+                              fieldErrors?.['mapTiles.attribution']
+                                ? 'general-map-attribution-error'
+                                : undefined
+                            }
+                          />
+                          <FieldError
+                            id="general-map-attribution-error"
+                            message={fieldErrors?.['mapTiles.attribution']}
+                          />
+                        </div>
+
+                        <div className="admin-field v3-compact-field">
+                          <label htmlFor="general-map-attribution-url">
+                            {t.mapTileAttributionUrl}
+                          </label>
+                          <input
+                            id="general-map-attribution-url"
+                            type="url"
+                            value={settings.mapTiles?.attributionUrl || ''}
+                            onChange={(e) => update('mapTiles.attributionUrl', e.target.value)}
+                            placeholder={t.mapTileAttributionUrlPlaceholder}
+                            aria-invalid={
+                              fieldErrors?.['mapTiles.attributionUrl'] ? true : undefined
+                            }
+                            aria-describedby={
+                              fieldErrors?.['mapTiles.attributionUrl']
+                                ? 'general-map-attribution-url-error'
+                                : undefined
+                            }
+                          />
+                          <FieldError
+                            id="general-map-attribution-url-error"
+                            message={fieldErrors?.['mapTiles.attributionUrl']}
+                          />
+                        </div>
+
+                        <div className="v3-fields-2col">
+                          <div className="admin-field v3-compact-field">
+                            <label htmlFor="general-map-max-zoom">{t.mapTileMaxZoom}</label>
+                            <input
+                              id="general-map-max-zoom"
+                              type="number"
+                              min={CUSTOM_TILE_MAX_ZOOM_MIN}
+                              max={CUSTOM_TILE_MAX_ZOOM_MAX}
+                              value={settings.mapTiles?.maxZoom ?? ''}
+                              onChange={(e) => {
+                                const raw = e.target.value.trim();
+                                update('mapTiles.maxZoom', raw === '' ? undefined : Number(raw));
+                              }}
+                              placeholder={String(CUSTOM_TILE_DEFAULT_MAX_ZOOM)}
+                              aria-invalid={fieldErrors?.['mapTiles.maxZoom'] ? true : undefined}
+                              aria-describedby={
+                                fieldErrors?.['mapTiles.maxZoom']
+                                  ? 'general-map-max-zoom-error'
+                                  : undefined
+                              }
+                            />
+                            <FieldError
+                              id="general-map-max-zoom-error"
+                              message={fieldErrors?.['mapTiles.maxZoom']}
+                            />
+                          </div>
+
+                          <div className="admin-field v3-compact-field">
+                            <label htmlFor="general-map-privacy-name">{t.mapTilePrivacyName}</label>
+                            <input
+                              id="general-map-privacy-name"
+                              type="text"
+                              value={settings.mapTiles?.privacyName || ''}
+                              onChange={(e) => update('mapTiles.privacyName', e.target.value)}
+                              placeholder={t.mapTilePrivacyNamePlaceholder}
+                            />
+                          </div>
+                        </div>
+
+                        <SettingRow
+                          title={t.mapTileFilterTiles}
+                          description={t.mapTileFilterTilesDesc}
+                          checked={settings.mapTiles?.filterTiles === true}
+                          onToggle={() =>
+                            update('mapTiles.filterTiles', settings.mapTiles?.filterTiles !== true)
+                          }
+                        />
+                      </div>
+                    )}
+
+                    {showMapApiKey && (
+                      <div className="admin-field v3-compact-field">
+                        <div className="v3-label-row">
+                          <label htmlFor="general-map-api-key">
+                            {isCustomMapProvider ? t.mapTileCustomApiKey : t.mapTileApiKey}
+                          </label>
+                          <InfoPopover id="general-map-api-key-hint" label={t.mapTileApiKey}>
+                            <strong>
+                              {isCustomMapProvider ? t.mapTileCustomApiKey : t.mapTileApiKey}
+                            </strong>
+                            <span>
+                              {rich(t.mapTileApiKeyHint, {
+                                variable: <code>MAP_TILE_API_KEY / CARTO_API_KEY</code>,
+                              })}
+                            </span>
+                          </InfoPopover>
+                        </div>
+                        <input
+                          id="general-map-api-key"
+                          type="password"
+                          autoComplete="new-password"
+                          value={settings.mapTiles?.apiKey || ''}
+                          onChange={(e) => update('mapTiles.apiKey', e.target.value)}
+                          placeholder={t.mapTileApiKeyPlaceholder}
+                          disabled={!!mapApiKeyLock}
+                          aria-describedby={
+                            mapApiKeyLock ? 'general-map-api-key-lock' : 'general-map-api-key-hint'
+                          }
+                        />
+                        {mapApiKeyLock && (
+                          <EnvLockNote id="general-map-api-key-lock" variable={mapApiKeyLock} />
+                        )}
+                      </div>
                     )}
                   </div>
                 )}

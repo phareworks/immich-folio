@@ -33,6 +33,8 @@ export interface Env {
    * rewritten onto it; see lib/cdn.ts.
    */
   CDN_URL?: string;
+  /** Optional generic map tile API key (takes precedence over CARTO_API_KEY). */
+  MAP_TILE_API_KEY?: string;
   /** Optional CARTO tile API key. Runtime-only; overrides settings.yaml. */
   CARTO_API_KEY?: string;
   /** Optional runtime override locking `proofing.allowGuestUploads` in settings.yaml. */
@@ -202,6 +204,7 @@ function parseEnv(): Env {
     UPDATE_CHECK: process.env.UPDATE_CHECK !== 'false',
     SITE_URL: process.env.SITE_URL || undefined,
     CDN_URL: cdnUrl || undefined,
+    MAP_TILE_API_KEY: process.env.MAP_TILE_API_KEY?.trim() || undefined,
     CARTO_API_KEY: process.env.CARTO_API_KEY?.trim() || undefined,
     PROOFING_ALLOW_GUEST_UPLOADS: proofingAllowGuestUploads,
   };
