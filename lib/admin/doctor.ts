@@ -15,6 +15,7 @@
 // own type stripping (#521). Every check takes the dictionary as its last
 // argument and falls back to English, which is what the CLI and the tests use.
 import { doctor as doctorEn } from '../i18n/admin/en/doctor.ts';
+import { normalizeAdminAuthHeader } from './proxyHeader.ts';
 
 /** The doctor's part of the admin dictionary. */
 export type DoctorText = typeof doctorEn;
@@ -197,8 +198,6 @@ export function checkCdn(
   return { id: 'cdn', level: 'ok', title: t.okTitle, detail: t.okDetail(cdnUrl) };
 }
 
-const HEADER_NAME_REGEX = /^[a-z0-9-]+$/;
-
 /**
  * Reverse-proxy admin authentication (`ADMIN_AUTH_HEADER`).
  *
@@ -211,11 +210,11 @@ export function checkAdminProxyAuth(
   trustedProxyHops: number,
   text: DoctorText = doctorEn,
 ): DoctorFinding | null {
-  const raw = adminAuthHeader?.trim().toLowerCase() ?? '';
-  if (!raw) return null;
+  if (!adminAuthHeader?.trim()) return null;
+  const header = normalizeAdminAuthHeader(adminAuthHeader);
   const t = text.adminProxyAuth;
 
-  if (!HEADER_NAME_REGEX.test(raw)) {
+  if (!header) {
     return {
       id: 'admin-proxy-auth',
       level: 'warn',
@@ -229,14 +228,14 @@ export function checkAdminProxyAuth(
       id: 'admin-proxy-auth',
       level: 'warn',
       title: t.noHopsTitle,
-      detail: t.noHopsDetail(raw),
+      detail: t.noHopsDetail(header),
     };
   }
 
   return {
     id: 'admin-proxy-auth',
     level: 'ok',
-    title: t.okTitle(raw),
+    title: t.okTitle(header),
     detail: t.okDetail,
   };
 }

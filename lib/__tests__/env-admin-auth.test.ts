@@ -22,6 +22,31 @@ describe('normalizeAdminAuthHeader', () => {
     expect(normalizeAdminAuthHeader('  Remote-User  ')).toBe('remote-user');
     expect(normalizeAdminAuthHeader('X-Auth-User-2')).toBe('x-auth-user-2');
     expect(normalizeAdminAuthHeader('Tailscale-User-Login')).toBe('tailscale-user-login');
+    expect(normalizeAdminAuthHeader('X-Forwarded-User')).toBe('x-forwarded-user');
+    expect(normalizeAdminAuthHeader('X-Forwarded-Email')).toBe('x-forwarded-email');
+  });
+
+  it('rejects standard request and forwarding headers regardless of case', async () => {
+    const { normalizeAdminAuthHeader } = await loadEnvModule();
+    for (const name of [
+      'Host',
+      'User-Agent',
+      'Accept',
+      'Cookie',
+      'Authorization',
+      'Origin',
+      'Referer',
+      'X-Forwarded-For',
+      'X-Forwarded-Host',
+      'X-Forwarded-Proto',
+      'X-Forwarded-Port',
+      'X-Real-IP',
+      'Forwarded',
+      'Via',
+      'Sec-Fetch-Site',
+    ]) {
+      expect(normalizeAdminAuthHeader(`  ${name}  `)).toBe('');
+    }
   });
 
   it('returns empty string for unset or invalid header names', async () => {

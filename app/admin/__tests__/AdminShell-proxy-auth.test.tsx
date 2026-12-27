@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import AdminShell from '../AdminShell';
+import { SESSION_EXPIRED_EVENT } from '../components/sessionExpiry';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/admin',
@@ -22,6 +23,7 @@ describe('AdminShell reverse-proxy auth states', () => {
             JSON.stringify({
               authenticated: true,
               enabled: true,
+              proxyAuth: true,
               authMethod: 'proxy',
               proxyUser: 'alice@example.com',
               passwordEnabled: false,
@@ -43,6 +45,10 @@ describe('AdminShell reverse-proxy auth states', () => {
     expect(screen.queryByLabelText('Password')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     expect(screen.getByText('alice@example.com')).toBeTruthy();
+
+    fireEvent(window, new Event(SESSION_EXPIRED_EVENT));
+    expect(screen.getByText('Admin Access Required')).toBeTruthy();
+    expect(screen.queryByLabelText('Password')).toBeNull();
   });
 
   it('shows a clear unauthorized message instead of password login when proxy-only auth has no header', async () => {

@@ -76,20 +76,25 @@ export async function POST(request: NextRequest) {
   return response;
 }
 
+function sessionResponse(body: object) {
+  return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 /** GET: Check session status. */
 export async function GET() {
   const session = await getAdminAuthSession();
   if (!session.enabled) {
-    return NextResponse.json({ authenticated: false, enabled: false });
+    return sessionResponse({ authenticated: false, enabled: false });
   }
 
   if (session.authenticated) {
     if (!session.proxyAuthEnabled) {
-      return NextResponse.json({ authenticated: true, enabled: true });
+      return sessionResponse({ authenticated: true, enabled: true });
     }
-    return NextResponse.json({
+    return sessionResponse({
       authenticated: true,
       enabled: true,
+      proxyAuth: true,
       authMethod: session.authMethod,
       ...(session.proxyUser ? { proxyUser: session.proxyUser } : {}),
       passwordEnabled: session.passwordEnabled,
@@ -100,13 +105,13 @@ export async function GET() {
     ? await pickPublicLoginPhoto(getConfigOrNull())
     : null;
   if (!session.proxyAuthEnabled) {
-    return NextResponse.json({
+    return sessionResponse({
       authenticated: false,
       enabled: true,
       ...(loginPhotoUrl ? { loginPhotoUrl } : {}),
     });
   }
-  return NextResponse.json({
+  return sessionResponse({
     authenticated: false,
     enabled: true,
     proxyAuth: true,

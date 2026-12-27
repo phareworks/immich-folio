@@ -3,6 +3,10 @@
  * Parsed once at startup — all env access should go through this module.
  */
 
+import { normalizeAdminAuthHeader } from './admin/proxyHeader';
+
+export { normalizeAdminAuthHeader };
+
 export interface Env {
   IMMICH_API_URL: string;
   IMMICH_API_KEY: string;
@@ -83,19 +87,6 @@ export function normalizeCdnUrl(raw: string | undefined): string {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
   if (url.search || url.hash || url.username || url.password) return '';
   return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
-}
-
-const ADMIN_AUTH_HEADER_REGEX = /^[a-z0-9-]+$/;
-
-/**
- * Validate and normalize ADMIN_AUTH_HEADER: trimmed, lowercased, and restricted
- * to safe HTTP header token characters (`/^[a-z0-9-]+$/`). Returns `''` when
- * unset or invalid.
- */
-export function normalizeAdminAuthHeader(raw: string | undefined): string {
-  const value = raw?.trim().toLowerCase() ?? '';
-  if (!value) return '';
-  return ADMIN_AUTH_HEADER_REGEX.test(value) ? value : '';
 }
 
 function parseEnv(): Env {
@@ -197,7 +188,7 @@ function parseEnv(): Env {
   const adminAuthHeader = normalizeAdminAuthHeader(adminAuthHeaderRaw);
   if (adminAuthHeaderRaw?.trim() && !adminAuthHeader) {
     console.warn(
-      '⚠️ ADMIN_AUTH_HEADER must contain only letters, digits, and hyphens — ignoring it.',
+      '⚠️ ADMIN_AUTH_HEADER must be a dedicated identity header using only letters, digits, and hyphens — ignoring it.',
     );
   } else if (adminAuthHeader && trustedProxyHops === 0) {
     console.warn(

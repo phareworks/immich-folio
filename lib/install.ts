@@ -22,6 +22,7 @@ import path from 'path';
 import crypto from 'crypto';
 import yaml from 'js-yaml';
 import { atomicWrite } from './atomicWrite';
+import { normalizeAdminAuthHeader } from './admin/proxyHeader';
 import { env, normalizeApiUrl } from './env';
 import { generateScryptHash } from './password';
 import type { GalleryYaml, SettingsYaml } from './config/schema';
@@ -38,8 +39,6 @@ function installContentDir(): string {
  * overwrite existing files, and to reflect env-configured ADMIN_PASSWORD or
  * trusted reverse-proxy admin auth.
  */
-const HEADER_NAME_REGEX = /^[a-z0-9-]+$/;
-
 export function getExistingConfigStatus(): {
   hasGalleryYaml: boolean;
   hasSettingsYaml: boolean;
@@ -47,10 +46,8 @@ export function getExistingConfigStatus(): {
   hasProxyAdminAuth: boolean;
 } {
   const dir = installContentDir();
-  const proxyHeader = env.ADMIN_AUTH_HEADER?.trim().toLowerCase() ?? '';
   const hasProxyAdminAuth =
-    Boolean(proxyHeader && HEADER_NAME_REGEX.test(proxyHeader)) &&
-    (env.TRUSTED_PROXY_HOPS ?? 0) >= 1;
+    Boolean(normalizeAdminAuthHeader(env.ADMIN_AUTH_HEADER)) && (env.TRUSTED_PROXY_HOPS ?? 0) >= 1;
   return {
     hasGalleryYaml: fs.existsSync(path.join(dir, 'gallery.yaml')),
     hasSettingsYaml: fs.existsSync(path.join(dir, 'settings.yaml')),

@@ -58,7 +58,7 @@ export const doctor = {
   adminProxyAuth: {
     invalidHeaderTitle: 'ADMIN_AUTH_HEADER が無効なため無視されます',
     invalidHeaderDetail:
-      '使用できるのは英字、数字、ハイフンのみです（例: Remote-User）。修正されるまでリバースプロキシによる管理認証は無効のままです。',
+      'Remote-User のような専用の識別ヘッダーを使い、名前には英字、数字、ハイフンのみを使用してください。修正されるまでリバースプロキシによる管理認証は無効のままです。',
     noHopsTitle: 'ADMIN_AUTH_HEADER が設定されていますが、TRUSTED_PROXY_HOPS が 0 です',
     noHopsDetail: (header: string) =>
       `直接接続によるなりすましを防ぐため、TRUSTED_PROXY_HOPS が 0 の間は ${header} を用いた管理認証は無効のままです。TRUSTED_PROXY_HOPS に前段プロキシの数を設定してください。`,

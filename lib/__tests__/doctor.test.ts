@@ -498,6 +498,10 @@ describe('checkAdminProxyAuth', () => {
     expect(JSON.stringify(finding)).not.toContain('secret value!');
   });
 
+  it('warns when a forwarding header is configured as an identity', () => {
+    expect(checkAdminProxyAuth('X-Forwarded-For', 1)?.level).toBe('warn');
+  });
+
   it('warns when ADMIN_AUTH_HEADER is set while TRUSTED_PROXY_HOPS is 0', () => {
     const finding = checkAdminProxyAuth('Remote-User', 0)!;
     expect(finding.id).toBe('admin-proxy-auth');

@@ -333,7 +333,7 @@ TRUSTED_PROXY_HOPS=1
 ADMIN_AUTH_HEADER=Remote-User
 ```
 
-When `ADMIN_AUTH_HEADER` is a valid HTTP header name (letters, digits, and
+When `ADMIN_AUTH_HEADER` is a valid identity header name (letters, digits, and
 hyphens) **and** `TRUSTED_PROXY_HOPS >= 1`, any request carrying a non-empty
 value in that header is treated as an authenticated admin. You can also combine
 it with `ADMIN_PASSWORD` if you want password login as a fallback when the
@@ -348,6 +348,11 @@ header is absent.
 > - **Strip client-supplied headers.** Your reverse proxy MUST overwrite or
 >   remove any incoming copy of the configured header before forwarding the
 >   request, and Immich Folio must only be reachable through that proxy.
+>   Set `X-Forwarded-Host` and `X-Forwarded-Proto` to the public host and scheme
+>   so Folio can verify the origin of admin writes.
+> - **Restrict who receives the header.** Configure an admin allowlist at the
+>   proxy. Without one, everyone who receives the header gets admin access.
+>   For example, this can include every member of a Tailscale tailnet.
 > - **Do not expose `/api/admin/*` unauthenticated.** Protect `/admin` **and**
 >   `/api/admin/*` with your proxy's authentication rule; otherwise callers
 >   without the header are rejected with `401`, and if your proxy injects the
@@ -372,7 +377,8 @@ location ~ ^/(admin|api/admin)(/|$) {
     auth_basic_user_file /etc/nginx/.htpasswd;
 
     proxy_pass http://127.0.0.1:7211;
-    proxy_set_header Host              $host;
+    proxy_set_header Host              $http_host;
+    proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -388,6 +394,11 @@ location / {
     proxy_set_header X-Auth-User       "";
 }
 ```
+
+The `location /` block strips the identity header on public pages. With
+proxy-only authentication, this also disables draft previews, `?fresh=1`, and
+diagnostic banners on those pages. To use those features, forward the header
+on public pages only for authenticated users on your admin allowlist.
 
 ## CDN Mode
 

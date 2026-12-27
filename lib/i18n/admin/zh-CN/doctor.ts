@@ -54,7 +54,7 @@ export const doctor = {
   adminProxyAuth: {
     invalidHeaderTitle: 'ADMIN_AUTH_HEADER 无效，已忽略',
     invalidHeaderDetail:
-      '只能包含字母、数字和连字符（例如 Remote-User）。修复前反向代理管理员认证将保持禁用。',
+      '请使用 Remote-User 等专用身份标头，名称只能包含字母、数字和连字符。修复前反向代理管理员认证将保持禁用。',
     noHopsTitle: '已设置 ADMIN_AUTH_HEADER，但 TRUSTED_PROXY_HOPS 为 0',
     noHopsDetail: (header: string) =>
       `为防止直连客户端伪造请求头，TRUSTED_PROXY_HOPS 为 0 时通过 ${header} 的反向代理管理员认证保持禁用。请将 TRUSTED_PROXY_HOPS 设为应用前方的代理层数。`,

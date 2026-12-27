@@ -333,6 +333,16 @@ describe('reverse-proxy admin authentication (ADMIN_AUTH_HEADER)', () => {
     });
   });
 
+  it('limits the proxy identity returned in the session to 128 characters', async () => {
+    process.env.__TEST_ADMIN_AUTH_HEADER = 'X-Forwarded-User';
+    process.env.__TEST_TRUSTED_PROXY_HOPS = '1';
+    const user = 'a'.repeat(128);
+    headerState.headers = new Headers({ 'x-forwarded-user': user + 'extra' });
+
+    const { getAdminAuthSession } = await loadAuth();
+    expect(await getAdminAuthSession()).toMatchObject({ authenticated: true, proxyUser: user });
+  });
+
   it('rejects missing or whitespace-only header values', async () => {
     delete process.env.__TEST_ADMIN_PASSWORD;
     process.env.__TEST_ADMIN_AUTH_HEADER = 'remote-user';

@@ -82,7 +82,12 @@ export const GET = withAdmin(async (request: NextRequest) => {
   const cdn = checkCdn(env.CDN_URL, !!config.sitePassword, config.trustedProxyHops, t);
   if (cdn) findings.push(cdn);
 
-  const adminProxyAuth = checkAdminProxyAuth(env.ADMIN_AUTH_HEADER, config.trustedProxyHops, t);
+  // The normalized environment drops invalid names before authentication.
+  const adminProxyAuth = checkAdminProxyAuth(
+    process.env.ADMIN_AUTH_HEADER,
+    config.trustedProxyHops,
+    t,
+  );
   if (adminProxyAuth) findings.push(adminProxyAuth);
 
   // ── Immich: the three calls Folio actually depends on ────────────────

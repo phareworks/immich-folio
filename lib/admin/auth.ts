@@ -8,11 +8,12 @@ import { getInstallCredentials } from '../install';
 import { resolveAuthSecret } from '../secret';
 import { isScryptHash, verifyScrypt } from '../password';
 import { env } from '../env';
+import { normalizeAdminAuthHeader } from './proxyHeader';
 import { cookies, headers } from 'next/headers';
 
 const COOKIE_NAME = 'folio_admin_session';
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
-const HEADER_NAME_REGEX = /^[a-z0-9-]+$/;
+const MAX_PROXY_USER_LENGTH = 128;
 
 /**
  * Longest password attempt the login endpoint will look at.
@@ -30,8 +31,7 @@ function getAdminPassword(): string {
 
 /** Normalized ADMIN_AUTH_HEADER when valid, or `''` otherwise. */
 function getProxyAdminHeaderName(): string {
-  const value = env.ADMIN_AUTH_HEADER?.trim().toLowerCase() ?? '';
-  return HEADER_NAME_REGEX.test(value) ? value : '';
+  return env.TRUSTED_PROXY_HOPS >= 1 ? normalizeAdminAuthHeader(env.ADMIN_AUTH_HEADER) : '';
 }
 
 /** True when password-based admin authentication is configured. */
@@ -41,20 +41,20 @@ export function isAdminPasswordEnabled(): boolean {
 
 /** True when reverse-proxy admin header authentication is active (valid header and trusted proxy). */
 export function isProxyAdminAuthEnabled(): boolean {
-  return Boolean(getProxyAdminHeaderName()) && (env.TRUSTED_PROXY_HOPS ?? 0) >= 1;
+  return Boolean(getProxyAdminHeaderName());
 }
 
 /**
  * Validate the configured reverse-proxy admin header.
- * Returns the trimmed header value when proxy auth is active
+ * Returns the trimmed, length-limited header value when proxy auth is active
  * (ADMIN_AUTH_HEADER is valid and TRUSTED_PROXY_HOPS >= 1) and the header is
  * present and non-empty; otherwise returns null.
  */
 export function getProxyAdminUser(requestHeaders: Pick<Headers, 'get'>): string | null {
-  if (!isProxyAdminAuthEnabled()) return null;
   const headerName = getProxyAdminHeaderName();
+  if (!headerName) return null;
   const user = requestHeaders.get(headerName)?.trim();
-  return user ? user : null;
+  return user ? user.slice(0, MAX_PROXY_USER_LENGTH) : null;
 }
 
 export interface AdminAuthSession {

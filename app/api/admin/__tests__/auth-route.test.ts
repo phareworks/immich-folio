@@ -77,6 +77,7 @@ describe('/api/admin/auth', () => {
 
     const getRes = await GET();
     expect(getRes.status).toBe(200);
+    expect(getRes.headers.get('cache-control')).toBe('no-store');
     expect(await getRes.json()).toEqual({ authenticated: false, enabled: false });
   });
 
@@ -159,6 +160,7 @@ describe('/api/admin/auth', () => {
 
     state.cookieHeader = match![1];
     const getRes = await GET();
+    expect(getRes.headers.get('cache-control')).toBe('no-store');
     expect(await getRes.json()).toEqual({ authenticated: true, enabled: true });
 
     const delRes = await DELETE(
@@ -180,6 +182,7 @@ describe('/api/admin/auth', () => {
       authenticated: true,
       enabled: true,
       authMethod: 'proxy',
+      proxyAuth: true,
       proxyUser: 'alice',
       passwordEnabled: false,
     });
@@ -224,6 +227,7 @@ describe('/api/admin/auth', () => {
       authenticated: true,
       enabled: true,
       authMethod: 'password',
+      proxyAuth: true,
       passwordEnabled: true,
     });
   });

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /**
  * The report names album titles, password locations and proxy topology. Like
@@ -46,12 +46,7 @@ vi.mock('@/lib/config', () => ({
       .replace(/^-+|-+$/g, ''),
 }));
 
-const envMock = vi.hoisted(() => ({
-  AUTH_SECRET: 'x'.repeat(64),
-  ADMIN_AUTH_HEADER: undefined as string | undefined,
-}));
-
-vi.mock('@/lib/env', () => ({ env: envMock }));
+vi.mock('@/lib/env', () => ({ env: { AUTH_SECRET: 'x'.repeat(64) } }));
 vi.mock('@/lib/admin/journal-service', () => ({ listJournalEntries: async () => [] }));
 const readSettingsYamlMock = vi.fn(async (): Promise<unknown> => null);
 vi.mock('@/lib/admin/yaml-service', () => ({ readSettingsYaml: () => readSettingsYamlMock() }));
@@ -67,8 +62,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   enabled.mockReturnValue(true);
   authed.mockResolvedValue(true);
-  envMock.ADMIN_AUTH_HEADER = undefined;
+  vi.stubEnv('ADMIN_AUTH_HEADER', undefined);
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('GET /api/admin/doctor', () => {
   it('refuses when the admin panel is disabled', async () => {
@@ -266,8 +263,20 @@ describe('GET /api/admin/doctor — Impressum', () => {
 });
 
 describe('GET /api/admin/doctor — reverse-proxy admin auth', () => {
+  it('warns about an invalid header name dropped by environment parsing', async () => {
+    vi.stubEnv('ADMIN_AUTH_HEADER', 'Bad Header!');
+    const body = await (await GET(req())).json();
+    expect(body.findings).toContainEqual(
+      expect.objectContaining({
+        id: 'admin-proxy-auth',
+        level: 'warn',
+        title: expect.stringContaining('invalid'),
+      }),
+    );
+  });
+
   it('warns when ADMIN_AUTH_HEADER is set with TRUSTED_PROXY_HOPS=0', async () => {
-    envMock.ADMIN_AUTH_HEADER = 'remote-user';
+    vi.stubEnv('ADMIN_AUTH_HEADER', 'remote-user');
     const body = await (await GET(req())).json();
     const finding = body.findings.find((f: { id: string }) => f.id === 'admin-proxy-auth');
     expect(finding?.level).toBe('warn');

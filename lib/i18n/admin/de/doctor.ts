@@ -71,7 +71,7 @@ export const doctor: AdminDictionary['doctor'] = {
   adminProxyAuth: {
     invalidHeaderTitle: 'ADMIN_AUTH_HEADER ist ungültig und wird ignoriert',
     invalidHeaderDetail:
-      'Verwende nur Buchstaben, Ziffern und Bindestriche (z. B. Remote-User). Die Admin-Anmeldung per Reverse Proxy bleibt deaktiviert, bis das behoben ist.',
+      'Verwende einen eigenen Header für die Identität, z. B. Remote-User. Der Name darf nur Buchstaben, Ziffern und Bindestriche enthalten. Die Admin-Anmeldung per Reverse Proxy bleibt deaktiviert, bis das behoben ist.',
     noHopsTitle: 'ADMIN_AUTH_HEADER ist gesetzt, aber TRUSTED_PROXY_HOPS ist 0',
     noHopsDetail: (header: string) =>
       `Die Admin-Anmeldung per Reverse Proxy über ${header} bleibt deaktiviert, solange TRUSTED_PROXY_HOPS 0 ist, damit direkte Clients sie nicht fälschen können. Setze TRUSTED_PROXY_HOPS auf die Zahl der Proxys vor der App.`,

@@ -552,6 +552,9 @@ describe('setup token', () => {
         hasEnvAdminPassword: true,
         hasProxyAdminAuth: true,
       });
+
+      process.env.__T_INSTALL_PROXY_HEADER = 'Cookie';
+      expect(trusted.getExistingConfigStatus().hasProxyAdminAuth).toBe(false);
     } finally {
       delete process.env.__T_INSTALL_ADMIN;
       delete process.env.__T_INSTALL_PROXY_HEADER;
