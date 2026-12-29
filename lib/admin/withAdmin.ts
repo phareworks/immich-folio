@@ -6,8 +6,11 @@ import { isAdminAuthenticated, isAdminEnabled } from './auth';
 function isCrossOriginWrite(request: Request): boolean {
   if (request.method === 'GET' || request.method === 'HEAD') return false;
 
-  const site = request.headers.get('sec-fetch-site');
-  if (site !== null && site !== 'same-origin' && site !== 'none') return true;
+  const rawSite = request.headers.get('sec-fetch-site');
+  if (rawSite !== null) {
+    const site = rawSite.trim().toLowerCase();
+    return site !== 'same-origin' && site !== 'none';
+  }
 
   const origin = request.headers.get('origin');
   if (origin === null) return false;

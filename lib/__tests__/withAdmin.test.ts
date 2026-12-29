@@ -1,16 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { withAdmin } from '../admin/withAdmin';
+
+const mockEnv = vi.hoisted(() => ({ TRUSTED_PROXY_HOPS: 1 }));
 
 vi.mock('../admin/auth', () => ({
   isAdminEnabled: () => true,
   isAdminAuthenticated: async () => true,
 }));
 
-vi.mock('@/lib/env', () => ({ env: { TRUSTED_PROXY_HOPS: 1 } }));
+vi.mock('@/lib/env', () => ({ env: mockEnv }));
 
 describe('admin write protection', () => {
   const url = 'https://folio.example/api/admin/reload';
   const route = withAdmin((request: Request) => new Response(request.method));
+
+  beforeEach(() => {
+    mockEnv.TRUSTED_PROXY_HOPS = 1;
+  });
 
   it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
     'blocks cross-site %s before the handler',
@@ -39,13 +45,26 @@ describe('admin write protection', () => {
     expect((await route(request)).status).toBe(403);
   });
 
-  it('accepts the public origin behind a trusted proxy', async () => {
+  it('accepts the public origin behind a trusted proxy when Sec-Fetch-Site is absent', async () => {
     const request = new Request('http://localhost:3000/api/admin/reload', {
       method: 'POST',
       headers: {
         origin: 'https://folio.example',
-        'Sec-Fetch-Site': 'same-origin',
         'X-Forwarded-Host': 'folio.example',
+        'X-Forwarded-Proto': 'https',
+      },
+    });
+    expect((await route(request)).status).toBe(200);
+  });
+
+  it('trusts Sec-Fetch-Site: same-origin even when TRUSTED_PROXY_HOPS is 0 behind HTTPS', async () => {
+    mockEnv.TRUSTED_PROXY_HOPS = 0;
+    const request = new Request('http://localhost:3000/api/admin/reload', {
+      method: 'POST',
+      headers: {
+        origin: 'https://folio.example',
+        host: 'folio.example',
+        'Sec-Fetch-Site': 'same-origin',
         'X-Forwarded-Proto': 'https',
       },
     });
