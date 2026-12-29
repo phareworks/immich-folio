@@ -399,6 +399,15 @@ export const en = {
     uploadDuplicateHint: 'Photos selected twice are detected and skipped automatically.',
     uploadNetworkError: 'Connection interrupted — tap retry',
     uploadRecentLabel: (n: number) => `Uploaded so far (${n})`,
+    newUploadsSinceLastVisit: (count: number, names: string) =>
+      names
+        ? `${count} new ${count === 1 ? 'upload' : 'uploads'} since your last visit (${names})`
+        : `${count} new ${count === 1 ? 'upload' : 'uploads'} since your last visit`,
+    newUploadsShowOnly: 'Show new only',
+    newUploadsShowAll: 'Show all',
+    newUploadsPill: 'New',
+    newUploadsBadge: 'New',
+    newUploadsDismiss: 'Dismiss new uploads notice',
     uploadedBy: (name: string) => `Uploaded by ${name}`,
     sourceFilterLabel: 'Filter by source',
     filterSourceAll: 'All sources',

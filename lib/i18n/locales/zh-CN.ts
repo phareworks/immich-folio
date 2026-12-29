@@ -379,6 +379,15 @@ export const zhCN: Dictionary = {
     uploadDuplicateHint: '重复选择的照片会自动识别并跳过。',
     uploadNetworkError: '连接中断 — 请点击重试',
     uploadRecentLabel: (n: number) => `已上传 (${n})`,
+    newUploadsSinceLastVisit: (count: number, names: string) =>
+      names
+        ? `自上次访问以来新增 ${count} 项上传（${names}）`
+        : `自上次访问以来新增 ${count} 项上传`,
+    newUploadsShowOnly: '仅看新增',
+    newUploadsShowAll: '查看全部',
+    newUploadsPill: '新增',
+    newUploadsBadge: '新',
+    newUploadsDismiss: '关闭新增上传提示',
     uploadedBy: (name: string) => `上传者：${name}`,
     sourceFilterLabel: '按来源筛选',
     filterSourceAll: '全部来源',

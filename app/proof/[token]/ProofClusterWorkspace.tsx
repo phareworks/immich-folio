@@ -110,6 +110,7 @@ interface ProofTileProps {
   submitted: boolean;
   showVoteBtn: boolean;
   hideCurationBadges?: boolean;
+  isNew?: boolean;
   onOpenAsset: (assetId: string) => void;
   onToggleVote: (assetId: string) => void;
 }
@@ -128,6 +129,7 @@ const ProofTile = memo(function ProofTile({
   submitted,
   showVoteBtn,
   hideCurationBadges = false,
+  isNew = false,
   onOpenAsset,
   onToggleVote,
 }: ProofTileProps) {
@@ -170,9 +172,12 @@ const ProofTile = memo(function ProofTile({
         )}
       </button>
 
-      {(!hideCurationBadges || showVoteBtn) && (
+      {(isNew || !hideCurationBadges || showVoteBtn) && (
         <div className="proof-tile__overlay-top">
           <div className="proof-tile__badges">
+            {isNew && (
+              <span className="proof-tile__badge proof-tile__badge--new">{p.newUploadsBadge}</span>
+            )}
             {!hideCurationBadges &&
               (agreed ? (
                 <span
@@ -267,6 +272,7 @@ function DayPhotoGrid({
   eager,
   session,
   isCollect,
+  newAssetIds,
   onOpenAsset,
   onToggleVote,
 }: {
@@ -275,6 +281,7 @@ function DayPhotoGrid({
   eager: boolean;
   session: ProofSessionContextValue | undefined;
   isCollect: boolean;
+  newAssetIds: Set<string>;
   onOpenAsset: (assetId: string) => void;
   onToggleVote: (assetId: string) => void;
 }) {
@@ -338,6 +345,7 @@ function DayPhotoGrid({
             submitted={session ? session.submitted : false}
             showVoteBtn={!isCollect && Boolean(session)}
             hideCurationBadges={isCollect}
+            isNew={newAssetIds.has(item.id)}
             onOpenAsset={onOpenAsset}
             onToggleVote={onToggleVote}
           />
@@ -434,6 +442,11 @@ function ProofClusterWorkspaceInner({
   const [flatLimit, setFlatLimit] = useState(FLAT_PAGE_SIZE);
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [hideVideos, setHideVideos] = useState(false);
+  const [newAssetIds, setNewAssetIds] = useState<Set<string>>(() => new Set());
+  const [onlyNew, setOnlyNew] = useState(false);
+  const [newBannerDismissed, setNewBannerDismissed] = useState(false);
+  const seenStorageKey = `immich-folio:proof-seen:${session?.token ?? 'default'}`;
+  const seenInitRef = useRef(false);
 
   // Snapshot of assets passed into Lightbox when opened, so toggling a vote in
   // `unreviewed` filter does not yank the photo out before tagging `E` or `N`.
@@ -619,7 +632,55 @@ function ProofClusterWorkspaceInner({
   }, [images]);
 
   const hasContributors = contributorLabels.length > 0;
+  const hasUploadsEnabled = (session?.uploadTargets.length ?? 0) > 0;
   const hasVideos = useMemo(() => images.some((img) => img.type === 'video'), [images]);
+
+  useEffect(() => {
+    if (!hasUploadsEnabled && !hasContributors) return;
+    if (typeof window === 'undefined') return;
+    const currentIds = images.map((img) => img.id);
+    if (!seenInitRef.current) {
+      seenInitRef.current = true;
+      try {
+        const raw = window.localStorage.getItem(seenStorageKey);
+        if (raw) {
+          const parsed: unknown = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const prevSet = new Set(
+              parsed.filter((entry): entry is string => typeof entry === 'string'),
+            );
+            const fresh = currentIds.filter((id) => !prevSet.has(id));
+            if (fresh.length > 0) {
+              // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate new-since-last-visit IDs from localStorage
+              setNewAssetIds(new Set(fresh));
+            }
+          }
+        }
+      } catch {
+        // Ignore storage errors (private browsing / malformed entry)
+      }
+    }
+    try {
+      window.localStorage.setItem(seenStorageKey, JSON.stringify(currentIds.slice(0, 4000)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [images, seenStorageKey, hasUploadsEnabled, hasContributors]);
+
+  const newContributorSummary = useMemo(() => {
+    if (newAssetIds.size === 0) return '';
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const img of images) {
+      if (newAssetIds.has(img.id) && img.contributor && !seen.has(img.contributor)) {
+        seen.add(img.contributor);
+        names.push(img.contributor);
+      }
+    }
+    if (names.length === 0) return '';
+    if (names.length <= 3) return names.join(', ');
+    return `${names.slice(0, 3).join(', ')} +${names.length - 3}`;
+  }, [images, newAssetIds]);
   const activeFilter = session?.filter ?? 'all';
   const activeSourceFilter = useMemo(() => {
     if (sourceFilter === 'all' || sourceFilter === 'primary') return sourceFilter;
@@ -670,10 +731,12 @@ function ProofClusterWorkspaceInner({
 
   const sourceScopedTokens = useMemo(
     () =>
-      activeSourceFilter === 'all'
-        ? mediaScopedTokens
-        : mediaScopedTokens.filter((tok) => matchesSource(tok, activeSourceFilter)),
-    [mediaScopedTokens, activeSourceFilter, matchesSource],
+      mediaScopedTokens.filter(
+        (tok) =>
+          (activeSourceFilter === 'all' || matchesSource(tok, activeSourceFilter)) &&
+          (!onlyNew || newAssetIds.has(tok)),
+      ),
+    [mediaScopedTokens, activeSourceFilter, matchesSource, onlyNew, newAssetIds],
   );
 
   const filterCounts = useMemo(() => {
@@ -832,16 +895,32 @@ function ProofClusterWorkspaceInner({
 
   // Filtered assets for the flat grid view.
   const flatFilteredAssets = useMemo(() => {
-    if (!hideVideos && activeSourceFilter === 'all' && (!session || activeFilter === 'all')) {
-      return images;
-    }
-    return images.filter(
-      (img) =>
-        matchesMedia(img.id) &&
-        matchesSource(img.id, activeSourceFilter) &&
-        (!session || session.matchesFilter(img.id, activeFilter)),
-    );
-  }, [images, session, activeFilter, activeSourceFilter, hideVideos, matchesMedia, matchesSource]);
+    const filtered =
+      !hideVideos &&
+      activeSourceFilter === 'all' &&
+      !onlyNew &&
+      (!session || activeFilter === 'all')
+        ? images
+        : images.filter(
+            (img) =>
+              matchesMedia(img.id) &&
+              matchesSource(img.id, activeSourceFilter) &&
+              (!onlyNew || newAssetIds.has(img.id)) &&
+              (!session || session.matchesFilter(img.id, activeFilter)),
+          );
+    if (!onlyNew) return filtered;
+    return [...filtered].sort((a, b) => (b.uploadedAt ?? '').localeCompare(a.uploadedAt ?? ''));
+  }, [
+    images,
+    session,
+    activeFilter,
+    activeSourceFilter,
+    hideVideos,
+    onlyNew,
+    newAssetIds,
+    matchesMedia,
+    matchesSource,
+  ]);
 
   // Filtered groups & linear photo list for the active stage.
   const activeStageGroups = useMemo(() => {
@@ -1017,7 +1096,12 @@ function ProofClusterWorkspaceInner({
 
   // Visible stage cards when a status, source, or media filter is active on the Cluster Overview.
   const visibleClusters = useMemo(() => {
-    if (!hideVideos && activeSourceFilter === 'all' && (!session || activeFilter === 'all')) {
+    if (
+      !hideVideos &&
+      activeSourceFilter === 'all' &&
+      !onlyNew &&
+      (!session || activeFilter === 'all')
+    ) {
       return clusters;
     }
     return clusters.filter((c) =>
@@ -1025,6 +1109,7 @@ function ProofClusterWorkspaceInner({
         (tok) =>
           matchesMedia(tok) &&
           matchesSource(tok, activeSourceFilter) &&
+          (!onlyNew || newAssetIds.has(tok)) &&
           (!session || session.matchesFilter(tok, activeFilter)),
       ),
     );
@@ -1034,15 +1119,19 @@ function ProofClusterWorkspaceInner({
     activeFilter,
     activeSourceFilter,
     hideVideos,
+    onlyNew,
+    newAssetIds,
     matchesMedia,
     matchesSource,
   ]);
 
-  const hasActiveFilter = activeFilter !== 'all' || activeSourceFilter !== 'all' || hideVideos;
+  const hasActiveFilter =
+    activeFilter !== 'all' || activeSourceFilter !== 'all' || hideVideos || onlyNew;
   const resetAllFilters = useCallback(() => {
     session?.setFilter('all');
     setSourceFilter('all');
     setHideVideos(false);
+    setOnlyNew(false);
     setCollapsedGroups(new Set());
     setFlatLimit(FLAT_PAGE_SIZE);
   }, [session]);
@@ -1110,6 +1199,40 @@ function ProofClusterWorkspaceInner({
                 className="proof-upload-notice__close"
                 aria-label={p.uploadNoticeDismiss}
                 onClick={() => setUploadNotice(null)}
+              >
+                <IconX size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+        {newAssetIds.size > 0 && !newBannerDismissed && (
+          <div className="proof-new-banner" role="status" aria-live="polite">
+            <span className="proof-new-banner__dot" aria-hidden="true" />
+            <span className="proof-new-banner__text">
+              {p.newUploadsSinceLastVisit(newAssetIds.size, newContributorSummary)}
+            </span>
+            <div className="proof-new-banner__actions">
+              <button
+                type="button"
+                className="proof-new-banner__action"
+                onClick={() => {
+                  if (!onlyNew) {
+                    setOnlyNew(true);
+                    setViewMode('flat');
+                    if (activeStage) closeStage();
+                    setFlatLimit(FLAT_PAGE_SIZE);
+                  } else {
+                    setOnlyNew(false);
+                  }
+                }}
+              >
+                {onlyNew ? p.newUploadsShowAll : p.newUploadsShowOnly}
+              </button>
+              <button
+                type="button"
+                className="proof-new-banner__close"
+                aria-label={p.newUploadsDismiss}
+                onClick={() => setNewBannerDismissed(true)}
               >
                 <IconX size={14} aria-hidden="true" />
               </button>
@@ -1285,8 +1408,28 @@ function ProofClusterWorkspaceInner({
           </div>
         )}
 
-        {(hasContributors || hasVideos) && (
+        {(hasContributors || hasVideos || newAssetIds.size > 0) && (
           <div className="proof-filters-top">
+            {newAssetIds.size > 0 && (
+              <button
+                type="button"
+                className="proof-filter-pill proof-filter-pill--new"
+                aria-pressed={onlyNew}
+                onClick={() => {
+                  if (!onlyNew) {
+                    setOnlyNew(true);
+                    setViewMode('flat');
+                    if (activeStage) closeStage();
+                    setFlatLimit(FLAT_PAGE_SIZE);
+                  } else {
+                    setOnlyNew(false);
+                  }
+                }}
+              >
+                <span>{p.newUploadsPill}</span>
+                <span className="proof-filter-pill__count">{newAssetIds.size}</span>
+              </button>
+            )}
             {hasContributors && (
               <div
                 className="proof-filters proof-filters--source"
@@ -1658,6 +1801,7 @@ function ProofClusterWorkspaceInner({
                           }
                           session={session}
                           isCollect={isCollect}
+                          newAssetIds={newAssetIds}
                           onOpenAsset={handleOpenStageAsset}
                           onToggleVote={handleToggleVote}
                         />
@@ -1725,6 +1869,7 @@ function ProofClusterWorkspaceInner({
                     submitted={session ? session.submitted : false}
                     showVoteBtn={!isCollect && Boolean(session)}
                     hideCurationBadges={isCollect}
+                    isNew={newAssetIds.has(item.id)}
                     onOpenAsset={handleOpenFlatAsset}
                     onToggleVote={handleToggleVote}
                   />

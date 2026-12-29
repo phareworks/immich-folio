@@ -398,6 +398,15 @@ export const nl: Dictionary = {
     uploadDuplicateHint: 'Dubbel geselecteerde foto’s worden automatisch overgeslagen.',
     uploadNetworkError: 'Verbinding verbroken — probeer opnieuw',
     uploadRecentLabel: (n: number) => `Laatst geüpload (${n})`,
+    newUploadsSinceLastVisit: (count: number, names: string) =>
+      names
+        ? `${count} nieuwe ${count === 1 ? 'upload' : 'uploads'} sinds je laatste bezoek (${names})`
+        : `${count} nieuwe ${count === 1 ? 'upload' : 'uploads'} sinds je laatste bezoek`,
+    newUploadsShowOnly: 'Alleen nieuwe tonen',
+    newUploadsShowAll: 'Alles tonen',
+    newUploadsPill: 'Nieuw',
+    newUploadsBadge: 'Nieuw',
+    newUploadsDismiss: 'Melding voor nieuwe uploads sluiten',
     uploadedBy: (name: string) => `Geüpload door ${name}`,
     sourceFilterLabel: 'Filter op bron',
     filterSourceAll: 'Alle bronnen',

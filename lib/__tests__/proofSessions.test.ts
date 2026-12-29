@@ -310,6 +310,20 @@ describe('store', () => {
     await recordUploadedAsset(created.token, 'asset-w1', '  Lisa & Tom  ');
     const afterUpload = (await getSessionById(created.id))!;
     expect(afterUpload.uploadedBy?.['asset-w1']).toBe('Lisa & Tom');
+    const firstUploadedAt = afterUpload.uploadedAt?.['asset-w1'];
+    expect(typeof firstUploadedAt).toBe('string');
+    expect(Number.isNaN(Date.parse(firstUploadedAt!))).toBe(false);
+
+    // Re-recording the same asset keeps the original upload timestamp
+    await recordUploadedAsset(created.token, 'asset-w1', 'Lisa & Tom');
+    const afterSecond = (await getSessionById(created.id))!;
+    expect(afterSecond.uploadedAt?.['asset-w1']).toBe(firstUploadedAt);
+
+    // Recording without an uploader name still stores uploadedAt
+    await recordUploadedAsset(created.token, 'asset-w2');
+    const afterAnon = (await getSessionById(created.id))!;
+    expect(typeof afterAnon.uploadedAt?.['asset-w2']).toBe('string');
+    expect(afterAnon.uploadedBy?.['asset-w2']).toBeUndefined();
 
     const reenabled = await updateSession(created.id, {
       allowSubmit: true,

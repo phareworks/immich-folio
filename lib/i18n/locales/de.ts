@@ -400,6 +400,15 @@ export const de: Dictionary = {
     uploadDuplicateHint: 'Doppelt ausgewählte Fotos werden automatisch erkannt und übersprungen.',
     uploadNetworkError: 'Verbindung unterbrochen — erneut versuchen',
     uploadRecentLabel: (n: number) => `Zuletzt hochgeladen (${n})`,
+    newUploadsSinceLastVisit: (count: number, names: string) =>
+      names
+        ? `${count} ${count === 1 ? 'neuer Upload' : 'neue Uploads'} seit deinem letzten Besuch (${names})`
+        : `${count} ${count === 1 ? 'neuer Upload' : 'neue Uploads'} seit deinem letzten Besuch`,
+    newUploadsShowOnly: 'Nur neue anzeigen',
+    newUploadsShowAll: 'Alle anzeigen',
+    newUploadsPill: 'Neu',
+    newUploadsBadge: 'Neu',
+    newUploadsDismiss: 'Hinweis zu neuen Uploads schließen',
     uploadedBy: (name: string) => `Hochgeladen von ${name}`,
     sourceFilterLabel: 'Nach Quelle filtern',
     filterSourceAll: 'Alle Quellen',

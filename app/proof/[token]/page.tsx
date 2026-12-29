@@ -114,6 +114,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
   ).map((item, i) => {
     const contributor =
       session.uploadedBy?.[media[i].id] ?? merged.sourceByAssetId.get(media[i].id);
+    const uploadedAt = session.uploadedAt?.[media[i].id] ?? media[i].createdAt;
     const downloadUrl =
       session.download === 'album'
         ? `/api/proof/${encodeURIComponent(session.token)}/download/${encodeURIComponent(item.id)}`
@@ -122,6 +123,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
       ...item,
       thumbUrl: imageUrl(media[i], 'thumbnail'),
       ...(contributor ? { contributor } : {}),
+      ...(uploadedAt ? { uploadedAt } : {}),
       ...(downloadUrl ? { downloadUrl } : {}),
     };
   });

@@ -93,6 +93,8 @@ export interface ProofSession {
   allowSubmit?: boolean;
   /** Per-asset uploader attribution (assetId -> guest name) for shared inbox albums. */
   uploadedBy?: Record<string, string>;
+  /** Per-asset ISO upload timestamp (assetId -> ISO date) recorded on guest upload. */
+  uploadedAt?: Record<string, string>;
   /** Optional scrypt hash of a session PIN/password. */
   passwordHash?: string;
   /** Visual geo/time clustering mode for the proofing gallery. */
@@ -797,18 +799,31 @@ export function buildClientProofSnapshot(
 export async function recordUploadedAsset(
   token: string,
   assetId: string,
-  uploaderName: string,
+  uploaderName = '',
 ): Promise<void> {
   const cleanName = uploaderName.trim().slice(0, 40);
-  if (!cleanName || !assetId) return;
+  if (!assetId) return;
   await mutate((store) => {
     const session = openSession(store, token);
     if (session.submittedAt) return;
-    const uploadedBy = { ...(session.uploadedBy ?? {}) };
-    if (Object.hasOwn(uploadedBy, assetId) || Object.keys(uploadedBy).length < MAX_UPLOADED_BY) {
-      uploadedBy[assetId] = cleanName;
-      session.uploadedBy = uploadedBy;
-      session.updatedAt = new Date().toISOString();
+    let changed = false;
+    const now = new Date().toISOString();
+    const uploadedAt = { ...(session.uploadedAt ?? {}) };
+    if (!Object.hasOwn(uploadedAt, assetId) && Object.keys(uploadedAt).length < MAX_UPLOADED_BY) {
+      uploadedAt[assetId] = now;
+      session.uploadedAt = uploadedAt;
+      changed = true;
+    }
+    if (cleanName) {
+      const uploadedBy = { ...(session.uploadedBy ?? {}) };
+      if (Object.hasOwn(uploadedBy, assetId) || Object.keys(uploadedBy).length < MAX_UPLOADED_BY) {
+        uploadedBy[assetId] = cleanName;
+        session.uploadedBy = uploadedBy;
+        changed = true;
+      }
+    }
+    if (changed) {
+      session.updatedAt = now;
       session.revision = (session.revision ?? 0) + 1;
     }
   });

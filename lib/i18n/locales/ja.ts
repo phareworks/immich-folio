@@ -391,6 +391,15 @@ export const ja: Dictionary = {
     uploadDuplicateHint: '重複して選んだ写真は自動的に検出され、スキップされます。',
     uploadNetworkError: '接続が中断されました — 再試行してください',
     uploadRecentLabel: (n: number) => `最近アップロードした写真 (${n})`,
+    newUploadsSinceLastVisit: (count: number, names: string) =>
+      names
+        ? `前回の訪問から ${count} 件の新着アップロードがあります（${names}）`
+        : `前回の訪問から ${count} 件の新着アップロードがあります`,
+    newUploadsShowOnly: '新着のみ表示',
+    newUploadsShowAll: 'すべて表示',
+    newUploadsPill: '新着',
+    newUploadsBadge: '新着',
+    newUploadsDismiss: '新着アップロードの通知を閉じる',
     uploadedBy: (name: string) => `アップロード: ${name}`,
     sourceFilterLabel: 'ソースで絞り込む',
     filterSourceAll: 'すべてのソース',

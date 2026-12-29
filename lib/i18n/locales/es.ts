@@ -395,6 +395,15 @@ export const es: Dictionary = {
     uploadDuplicateHint: 'Las fotos seleccionadas dos veces se detectan y omiten automáticamente.',
     uploadNetworkError: 'Conexión interrumpida — pulsa reintentar',
     uploadRecentLabel: (n: number) => `Subidas recientes (${n})`,
+    newUploadsSinceLastVisit: (count: number, names: string) =>
+      names
+        ? `${count} ${count === 1 ? 'nueva subida' : 'nuevas subidas'} desde tu última visita (${names})`
+        : `${count} ${count === 1 ? 'nueva subida' : 'nuevas subidas'} desde tu última visita`,
+    newUploadsShowOnly: 'Ver solo nuevas',
+    newUploadsShowAll: 'Ver todas',
+    newUploadsPill: 'Nuevas',
+    newUploadsBadge: 'Nueva',
+    newUploadsDismiss: 'Cerrar aviso de nuevas subidas',
     uploadedBy: (name: string) => `Subida por ${name}`,
     sourceFilterLabel: 'Filtrar por origen',
     filterSourceAll: 'Todos los orígenes',

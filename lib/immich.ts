@@ -60,6 +60,8 @@ export interface ImmichAsset {
   width?: number | null;
   height?: number | null;
   fileCreatedAt: string;
+  /** Server-side upload/creation timestamp in Immich (fallback when proof session has no uploadedAt entry). */
+  createdAt?: string;
   /** Capture time in the photographer's local zone — Immich's timeline sort key. */
   localDateTime?: string;
   exifInfo?: ImmichExifInfo;

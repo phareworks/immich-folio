@@ -568,4 +568,74 @@ describe('Collect (event / shared upload) mode', () => {
     expect(screen.queryByRole('button', { name: /Notes/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /favorite/i })).toBeNull();
   });
+
+  it('highlights new uploads since last visit, filters to them newest-first, and updates localStorage', () => {
+    const store = new Map<string, string>([
+      ['immich-folio:proof-seen:collect-token', JSON.stringify(['c1'])],
+    ]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    });
+
+    const images: PhotoItem[] = [
+      { ...photo('c1', 'Ralf'), uploadedAt: '2026-12-27T10:00:00.000Z' },
+      { ...photo('c2', 'Julia'), uploadedAt: '2026-12-28T10:00:00.000Z' },
+      { ...photo('c3', 'Tom'), uploadedAt: '2026-12-29T12:00:00.000Z' },
+    ];
+
+    render(
+      <ProofClusterWorkspace
+        albumName="DK 2026 Silvester"
+        images={images}
+        clusters={[]}
+        defaultToClusters={false}
+        showClusteringControls={false}
+        clientName="DK 2026 Silvester"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'collect-token',
+          mode: 'collect',
+          selected: [],
+          submitted: false,
+          download: 'album',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          allowOpenGuests: true,
+          allowSubmit: false,
+          reviewers: [],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+          uploadTargets: [{ id: 't1', label: 'DK 2026 Silvester' }],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('2 new uploads since your last visit (Julia, Tom)')).toBeTruthy();
+    expect(screen.getAllByText('New')).toHaveLength(3); // 1 filter pill + 2 tile badges
+    expect(JSON.parse(store.get('immich-folio:proof-seen:collect-token') ?? '[]')).toEqual([
+      'c1',
+      'c2',
+      'c3',
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show new only' }));
+    const newTiles = document.querySelectorAll('.proof-tile__contributor-name');
+    expect(Array.from(newTiles).map((el) => el.textContent)).toEqual(['Tom', 'Julia']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(document.querySelectorAll('.proof-tile')).toHaveLength(3);
+
+    vi.unstubAllGlobals();
+  });
 });

@@ -486,6 +486,12 @@ body:has(.proof-workspace) {
   border-color: var(--text-primary);
 }
 
+.proof-filter-pill--new[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
 .proof-filter-pill__count {
   font-size: 0.74rem;
   opacity: 0.85;
@@ -1001,6 +1007,12 @@ body:has(.proof-workspace) {
 
 .proof-tile__badge--edit {
   background: rgba(180, 83, 9, 0.92);
+}
+
+.proof-tile__badge--new {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
 }
 
 .proof-tile__vote-btn {
@@ -1731,6 +1743,80 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
 }
 
 .proof-upload-notice__close:hover {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.proof-new-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-card));
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+.proof-new-banner__dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.proof-new-banner__text {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.proof-new-banner__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.proof-new-banner__action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.proof-new-banner__action:hover {
+  background: var(--bg-card-hover);
+}
+
+.proof-new-banner__close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.proof-new-banner__close:hover {
   background: var(--bg-card);
   color: var(--text-primary);
 }

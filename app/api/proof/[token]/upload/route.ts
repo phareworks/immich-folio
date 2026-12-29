@@ -178,7 +178,7 @@ export async function POST(
       lastModified: Number.isFinite(parsedLastMod) ? parsedLastMod : undefined,
     });
 
-    if (effectiveUploader) {
+    if (effectiveUploader || result.status === 'created') {
       await recordUploadedAsset(token, result.assetId, effectiveUploader).catch(() => {});
     }
     immich.invalidateProofingAlbum(target.albumId);

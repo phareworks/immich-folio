@@ -399,6 +399,15 @@ export const it: Dictionary = {
       'Le foto selezionate due volte vengono rilevate e saltate automaticamente.',
     uploadNetworkError: 'Connessione interrotta — riprova',
     uploadRecentLabel: (n: number) => `Caricate di recente (${n})`,
+    newUploadsSinceLastVisit: (count: number, names: string) =>
+      names
+        ? `${count} ${count === 1 ? 'nuovo caricamento' : 'nuovi caricamenti'} dalla tua ultima visita (${names})`
+        : `${count} ${count === 1 ? 'nuovo caricamento' : 'nuovi caricamenti'} dalla tua ultima visita`,
+    newUploadsShowOnly: 'Mostra solo nuove',
+    newUploadsShowAll: 'Mostra tutte',
+    newUploadsPill: 'Nuove',
+    newUploadsBadge: 'Nuova',
+    newUploadsDismiss: 'Chiudi avviso nuovi caricamenti',
     uploadedBy: (name: string) => `Caricata da ${name}`,
     sourceFilterLabel: 'Filtra per origine',
     filterSourceAll: 'Tutte le origini',

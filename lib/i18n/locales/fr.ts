@@ -402,6 +402,15 @@ export const fr: Dictionary = {
       'Les photos sélectionnées deux fois sont détectées et ignorées automatiquement.',
     uploadNetworkError: 'Connexion interrompue — réessayez',
     uploadRecentLabel: (n: number) => `Ajouts récents (${n})`,
+    newUploadsSinceLastVisit: (count: number, names: string) =>
+      names
+        ? `${count} ${count === 1 ? 'nouvel ajout' : 'nouveaux ajouts'} depuis votre dernière visite (${names})`
+        : `${count} ${count === 1 ? 'nouvel ajout' : 'nouveaux ajouts'} depuis votre dernière visite`,
+    newUploadsShowOnly: 'Voir les nouveaux',
+    newUploadsShowAll: 'Tout afficher',
+    newUploadsPill: 'Nouveaux',
+    newUploadsBadge: 'Nouveau',
+    newUploadsDismiss: 'Fermer l’avis des nouveaux ajouts',
     uploadedBy: (name: string) => `Ajoutée par ${name}`,
     sourceFilterLabel: 'Filtrer par source',
     filterSourceAll: 'Toutes les sources',
