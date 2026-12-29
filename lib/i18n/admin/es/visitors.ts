@@ -83,7 +83,11 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Ana, Pablo',
       presetLabel: 'Modo de sesión',
       presetSelection: 'Álbum / selección',
+      presetSelectionDesc:
+        'Elige favoritas de un álbum existente — con votos de varios revisores, filtros de consenso, marcas de retoque, notas y exportación para Lightroom/JSON.',
       presetEvent: 'Evento / fotos de invitados',
+      presetEventDesc:
+        'Un único álbum compartido de Immich donde los invitados suben fotos y vídeos con su nombre, exploran por lugar o autor y descargan originales — sin votación ni bloqueo.',
       allowOpenGuests: 'Permitir que los invitados escriban su nombre (sin lista fija)',
       allowSubmit: 'Permitir que los invitados envíen y bloqueen la selección',
       collectShareLabel: 'Enlace del álbum compartido de subida',

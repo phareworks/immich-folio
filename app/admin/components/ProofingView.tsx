@@ -501,6 +501,9 @@ function CreateForm({
           {t.presetEvent}
         </button>
       </div>
+      <p className="proofing-preset-desc">
+        {isCollect ? t.presetEventDesc : t.presetSelectionDesc}
+      </p>
       {isCollect ? (
         <div className="proofing-collect-primary">
           {!guestUploadsEnabled && (

@@ -16,6 +16,13 @@
   gap: 0.5rem;
 }
 
+.proofing-preset-desc {
+  margin: -0.5rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--admin-text-secondary);
+}
+
 .proofing-create-flags {
   display: flex;
   flex-wrap: wrap;

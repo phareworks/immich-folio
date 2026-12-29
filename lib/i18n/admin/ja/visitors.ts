@@ -73,7 +73,11 @@ export const visitors = {
       reviewersPlaceholder: '花子, 太郎',
       presetLabel: 'セッションモード',
       presetSelection: 'フォトブック / 選択',
+      presetSelectionDesc:
+        '既存のアルバムからお気に入りを選べます。複数人の投票、一致フィルター、レタッチ指定、メモ、Lightroom/JSON エクスポートに対応しています。',
       presetEvent: 'イベント / ゲスト投稿',
+      presetEventDesc:
+        '1つの共有 Immich アルバムにゲストが名前付きで写真・動画を投稿し、場所や投稿者で閲覧・原本ダウンロードできます（投票やロックなし）。',
       allowOpenGuests: 'ゲストが自由に名前を入力可能にする（固定リスト不要）',
       allowSubmit: 'ゲストが選択を送信してロック可能にする',
       collectShareLabel: '共有アップロードアルバムのリンク',

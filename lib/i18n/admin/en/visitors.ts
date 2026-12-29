@@ -79,7 +79,11 @@ export const visitors = {
       reviewersPlaceholder: 'Anna, Ben',
       presetLabel: 'Session mode',
       presetSelection: 'Photobook / selection',
+      presetSelectionDesc:
+        'Pick favorites from an existing album — with optional multi-reviewer votes, consensus filters, retouch flags, notes, and Lightroom/JSON export.',
       presetEvent: 'Event / guest uploads',
+      presetEventDesc:
+        'One shared Immich album where guests upload photos and videos with their name, browse by place or contributor, and download originals — no voting or selection lock.',
       allowOpenGuests: 'Allow guests to enter their own name (no fixed list needed)',
       allowSubmit: 'Allow guests to submit and lock the selection',
       collectShareLabel: 'Shared upload album link',

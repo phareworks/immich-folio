@@ -28,6 +28,23 @@ export const system = {
       shortcutNeedsEdit: 'Only inside a client proofing session (/proof/<token>).',
       shortcutComment: 'Only inside a client proofing session (/proof/<token>).',
     },
+    proofingTitle: 'Proofing & collection links',
+    proofingIntro:
+      'Private links under Visitors › Proofing cover two distinct workflows — pick the mode when creating a link:',
+    proofingModes: {
+      selectionTitle: 'Photobook / selection',
+      selectionDesc:
+        'Share an existing album for client handover or joint photobook curation. Named reviewers vote separately, compare agreed picks, flag retouches, leave notes, and export lists for Lightroom or JSON.',
+      collectTitle: 'Event / guest uploads',
+      collectDesc:
+        'Turn a single shared Immich album into a clean group collection for trips, weddings, or parties. Guests enter their name, upload photos and videos, browse by trip stages or person, and download originals.',
+    },
+    proofingSetupTitle: 'Guest upload setup',
+    proofingSetupSteps: [
+      'In Immich, create a Shared Link for the target album with “Allow upload” enabled.',
+      'In Immich Folio, turn on Guest uploads under Settings › General (or set PROOFING_ALLOW_GUEST_UPLOADS=true).',
+      'Under Visitors › Proofing, pick Event / guest uploads — upload-enabled Immich albums appear as 1-click chips. Share the link or the ?upload=1 direct upload link.',
+    ],
     diagnostics: 'Diagnostics',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */
     diagnosticsIntro:

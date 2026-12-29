@@ -82,7 +82,11 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Lena, Jonas',
       presetLabel: 'Modus',
       presetSelection: 'Fotobuch / Auswahl',
+      presetSelectionDesc:
+        'Favoriten aus einem bestehenden Album wählen — optional mit mehreren Reviewern, Konsens-Filtern, Bearbeiten-Flags, Notizen sowie Lightroom-/JSON-Export.',
       presetEvent: 'Event / Gäste-Uploads',
+      presetEventDesc:
+        'Ein gemeinsames Immich-Album, in das Gäste Fotos & Videos mit ihrem Namen hochladen, nach Ort oder Person stöbern und Originale laden — ohne Abstimmung oder Sperre.',
       allowOpenGuests: 'Gäste dürfen eigenen Namen eingeben (ohne feste Liste)',
       allowSubmit: 'Gäste dürfen die Auswahl absenden und sperren',
       collectShareLabel: 'Geteilter Upload-Album-Link',

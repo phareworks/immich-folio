@@ -81,7 +81,11 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Sanne, Bram',
       presetLabel: 'Sessiemodus',
       presetSelection: 'Fotoboek / selectie',
+      presetSelectionDesc:
+        'Kies favorieten uit een bestaand album — met optionele stemmen van meerdere reviewers, consensusfilters, bewerkmarkeringen, notities en Lightroom/JSON-export.',
       presetEvent: 'Evenement / gastuploads',
+      presetEventDesc:
+        'Eén gedeeld Immich-album waarin gasten foto’s en video’s onder hun naam uploaden, filteren op plek of bijdrager en originelen downloaden — zonder stemmen of vergrendeling.',
       allowOpenGuests: 'Gasten mogen hun eigen naam invullen (geen vaste lijst)',
       allowSubmit: 'Gasten mogen de selectie indienen en vergrendelen',
       collectShareLabel: 'Gedeelde upload-albumlink',

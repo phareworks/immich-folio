@@ -86,7 +86,11 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Camille, Louis',
       presetLabel: 'Mode de session',
       presetSelection: 'Livre photo / sélection',
+      presetSelectionDesc:
+        'Sélectionnez des favoris dans un album existant — votes multi-participants, filtres de consensus, drapeaux de retouche, notes et export Lightroom/JSON en option.',
       presetEvent: 'Événement / envois invités',
+      presetEventDesc:
+        'Un album Immich partagé où les invités déposent photos et vidéos sous leur nom, parcourent par lieu ou contributeur et téléchargent les originaux — sans vote ni verrouillage.',
       allowOpenGuests: 'Autoriser les invités à saisir leur nom (sans liste fixe)',
       allowSubmit: 'Autoriser les invités à soumettre et verrouiller la sélection',
       collectShareLabel: 'Lien partagé de l’album de dépôt',

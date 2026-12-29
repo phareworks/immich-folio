@@ -33,6 +33,23 @@ export const system: AdminDictionary['system'] = {
       shortcutNeedsEdit: 'Solo dentro de una sesión de selección de cliente (/proof/<token>).',
       shortcutComment: 'Solo dentro de una sesión de selección de cliente (/proof/<token>).',
     },
+    proofingTitle: 'Enlaces de selección y recopilación',
+    proofingIntro:
+      'Los enlaces privados de Visitantes › Selección cubren dos flujos distintos — elige el modo al crear el enlace:',
+    proofingModes: {
+      selectionTitle: 'Álbum / selección',
+      selectionDesc:
+        'Comparte un álbum existente para entrega al cliente o selección conjunta de un fotolibro. Cada revisor vota por separado, compara coincidencias, marca retoques, deja notas y exporta listas para Lightroom o JSON.',
+      collectTitle: 'Evento / fotos de invitados',
+      collectDesc:
+        'Convierte un único álbum compartido de Immich en una colección limpia para viajes, bodas o fiestas. Los invitados escriben su nombre, suben fotos y vídeos, exploran por etapa o persona y descargan los originales.',
+    },
+    proofingSetupTitle: 'Configuración de subidas de invitados',
+    proofingSetupSteps: [
+      'En Immich, crea un enlace compartido del álbum de destino con «Permitir subida» activado.',
+      'En Immich Folio, activa las subidas de invitados en Ajustes › General (o define PROOFING_ALLOW_GUEST_UPLOADS=true).',
+      'En Visitantes › Selección, elige Evento / fotos de invitados: los álbumes de Immich compatibles aparecen como botones de 1 clic. Comparte el enlace o el acceso directo ?upload=1.',
+    ],
     diagnostics: 'Diagnóstico',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */
     diagnosticsIntro:

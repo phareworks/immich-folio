@@ -25,6 +25,23 @@ export const system = {
       shortcutNeedsEdit: 'クライアントのプルーフィングセッション（/proof/<token>）内のみ有効。',
       shortcutComment: 'クライアントのプルーフィングセッション（/proof/<token>）内のみ有効。',
     },
+    proofingTitle: 'プルーフィング & 収集リンク',
+    proofingIntro:
+      '訪問者 › プルーフィングの限定リンクでは、2つの用途を選べます。リンク作成時にモードを選択してください。',
+    proofingModes: {
+      selectionTitle: 'フォトブック / 選択',
+      selectionDesc:
+        '既存アルバムをクライアント確認やフォトブック共同選別に共有できます。各レビュアーが個別に投票し、一致候補の比較、レタッチ指定、メモ、Lightroom / JSON エクスポートが行えます。',
+      collectTitle: 'イベント / ゲスト投稿',
+      collectDesc:
+        '1つの共有 Immich アルバムを旅行・結婚式・パーティー向けのシンプルな集合アルバムにできます。ゲストは名前を入れて写真・動画を投稿し、地域や投稿者ごとに閲覧・原本ダウンロードできます。',
+    },
+    proofingSetupTitle: 'ゲストアップロードの設定手順',
+    proofingSetupSteps: [
+      'Immich で対象アルバムの共有リンクを作成し、「アップロードを許可」を有効にします。',
+      'Immich Folio の設定 › 一般でゲストアップロードを有効にします（または PROOFING_ALLOW_GUEST_UPLOADS=true を設定）。',
+      '訪問者 › プルーフィングで「イベント / ゲスト投稿」を選ぶと、対応アルバムがワンクリック候補に表示されます。リンクまたは直接投稿用の ?upload=1 リンクを共有します。',
+    ],
     diagnostics: '診断',
     diagnosticsIntro:
       'プロキシ段数の誤り、削除済みアルバム ID、平文パスワード、Immich で未共有のアルバムなど、気づきにくい問題を確認できます。サイドバーの {tab} から開けます。メニュー下部のステータスバッジでも確認が必要な項目の有無をすぐに把握できます。',

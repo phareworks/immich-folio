@@ -83,7 +83,11 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Anna, Luca',
       presetLabel: 'Modalità sessione',
       presetSelection: 'Fotolibro / selezione',
+      presetSelectionDesc:
+        'Scegli i preferiti da un album esistente — con voti multi-revisore, filtri di consenso, avvisi di ritocco, note ed esportazione Lightroom/JSON.',
       presetEvent: 'Evento / foto ospiti',
+      presetEventDesc:
+        'Un unico album Immich condiviso in cui gli ospiti caricano foto e video col proprio nome, sfogliano per luogo o autore e scaricano gli originali — senza voti né blocco.',
       allowOpenGuests: 'Consenti agli ospiti di inserire il proprio nome (senza lista fissa)',
       allowSubmit: 'Consenti agli ospiti di inviare e bloccare la selezione',
       collectShareLabel: 'Link condiviso album caricamenti',

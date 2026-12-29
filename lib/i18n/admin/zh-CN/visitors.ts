@@ -71,7 +71,11 @@ export const visitors = {
       reviewersPlaceholder: '小美, 大明',
       presetLabel: '会话模式',
       presetSelection: '影集 / 选片',
+      presetSelectionDesc:
+        '从现有相册中挑选照片——支持多人独立投票、共识筛选、修图标记、备注以及 Lightroom/JSON 导出。',
       presetEvent: '活动 / 宾客上传',
+      presetEventDesc:
+        '使用单个共享 Immich 相册，宾客填写姓名即可上传照片和视频、按地点或上传者浏览并下载原图——无投票或锁定步骤。',
       allowOpenGuests: '允许宾客自行输入姓名（无需固定名单）',
       allowSubmit: '允许宾客提交并锁定选择',
       collectShareLabel: '共享上传相册链接',

@@ -65,6 +65,36 @@ export default function HelpView() {
       <div className="settings-group">
         <div className="settings-group-head">
           <span className="settings-group-title">
+            <Icons.IconShare size={13} />
+            {t.proofingTitle}
+          </span>
+          <span className="settings-group-desc">{t.proofingIntro}</span>
+        </div>
+
+        <div className="help-mode-grid">
+          <div className="help-mode-card">
+            <h3 className="help-mode-card-title">{t.proofingModes.selectionTitle}</h3>
+            <p className="help-mode-card-desc">{t.proofingModes.selectionDesc}</p>
+          </div>
+          <div className="help-mode-card">
+            <h3 className="help-mode-card-title">{t.proofingModes.collectTitle}</h3>
+            <p className="help-mode-card-desc">{t.proofingModes.collectDesc}</p>
+          </div>
+        </div>
+
+        <div className="help-setup">
+          <h4 className="help-setup-title">{t.proofingSetupTitle}</h4>
+          <ol className="help-steps">
+            {t.proofingSetupSteps.map((step, index) => (
+              <li key={index}>{step}</li>
+            ))}
+          </ol>
+        </div>
+      </div>
+
+      <div className="settings-group">
+        <div className="settings-group-head">
+          <span className="settings-group-title">
             <Icons.IconShieldCheck size={13} />
             {t.diagnostics}
           </span>
