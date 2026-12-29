@@ -533,3 +533,28 @@ describe('gatherFindings — setting values (QA A-14)', () => {
     expect(result.stdout).toBe('function');
   });
 });
+
+describe('gatherFindings — reverse-proxy admin auth', () => {
+  it('warns when ADMIN_AUTH_HEADER is set while TRUSTED_PROXY_HOPS is 0 and passes when >= 1', async () => {
+    const dir = tmpdir();
+    try {
+      const warnFindings = await gatherFindings(dir, {
+        INSTALL_CONTENT_DIR: dir,
+        ADMIN_AUTH_HEADER: 'Remote-User',
+        TRUSTED_PROXY_HOPS: '0',
+      });
+      const warnFinding = warnFindings.find((f) => f.id === 'admin-proxy-auth');
+      expect(warnFinding?.level).toBe('warn');
+
+      const okFindings = await gatherFindings(dir, {
+        INSTALL_CONTENT_DIR: dir,
+        ADMIN_AUTH_HEADER: 'Remote-User',
+        TRUSTED_PROXY_HOPS: '1',
+      });
+      const okFinding = okFindings.find((f) => f.id === 'admin-proxy-auth');
+      expect(okFinding?.level).toBe('ok');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

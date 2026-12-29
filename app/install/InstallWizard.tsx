@@ -23,6 +23,7 @@ interface Props {
   hasExistingGallery?: boolean;
   hasExistingSettings?: boolean;
   hasEnvAdminPassword?: boolean;
+  hasProxyAdminAuth?: boolean;
   setupToken: string;
 }
 
@@ -50,6 +51,7 @@ export function InstallWizard({
   hasExistingGallery = false,
   hasExistingSettings = false,
   hasEnvAdminPassword = false,
+  hasProxyAdminAuth = false,
   setupToken,
 }: Props) {
   const [step, setStep] = useState(0);
@@ -85,7 +87,7 @@ export function InstallWizard({
   const [settingsKept, setSettingsKept] = useState(false);
 
   const selectedCount = Object.values(selected).filter(Boolean).length;
-  const adminEnabled = Boolean(hasEnvAdminPassword || adminPassword);
+  const adminEnabled = Boolean(hasEnvAdminPassword || hasProxyAdminAuth || adminPassword);
   const canReuseConfiguredCredentials =
     hasConfiguredCredentials &&
     (!apiUrl.trim() || normalizedServerUrl(apiUrl) === normalizedServerUrl(initialApiUrl));
@@ -582,6 +584,13 @@ export function InstallWizard({
                   </p>
                 )}
 
+                {hasProxyAdminAuth && (
+                  <p className="install-notice">
+                    Reverse-proxy admin authentication is enabled via <code>ADMIN_AUTH_HEADER</code>
+                    . You can leave the admin password blank.
+                  </p>
+                )}
+
                 <div className="admin-field">
                   <label htmlFor="install-admin-password">Admin password</label>
                   <input
@@ -592,7 +601,9 @@ export function InstallWizard({
                     placeholder={
                       hasEnvAdminPassword
                         ? 'Using ADMIN_PASSWORD from environment'
-                        : 'Leave empty to disable the admin panel'
+                        : hasProxyAdminAuth
+                          ? 'Optional — reverse-proxy auth is enabled'
+                          : 'Leave empty to disable the admin panel'
                     }
                     aria-invalid={Boolean(passwordError)}
                     aria-describedby={passwordError ? 'install-password-error' : undefined}
@@ -663,9 +674,13 @@ export function InstallWizard({
                     <dt>Admin panel</dt>
                     <dd>
                       {adminEnabled
-                        ? hasEnvAdminPassword
-                          ? 'Enabled (via ADMIN_PASSWORD env)'
-                          : 'Enabled'
+                        ? hasEnvAdminPassword && hasProxyAdminAuth
+                          ? 'Enabled (via ADMIN_PASSWORD and ADMIN_AUTH_HEADER)'
+                          : hasEnvAdminPassword
+                            ? 'Enabled (via ADMIN_PASSWORD env)'
+                            : hasProxyAdminAuth
+                              ? 'Enabled (via ADMIN_AUTH_HEADER proxy auth)'
+                              : 'Enabled'
                         : 'Disabled'}
                     </dd>
                   </div>

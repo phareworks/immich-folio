@@ -12,6 +12,9 @@ export const shell: AdminDictionary['shell'] = {
     disabledBody:
       'Het beheerpaneel is niet ingeschakeld. Stel {env} in je omgevingsvariabelen in om het te activeren.',
     sessionExpired: 'Je sessie is verlopen. Meld je opnieuw aan.',
+    proxyUnauthorizedTitle: 'Beheerderstoegang vereist',
+    proxyUnauthorizedBody:
+      'Authenticatie wordt beheerd door je reverse proxy. Meld je aan via de proxy en laad deze pagina opnieuw.',
   },
 
   login: {
@@ -63,6 +66,8 @@ export const shell: AdminDictionary['shell'] = {
     reloadSuccess: 'Configuratie herladen en cache geleegd.',
     reloadNetworkError: 'Kan de server niet bereiken om te herladen.',
     signOut: 'Afmelden',
+    proxyAuth: 'Proxy-auth',
+    proxyAuthTitle: 'Geauthenticeerd door je reverse proxy',
   },
 
   status: {

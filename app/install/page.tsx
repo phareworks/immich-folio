@@ -65,6 +65,7 @@ export default async function InstallPage({
       hasExistingGallery={existing.hasGalleryYaml}
       hasExistingSettings={existing.hasSettingsYaml}
       hasEnvAdminPassword={existing.hasEnvAdminPassword}
+      hasProxyAdminAuth={existing.hasProxyAdminAuth}
       setupToken={token!}
     />
   );

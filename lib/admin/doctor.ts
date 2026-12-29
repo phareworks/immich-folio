@@ -15,6 +15,7 @@
 // own type stripping (#521). Every check takes the dictionary as its last
 // argument and falls back to English, which is what the CLI and the tests use.
 import { doctor as doctorEn } from '../i18n/admin/en/doctor.ts';
+import { normalizeAdminAuthHeader } from './proxyHeader.ts';
 
 /** The doctor's part of the admin dictionary. */
 export type DoctorText = typeof doctorEn;
@@ -195,6 +196,48 @@ export function checkCdn(
   }
 
   return { id: 'cdn', level: 'ok', title: t.okTitle, detail: t.okDetail(cdnUrl) };
+}
+
+/**
+ * Reverse-proxy admin authentication (`ADMIN_AUTH_HEADER`).
+ *
+ * Returns null when unset so password-only deployments see no extra finding.
+ * Reports a warning when the header name is invalid or when
+ * `TRUSTED_PROXY_HOPS` is 0, since both leave proxy auth inactive (fail-closed).
+ */
+export function checkAdminProxyAuth(
+  adminAuthHeader: string | undefined,
+  trustedProxyHops: number,
+  text: DoctorText = doctorEn,
+): DoctorFinding | null {
+  if (!adminAuthHeader?.trim()) return null;
+  const header = normalizeAdminAuthHeader(adminAuthHeader);
+  const t = text.adminProxyAuth;
+
+  if (!header) {
+    return {
+      id: 'admin-proxy-auth',
+      level: 'warn',
+      title: t.invalidHeaderTitle,
+      detail: t.invalidHeaderDetail,
+    };
+  }
+
+  if (trustedProxyHops < 1) {
+    return {
+      id: 'admin-proxy-auth',
+      level: 'warn',
+      title: t.noHopsTitle,
+      detail: t.noHopsDetail(header),
+    };
+  }
+
+  return {
+    id: 'admin-proxy-auth',
+    level: 'ok',
+    title: t.okTitle(header),
+    detail: t.okDetail,
+  };
 }
 
 /** Headers a reverse proxy sets and Next never synthesises. */

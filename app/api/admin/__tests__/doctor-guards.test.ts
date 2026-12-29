@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /**
  * The report names album titles, password locations and proxy topology. Like
@@ -62,7 +62,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   enabled.mockReturnValue(true);
   authed.mockResolvedValue(true);
+  vi.stubEnv('ADMIN_AUTH_HEADER', undefined);
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('GET /api/admin/doctor', () => {
   it('refuses when the admin panel is disabled', async () => {
@@ -256,5 +259,27 @@ describe('GET /api/admin/doctor — Impressum', () => {
 
     expect(finding?.level).toBe('warn');
     expect(finding?.detail).toContain('contact form URL is ignored');
+  });
+});
+
+describe('GET /api/admin/doctor — reverse-proxy admin auth', () => {
+  it('warns about an invalid header name dropped by environment parsing', async () => {
+    vi.stubEnv('ADMIN_AUTH_HEADER', 'Bad Header!');
+    const body = await (await GET(req())).json();
+    expect(body.findings).toContainEqual(
+      expect.objectContaining({
+        id: 'admin-proxy-auth',
+        level: 'warn',
+        title: expect.stringContaining('invalid'),
+      }),
+    );
+  });
+
+  it('warns when ADMIN_AUTH_HEADER is set with TRUSTED_PROXY_HOPS=0', async () => {
+    vi.stubEnv('ADMIN_AUTH_HEADER', 'remote-user');
+    const body = await (await GET(req())).json();
+    const finding = body.findings.find((f: { id: string }) => f.id === 'admin-proxy-auth');
+    expect(finding?.level).toBe('warn');
+    expect(finding?.detail).toContain('remote-user');
   });
 });

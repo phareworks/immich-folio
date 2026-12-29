@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
+  checkAdminProxyAuth,
   checkCdn,
   checkAuthSecret,
   checkProxyHops,
@@ -480,6 +481,40 @@ describe('checkCdn', () => {
     const finding = checkCdn('https://cdn.example.net', false, 2)!;
     expect(finding.level).toBe('ok');
     expect(finding.detail).toContain('https://cdn.example.net');
+  });
+});
+
+describe('checkAdminProxyAuth', () => {
+  it('stays silent when ADMIN_AUTH_HEADER is unset or blank', () => {
+    expect(checkAdminProxyAuth(undefined, 0)).toBeNull();
+    expect(checkAdminProxyAuth('   ', 1)).toBeNull();
+  });
+
+  it('warns on an invalid header name without echoing the raw value', () => {
+    const finding = checkAdminProxyAuth('secret value!', 1)!;
+    expect(finding.id).toBe('admin-proxy-auth');
+    expect(finding.level).toBe('warn');
+    expect(finding.title).toContain('invalid');
+    expect(JSON.stringify(finding)).not.toContain('secret value!');
+  });
+
+  it('warns when a forwarding header is configured as an identity', () => {
+    expect(checkAdminProxyAuth('X-Forwarded-For', 1)?.level).toBe('warn');
+  });
+
+  it('warns when ADMIN_AUTH_HEADER is set while TRUSTED_PROXY_HOPS is 0', () => {
+    const finding = checkAdminProxyAuth('Remote-User', 0)!;
+    expect(finding.id).toBe('admin-proxy-auth');
+    expect(finding.level).toBe('warn');
+    expect(finding.title).toContain('TRUSTED_PROXY_HOPS is 0');
+    expect(finding.detail).toContain('remote-user');
+  });
+
+  it('reports ok when header is valid and TRUSTED_PROXY_HOPS >= 1', () => {
+    const finding = checkAdminProxyAuth('Remote-User', 1)!;
+    expect(finding.id).toBe('admin-proxy-auth');
+    expect(finding.level).toBe('ok');
+    expect(finding.title).toContain('remote-user');
   });
 });
 

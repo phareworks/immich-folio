@@ -12,6 +12,9 @@ export const shell: AdminDictionary['shell'] = {
     disabledBody:
       'Der Admin-Bereich ist nicht aktiviert. Setze {env} in deinen Umgebungsvariablen, um ihn einzuschalten.',
     sessionExpired: 'Deine Sitzung ist abgelaufen. Melde dich erneut an.',
+    proxyUnauthorizedTitle: 'Admin-Zugriff erforderlich',
+    proxyUnauthorizedBody:
+      'Die Anmeldung erfolgt über deinen Reverse Proxy. Melde dich dort an und lade diese Seite neu.',
   },
 
   login: {
@@ -65,6 +68,8 @@ export const shell: AdminDictionary['shell'] = {
     reloadSuccess: 'Konfiguration neu geladen und Cache geleert.',
     reloadNetworkError: 'Server zum Neuladen nicht erreichbar.',
     signOut: 'Abmelden',
+    proxyAuth: 'Proxy-Auth',
+    proxyAuthTitle: 'Über deinen Reverse Proxy angemeldet',
   },
 
   /** The system status dropdown at the foot of the sidebar. */

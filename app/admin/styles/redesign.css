@@ -283,6 +283,21 @@
   cursor: wait;
 }
 
+.admin-side-action--static {
+  cursor: default;
+}
+
+.admin-side-action--static:hover {
+  color: var(--admin-text-muted);
+  background: none;
+}
+
+.admin-side-action--static .admin-side-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .admin-workspace {
   max-width: calc(var(--admin-content-width) + 2 * var(--admin-workspace-pad-x));
   padding: 2.25rem var(--admin-workspace-pad-x) 6rem;

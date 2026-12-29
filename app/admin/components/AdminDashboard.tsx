@@ -17,6 +17,10 @@ type NavLabels = AdminDictionary['shell']['nav'];
 
 interface Props {
   onLogout: () => void;
+  /** How the current session was authenticated (omitted defaults to password behavior). */
+  authMethod?: 'proxy' | 'password' | null;
+  /** Authenticated identity reported by the reverse-proxy header, if any. */
+  proxyUser?: string | null;
   /** The active route's panel — Pages, Journal Studio, Settings or Analytics. */
   children: ReactNode;
 }
@@ -120,7 +124,7 @@ const NAV: {
 
 const SIDEBAR_KEY = 'folio_admin_sidebar';
 
-export default function AdminDashboard({ onLogout, children }: Props) {
+export default function AdminDashboard({ onLogout, authMethod, proxyUser, children }: Props) {
   const notify = useNotify();
   const dict = useAdminDictionary();
   const t = dict.shell;
@@ -546,14 +550,27 @@ export default function AdminDashboard({ onLogout, children }: Props) {
                 <Icons.IconRefresh size={14} />
                 <span className="admin-side-label">{t.sidebar.reload}</span>
               </button>
-              <button
-                className="admin-side-action"
-                data-tip={t.sidebar.signOut}
-                onClick={handleLogout}
-              >
-                <Icons.IconX size={14} />
-                <span className="admin-side-label">{t.sidebar.signOut}</span>
-              </button>
+              {authMethod === 'proxy' ? (
+                <span
+                  className="admin-side-action admin-side-action--static"
+                  data-tip={
+                    proxyUser ? `${t.sidebar.proxyAuth}: ${proxyUser}` : t.sidebar.proxyAuth
+                  }
+                  title={t.sidebar.proxyAuthTitle}
+                >
+                  <Icons.IconShieldCheck size={14} />
+                  <span className="admin-side-label">{proxyUser || t.sidebar.proxyAuth}</span>
+                </span>
+              ) : (
+                <button
+                  className="admin-side-action"
+                  data-tip={t.sidebar.signOut}
+                  onClick={handleLogout}
+                >
+                  <Icons.IconX size={14} />
+                  <span className="admin-side-label">{t.sidebar.signOut}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

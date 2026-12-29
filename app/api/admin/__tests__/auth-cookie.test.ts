@@ -13,6 +13,7 @@ vi.mock('@/lib/admin/auth', () => ({
   createAdminToken: vi.fn(() => 'session-token'),
   isAdminAuthenticated: vi.fn(async () => true),
   isAdminEnabled: vi.fn(() => true),
+  isAdminPasswordEnabled: vi.fn(() => true),
   COOKIE_NAME: 'folio_admin_session',
   SESSION_DURATION_MS: 24 * 60 * 60 * 1000,
   MAX_PASSWORD_LENGTH: 1024,
