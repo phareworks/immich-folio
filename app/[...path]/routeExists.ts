@@ -45,7 +45,7 @@ export async function routeExists(path: readonly string[] | undefined): Promise<
   if (await exists(path)) return true;
   // Where a visitor gets the 404, a signed-in admin gets a diagnostic banner
   // (or the draft content page).
-  return isAdminAuthenticated();
+  return isAdminAuthenticated({ allowProxyHeader: false });
 }
 
 async function exists([first, second]: readonly string[]): Promise<boolean> {

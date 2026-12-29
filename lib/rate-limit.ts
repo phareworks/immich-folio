@@ -79,6 +79,34 @@ export function __resetProxyWarningForTests(): void {
  * proxy. Bind the server to localhost — if clients can connect directly they
  * control the whole header and no parsing strategy can help.
  */
+/**
+ * Normalize a client IP so attackers cannot rotate IPv6 host IDs within a `/64`
+ * allocation to dodge per-IP rate limits. Also strips IPv4-mapped prefixes.
+ */
+export function normalizeClientIp(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return UNIDENTIFIED;
+  const unmapped = trimmed.toLowerCase().replace(/^::ffff:/, '');
+  if (!unmapped.includes(':')) return unmapped;
+
+  // Strip zone identifier if present (e.g. fe80::1%eth0)
+  const addr = unmapped.split('%')[0];
+  const halves = addr.split('::');
+  if (halves.length > 2) return addr;
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = 8 - (left.length + right.length);
+  if (halves.length === 1 && left.length !== 8) return addr;
+  if (missing < 0) return addr;
+  const full = halves.length === 2 ? [...left, ...Array(missing).fill('0'), ...right] : left;
+  if (full.length !== 8) return addr;
+  const prefix = full
+    .slice(0, 4)
+    .map((group) => group.padStart(4, '0'))
+    .join(':');
+  return `${prefix}::/64`;
+}
+
 export function getClientIp(request: NextRequest): string {
   // Read straight from the environment rather than through getConfig(): the
   // config parses gallery.yaml and resolves AUTH_SECRET, which throws in
@@ -92,7 +120,7 @@ export function getClientIp(request: NextRequest): string {
   // @ts-expect-error - Next.js 15+ removed request.ip from types but hosting platforms still populate it
   const directIp = request.ip as string | undefined;
   // The real socket peer address, where available, is never spoofable.
-  if (directIp) return directIp;
+  if (directIp) return normalizeClientIp(directIp);
 
   const xForwardedFor = request.headers.get('x-forwarded-for');
   const xRealIp = request.headers.get('x-real-ip');
@@ -106,7 +134,7 @@ export function getClientIp(request: NextRequest): string {
       // Chain shorter than the configured hop count means the request did not
       // traverse the full proxy chain — do not fall back to a spoofable entry.
       const ip = chain[chain.length - hops];
-      if (ip) return ip;
+      if (ip) return normalizeClientIp(ip);
 
       return unidentified(
         hops,
@@ -117,7 +145,8 @@ export function getClientIp(request: NextRequest): string {
     // nginx's `proxy_set_header X-Real-IP $remote_addr` overwrites rather than
     // appends, so it is trustworthy — but only for a single hop, since an outer
     // proxy would leave an inner proxy's value in place.
-    if (xRealIp && hops === 1) return xRealIp;
+    const trimmedRealIp = xRealIp?.trim();
+    if (trimmedRealIp && hops === 1) return normalizeClientIp(trimmedRealIp);
 
     return unidentified(
       hops,
@@ -157,9 +186,12 @@ interface RateLimitEntry {
   prevCount: number;
 }
 
-const store = new Map<string, RateLimitEntry>();
+// Separate auth/mutating buckets from high-volume media buckets so flooding
+// `/api/image` or `/api/exif` cannot evict active brute-force lockouts.
+const authStore = new Map<string, RateLimitEntry>();
+const generalStore = new Map<string, RateLimitEntry>();
 
-// Hard ceiling to prevent unbounded memory growth under DDoS conditions
+// Hard ceiling per store to prevent unbounded memory growth under DDoS conditions
 const MAX_STORE_ENTRIES = 10_000;
 
 // Evict expired entries periodically (every 60s)
@@ -167,15 +199,26 @@ let lastCleanup = Date.now();
 const CLEANUP_INTERVAL = 60_000;
 const WINDOW_MS = 60_000;
 
+const AUTH_PREFIXES = ['admin-auth:', 'auth:', 'proof-auth', 'install:', 'contact:'];
+
+function storeFor(rawKey: string): Map<string, RateLimitEntry> {
+  return AUTH_PREFIXES.some((prefix) => rawKey.startsWith(prefix)) ? authStore : generalStore;
+}
+
+function purgeExpired(target: Map<string, RateLimitEntry>, now: number) {
+  for (const [key, entry] of target) {
+    if (now - entry.windowStart >= 2 * WINDOW_MS) target.delete(key);
+  }
+}
+
 function cleanup() {
   const now = Date.now();
   if (now - lastCleanup < CLEANUP_INTERVAL) return;
   lastCleanup = now;
   // An entry is dead once both its windows have fully elapsed — the previous
   // one no longer contributes any weight to the estimate either.
-  for (const [key, entry] of store) {
-    if (now - entry.windowStart >= 2 * WINDOW_MS) store.delete(key);
-  }
+  purgeExpired(authStore, now);
+  purgeExpired(generalStore, now);
 }
 
 /**
@@ -204,7 +247,8 @@ export function peekRateLimit(
   cleanup();
 
   const now = Date.now();
-  const entry = store.get(`rl:${ip}`);
+  const target = storeFor(ip);
+  const entry = target.get(`rl:${ip}`);
   if (!entry) {
     return { success: true, remaining: maxRpm, resetAt: now + WINDOW_MS };
   }
@@ -247,21 +291,27 @@ export function checkRateLimit(
 
   const now = Date.now();
   const key = `rl:${ip}`;
+  const target = storeFor(ip);
 
-  let entry = store.get(key);
+  let entry = target.get(key);
 
   if (!entry) {
-    if (store.size >= MAX_STORE_ENTRIES) {
-      // Store is full. Evict the oldest entry to prevent cache flooding
-      // DOS attacks, which could otherwise block all legitimate users.
-      const oldestKey = store.keys().next().value;
+    if (target.size >= MAX_STORE_ENTRIES) {
+      // Purge expired entries immediately before falling back to LRU eviction.
+      purgeExpired(target, now);
+    }
+    if (target.size >= MAX_STORE_ENTRIES) {
+      const oldestKey = target.keys().next().value;
       if (oldestKey !== undefined) {
-        store.delete(oldestKey);
+        target.delete(oldestKey);
       }
     }
     entry = { windowStart: now, count: 0, prevCount: 0 };
-    store.set(key, entry);
+    target.set(key, entry);
   } else {
+    // Refresh LRU order so hot entries (including active lockouts) stay pinned.
+    target.delete(key);
+    target.set(key, entry);
     const elapsed = now - entry.windowStart;
     if (elapsed >= 2 * WINDOW_MS) {
       // Both windows have fully elapsed: nothing carries forward.

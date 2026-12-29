@@ -459,6 +459,9 @@ export class DiskImageCache {
     const paths = this.entryPaths(tier, key);
     if (!paths) return stream;
     if (this.inFlightWrites.has(paths.mapKey)) return stream;
+    // Cap concurrent background disk writes so bursty misses cannot open
+    // unbounded `.tmp-*` files under memory/disk pressure.
+    if (this.inFlightWrites.size >= 16) return stream;
 
     const [clientStream, cacheStream] = stream.tee();
     const writePromise = this.writeStreamToDisk(paths, cacheStream, contentType)
@@ -590,7 +593,7 @@ export class DiskImageCache {
         /* turbopackIgnore: true */ paths.absPath,
       );
       this.recordEntry(paths.mapKey, paths.relPath, header.length + payloadBytes);
-      if (this.hydrated) {
+      if (this.hydrated || this.totalBytes > this.maxBytes) {
         await this.scheduleEviction();
       }
       return true;

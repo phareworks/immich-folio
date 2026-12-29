@@ -580,8 +580,12 @@ export async function patchProofAsset(token: string, op: ProofAssetPatchOp): Pro
           ? voters.has(op.reviewer)
           : voters.has(op.reviewer) || session.selection.includes(op.assetId);
         const want = op.value !== undefined ? op.value : !currentlyVoted;
-        if (want) voters.add(op.reviewer);
-        else voters.delete(op.reviewer);
+        if (want) {
+          if (!voters.has(op.reviewer) && voters.size >= MAX_REVIEWERS) {
+            throw new ProofError('limit', `At most ${MAX_REVIEWERS} voters per photo.`);
+          }
+          voters.add(op.reviewer);
+        } else voters.delete(op.reviewer);
 
         if (voters.size > 0) {
           bookVotes[op.assetId] = Array.from(voters);
@@ -622,8 +626,12 @@ export async function patchProofAsset(token: string, op: ProofAssetPatchOp): Pro
       case 'toggleNeedsEdit': {
         const set = new Set(session.needsEdit ?? []);
         const want = op.value !== undefined ? op.value : !set.has(op.assetId);
-        if (want) set.add(op.assetId);
-        else set.delete(op.assetId);
+        if (want) {
+          if (!set.has(op.assetId) && set.size >= MAX_SELECTION) {
+            throw new ProofError('limit', `At most ${MAX_SELECTION} items can be flagged.`);
+          }
+          set.add(op.assetId);
+        } else set.delete(op.assetId);
         if (set.size > 0) {
           session.needsEdit = Array.from(set);
         } else {
@@ -641,6 +649,10 @@ export async function patchProofAsset(token: string, op: ProofAssetPatchOp): Pro
         const list = [...(comments[op.assetId] ?? [])];
         if (list.length >= MAX_COMMENTS_PER_ASSET) {
           throw new ProofError('limit', `At most ${MAX_COMMENTS_PER_ASSET} comments per photo.`);
+        }
+        const totalComments = Object.values(comments).reduce((sum, items) => sum + items.length, 0);
+        if (totalComments >= 500) {
+          throw new ProofError('limit', 'At most 500 comments per proofing session.');
         }
         list.push({
           id: crypto.randomBytes(6).toString('hex'),
@@ -766,7 +778,8 @@ export async function recordUploadedAsset(
     const session = openSession(store, token);
     if (session.submittedAt) return;
     const uploadedBy = { ...(session.uploadedBy ?? {}) };
-    if (Object.hasOwn(uploadedBy, assetId) || Object.keys(uploadedBy).length < MAX_UPLOADED_BY) {
+    // Never overwrite existing attribution (prevents duplicate re-uploads from hijacking credit).
+    if (!Object.hasOwn(uploadedBy, assetId) && Object.keys(uploadedBy).length < MAX_UPLOADED_BY) {
       uploadedBy[assetId] = cleanName;
       session.uploadedBy = uploadedBy;
       session.updatedAt = new Date().toISOString();

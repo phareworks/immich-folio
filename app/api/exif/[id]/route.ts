@@ -57,7 +57,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // Only what the site currently shows (GHSA-gfh4-6275-9gqv): a token stays
   // decodable forever, so an unpublished album or a revoked proofing link
   // would otherwise keep serving. Signed-in admins pass for previews.
-  if (!(await isPublishedAsset(assetId)) && !(await isAdminAuthenticated())) {
+  if (
+    !(await isPublishedAsset(assetId)) &&
+    !(await isAdminAuthenticated({ allowProxyHeader: false }))
+  ) {
     return NextResponse.json(
       { error: 'Not found' },
       { status: 404, headers: { 'Cache-Control': 'no-store' } },

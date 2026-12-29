@@ -8,6 +8,7 @@
  */
 
 import { getConfig } from './config';
+import { safeDownloadName } from './downloadName';
 import { isUuid } from './uuid';
 
 export const MAX_PROOF_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB per file
@@ -108,7 +109,16 @@ export function parseImmichShareInput(raw: string): ShareCredential | null {
 export function isAllowedUploadFile(filename: string, mimeType: string, size: number): boolean {
   if (!Number.isFinite(size) || size <= 0 || size > MAX_PROOF_UPLOAD_BYTES) return false;
   const mime = mimeType.trim().toLowerCase();
-  if (mime === 'image/svg+xml' || mime.includes('svg')) return false;
+  if (mime) {
+    if (mime.includes('svg') || mime.includes('xml') || mime.includes('html')) return false;
+    if (
+      !mime.startsWith('image/') &&
+      !mime.startsWith('video/') &&
+      mime !== 'application/octet-stream'
+    ) {
+      return false;
+    }
+  }
 
   const dot = filename.lastIndexOf('.');
   const ext = dot >= 0 ? filename.slice(dot).toLowerCase() : '';
@@ -227,6 +237,7 @@ export async function uploadFileViaShareLink(
       'Unsupported file type or file exceeds 100 MB limit.',
     );
   }
+  const safeFilename = safeDownloadName(filename, 'photo.jpg');
 
   const base = immichApiBase();
   const qs = shareQueryString(cred);
@@ -241,7 +252,7 @@ export async function uploadFileViaShareLink(
   const isoTime = new Date(mtimeMs).toISOString();
 
   const form = new FormData();
-  form.set('assetData', options.file, filename);
+  form.set('assetData', options.file, safeFilename);
   form.set('fileCreatedAt', isoTime);
   form.set('fileModifiedAt', isoTime);
 

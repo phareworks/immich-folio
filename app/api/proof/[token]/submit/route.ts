@@ -7,6 +7,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { isCrossOriginWrite } from '@/lib/originCheck';
 import { proofError, resolveProofAccess } from '@/lib/proofAccess';
 import { ProofError, submitSelection } from '@/lib/proofSessions';
 import { notifySubmitted } from '@/lib/proofWebhook';
@@ -20,6 +21,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
+  if (isCrossOriginWrite(request)) {
+    return proofError(403, 'Cross-origin request');
+  }
   const { token } = await params;
   const access = await resolveProofAccess(request, token, 'proof-submit', SUBMIT_RPM);
   if ('error' in access) return access.error;

@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConfig } from '@/lib/config';
 import { immich } from '@/lib/immich';
+import { isCrossOriginWrite } from '@/lib/originCheck';
 import { getClientIp } from '@/lib/rate-limit';
 import { proofError, resolveProofAccess } from '@/lib/proofAccess';
-import { recordUploadedAsset, uploadTargetsForSession } from '@/lib/proofSessions';
+import {
+  findSessionByToken,
+  isExpired,
+  recordUploadedAsset,
+  uploadTargetsForSession,
+} from '@/lib/proofSessions';
 import {
   MAX_PROOF_UPLOAD_BYTES,
   ProofUploadError,
@@ -14,13 +20,16 @@ import { encodeAssetId } from '@/lib/tokens';
 
 export const dynamic = 'force-dynamic';
 
-const UPLOAD_RPM = 360;
+const UPLOAD_RPM = 120;
 const MAX_MULTIPART_BYTES = MAX_PROOF_UPLOAD_BYTES + 256 * 1024;
-const MAX_CONCURRENT_PER_IP = 8;
-const MAX_CONCURRENT_GLOBAL = 16;
+const MAX_CONCURRENT_PER_IP = 3;
+const MAX_CONCURRENT_GLOBAL = 6;
+const UPLOAD_IDLE_TIMEOUT_MS = 20_000;
+const UPLOAD_TOTAL_TIMEOUT_MS = 120_000;
 
 const UPLOAD_SLOTS_KEY = Symbol.for('immich-folio.proof-upload-slots.v1');
 const PAYLOAD_TOO_LARGE = new Error('PAYLOAD_TOO_LARGE');
+const UPLOAD_TIMEOUT = new Error('UPLOAD_TIMEOUT');
 
 interface UploadSlotState {
   activeGlobal: number;
@@ -71,15 +80,51 @@ async function parseBoundedFormData(
 
   let seen = 0;
   let exceeded = false;
+  let timedOut = false;
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  let totalTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearTimers = () => {
+    if (idleTimer !== null) clearTimeout(idleTimer);
+    if (totalTimer !== null) clearTimeout(totalTimer);
+    idleTimer = null;
+    totalTimer = null;
+  };
+  let activeController: TransformStreamDefaultController<Uint8Array> | null = null;
+  const tripTimeout = () => {
+    timedOut = true;
+    clearTimers();
+    try {
+      activeController?.error(UPLOAD_TIMEOUT);
+    } catch {
+      // Stream already errored or closed.
+    }
+  };
+  const resetIdle = () => {
+    if (idleTimer !== null) clearTimeout(idleTimer);
+    idleTimer = setTimeout(tripTimeout, UPLOAD_IDLE_TIMEOUT_MS);
+    idleTimer.unref?.();
+  };
+  totalTimer = setTimeout(tripTimeout, UPLOAD_TOTAL_TIMEOUT_MS);
+  totalTimer.unref?.();
+
   const limiter = new TransformStream<Uint8Array, Uint8Array>({
+    start(controller) {
+      activeController = controller;
+      resetIdle();
+    },
     transform(chunk, controller) {
+      resetIdle();
       seen += chunk.byteLength;
       if (seen > MAX_MULTIPART_BYTES) {
         exceeded = true;
+        clearTimers();
         controller.error(PAYLOAD_TOO_LARGE);
         return;
       }
       controller.enqueue(chunk);
+    },
+    flush() {
+      clearTimers();
     },
   });
 
@@ -96,10 +141,15 @@ async function parseBoundedFormData(
     const formData = await boundedReq.formData();
     return { formData };
   } catch (err) {
+    if (timedOut || err === UPLOAD_TIMEOUT) {
+      return { error: proofError(408, 'Upload timed out.') };
+    }
     if (exceeded || err === PAYLOAD_TOO_LARGE) {
       return { error: proofError(413, 'File exceeds 100 MB limit.') };
     }
     return { error: proofError(400, 'Expected multipart/form-data upload.') };
+  } finally {
+    clearTimers();
   }
 }
 
@@ -113,6 +163,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
+  if (isCrossOriginWrite(request)) {
+    return proofError(403, 'Cross-origin request');
+  }
   const { token } = await params;
   const access = await resolveProofAccess(request, token, 'proof-upload', UPLOAD_RPM, {
     skipAlbum: true,
@@ -160,13 +213,28 @@ export async function POST(
     const rawLastMod = formData.get('lastModified');
     const parsedLastMod = typeof rawLastMod === 'string' ? Number(rawLastMod) : NaN;
     const rawUploaderName = formData.get('uploaderName');
-    const uploaderName =
-      typeof rawUploaderName === 'string' ? rawUploaderName.trim().slice(0, 40) : '';
-    const effectiveUploader =
-      uploaderName ||
-      (access.session.allowOpenGuests || (access.session.reviewers?.length ?? 0) > 0
+    const sanitizedName =
+      typeof rawUploaderName === 'string'
+        ? rawUploaderName
+            .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '')
+            .trim()
+            .slice(0, 40)
+        : '';
+    // Closed reviewer sessions bind attribution strictly to the signed cookie.
+    const effectiveUploader = access.session.allowOpenGuests
+      ? sanitizedName || access.reviewer
+      : (access.session.reviewers?.length ?? 0) > 0
         ? access.reviewer
-        : '');
+        : '';
+
+    // Re-check session status after reading the potentially large multipart body (TOCTOU).
+    const freshSession = await findSessionByToken(token);
+    if (!freshSession || isExpired(freshSession)) {
+      return proofError(404, 'Not found');
+    }
+    if (freshSession.submittedAt) {
+      return proofError(409, 'This proofing session is already submitted.');
+    }
 
     const result = await uploadFileViaShareLink({
       shareKey: target.shareKey,
@@ -178,7 +246,7 @@ export async function POST(
       lastModified: Number.isFinite(parsedLastMod) ? parsedLastMod : undefined,
     });
 
-    if (effectiveUploader) {
+    if (result.status === 'created' && effectiveUploader) {
       await recordUploadedAsset(token, result.assetId, effectiveUploader).catch(() => {});
     }
     immich.invalidateProofingAlbum(target.albumId);

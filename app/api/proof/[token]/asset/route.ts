@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isCrossOriginWrite } from '@/lib/originCheck';
 import { proofError, resolveProofAccess } from '@/lib/proofAccess';
 import {
   MAX_COMMENT_LENGTH,
@@ -51,6 +52,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
+  if (isCrossOriginWrite(request)) {
+    return proofError(403, 'Cross-origin request');
+  }
   const { token } = await params;
   const access = await resolveProofAccess(request, token, 'proof-asset', ASSET_PATCH_RPM);
   if ('error' in access) return access.error;

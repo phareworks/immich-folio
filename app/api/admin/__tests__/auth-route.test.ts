@@ -18,6 +18,9 @@ vi.mock('@/lib/env', async () => {
       get TRUSTED_PROXY_HOPS() {
         return state.hops;
       },
+      get TRUSTED_PROXY_HOPS_EXPLICIT() {
+        return true;
+      },
       get ADMIN_AUTH_HEADER() {
         return state.adminAuthHeader;
       },
