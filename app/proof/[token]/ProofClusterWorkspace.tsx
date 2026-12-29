@@ -1047,11 +1047,6 @@ function ProofClusterWorkspaceInner({
     setFlatLimit(FLAT_PAGE_SIZE);
   }, [session]);
 
-  const progressPct =
-    globalStats.total > 0
-      ? Math.min(100, Math.round((globalStats.inBook / globalStats.total) * 100))
-      : 0;
-
   return (
     <div className="proof-workspace">
       <div className="album-header">
@@ -1285,11 +1280,6 @@ function ProofClusterWorkspaceInner({
                     +{globalStats.voterCounts.length - 6}
                   </span>
                 )}
-              </div>
-            )}
-            {globalStats.inBook > 0 && (
-              <div className="proof-progress__track" aria-hidden="true">
-                <div className="proof-progress__fill" style={{ width: `${progressPct}%` }} />
               </div>
             )}
           </div>
