@@ -386,22 +386,22 @@ function ProofClusterWorkspaceInner({
       if (downloadCooldownRef.current !== null) window.clearTimeout(downloadCooldownRef.current);
     };
   }, []);
-  const startDownloadAll = useCallback(() => {
-    if (!session || downloadingAll) return;
-    setDownloadingAll(true);
-    const link = document.createElement('a');
-    link.href = `${session.archiveUrl}?scope=album`;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    if (downloadCooldownRef.current !== null) window.clearTimeout(downloadCooldownRef.current);
-    downloadCooldownRef.current = window.setTimeout(() => {
-      downloadCooldownRef.current = null;
-      setDownloadingAll(false);
-      void session.refreshSession();
-    }, 4500);
-  }, [session, downloadingAll]);
+  const startDownloadAll = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (!session || downloadingAll) {
+        e.preventDefault();
+        return;
+      }
+      setDownloadingAll(true);
+      if (downloadCooldownRef.current !== null) window.clearTimeout(downloadCooldownRef.current);
+      downloadCooldownRef.current = window.setTimeout(() => {
+        downloadCooldownRef.current = null;
+        setDownloadingAll(false);
+        void session.refreshSession();
+      }, 4500);
+    },
+    [session, downloadingAll],
+  );
   const guideStorageKey = `immich-folio:proof-guide-dismissed:${session?.token ?? 'default'}`;
   const [guideOpen, setGuideOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -1273,16 +1273,17 @@ function ProofClusterWorkspaceInner({
               session.download === 'album' &&
               images.length > 0 &&
               (session.downloadsRemaining === null || session.downloadsRemaining > 0) && (
-                <button
-                  type="button"
+                <a
+                  href={`${session.archiveUrl}?scope=album`}
+                  download
                   className="proof-download-trigger"
-                  disabled={downloadingAll}
+                  aria-disabled={downloadingAll || undefined}
                   aria-busy={downloadingAll || undefined}
                   onClick={startDownloadAll}
                 >
                   <IconDownload size={14} aria-hidden="true" />
                   {downloadingAll ? t.download.preparing : p.downloadAll}
-                </button>
+                </a>
               )}
             {!isCollect && session && !session.submitted && (
               <button

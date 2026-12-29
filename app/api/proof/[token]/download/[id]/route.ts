@@ -99,6 +99,7 @@ export async function GET(
     ),
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Accel-Buffering': 'no',
   };
   if (result.contentLength) headers['Content-Length'] = result.contentLength;
 

@@ -514,7 +514,9 @@ describe('Collect (event / shared upload) mode', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Download all photos (.zip)' })).toBeTruthy();
+    const downloadLink = screen.getByRole('link', { name: 'Download all photos (.zip)' });
+    expect(downloadLink.getAttribute('href')).toBe('/api/proof/collect-token/archive?scope=album');
+    expect(downloadLink.hasAttribute('download')).toBe(true);
     expect(screen.queryByRole('button', { name: /Toggle photo book vote/i })).toBeNull();
     const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
     expect(within(sourceGroup).getByRole('button', { name: /All sources/ })).toBeTruthy();

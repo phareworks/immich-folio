@@ -104,6 +104,7 @@ describe('archive concurrency cap', () => {
   it('gives the slot back when the archive is read to the end', async () => {
     const ip = freshIp();
     const res = await start(ip);
+    expect(res.headers.get('X-Accel-Buffering')).toBe('no');
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(bytes[0]).toBe(0x50); // 'P'
     await vi.waitFor(() => expect(__archivesInFlight(ip)).toBe(0));

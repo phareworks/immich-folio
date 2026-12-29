@@ -36,10 +36,11 @@ export function ArchiveDownloadButton({
     setPreparing(true);
     const link = document.createElement('a');
     link.href = href;
+    link.download = '';
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
-    link.remove();
+    window.setTimeout(() => link.remove(), 1000);
 
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
