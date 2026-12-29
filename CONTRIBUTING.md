@@ -9,6 +9,17 @@ Thanks for your interest in contributing! 🎉
 - **Pull requests** — see below
 - **Discussions** — [Ask questions or share ideas](https://github.com/phareworks/immich-folio/discussions)
 
+## Scope & non-goals
+
+Before putting work into a large architectural change, check existing issues/PRs
+or open a quick discussion first. In particular:
+
+- **No subpath (`BASE_PATH`) deployments** — Immich Folio is root/subdomain-only
+  by design (e.g. `photos.example.com`, not `example.com/gallery`), matching
+  Immich itself. Next.js bakes `basePath` in at build time (breaking prebuilt
+  GHCR images) and splits URL handling across components, `fetch()`, cookies,
+  and SEO routes in a way that is too fragile to maintain across the codebase.
+
 ## Branches
 
 **Open pull requests against `dev`, not `main`.**

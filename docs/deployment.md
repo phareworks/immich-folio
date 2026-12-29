@@ -322,6 +322,13 @@ Opening the app over plain HTTP, e.g. `http://server:7211` on a home network,
 works too: the cookies are then set without `Secure`, since a browser would
 discard them otherwise.
 
+Serve Immich Folio from the root of a domain or subdomain (such as
+`photos.example.com`), not from a subpath like `example.com/gallery`. Like
+Immich itself, Folio assumes `/` throughout — Next.js bakes `basePath` into
+client bundles at build time (so prebuilt Docker images cannot use it), and
+routing, `fetch()` calls, cookies, CDN URLs, and `robots.txt` do not support
+subpath prefixes.
+
 ## Reverse-Proxy Admin Authentication
 
 If you already protect `/admin` behind a reverse proxy, SSO portal, or identity
