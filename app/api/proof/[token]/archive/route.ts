@@ -9,6 +9,7 @@
  */
 
 import { NextRequest } from 'next/server';
+import { isCrossOriginNavigation, isCrossOriginWrite } from '@/lib/originCheck';
 import { resolveProofAccess } from '@/lib/proofAccess';
 import { claimDownload, ProofError } from '@/lib/proofSessions';
 import { readBodyCapped } from '@/lib/requestBody';
@@ -56,6 +57,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
+  if (isCrossOriginNavigation(request)) {
+    return refusal(request, 403, 'notAvailable');
+  }
   const { token } = await params;
   // One slot pool with the album archive route, taken before the first Immich
   // request and before the download is counted against the link's limit.
@@ -66,6 +70,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
+  if (isCrossOriginWrite(request)) {
+    return refusal(request, 403, 'notAvailable');
+  }
   const { token } = await params;
   return withArchiveSlot(request, (stream) => streamProofSelectionArchive(request, token, stream));
 }

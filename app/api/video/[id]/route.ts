@@ -119,7 +119,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // decodable forever, so an unpublished album or a revoked proofing link
   // would otherwise keep serving. Signed-in admins pass for previews.
   const published = await isPublishedAsset(assetId);
-  if (!published && !(await isAdminAuthenticated())) {
+  if (!published && !(await isAdminAuthenticated({ allowProxyHeader: false }))) {
     return NextResponse.json(
       { error: 'Not found' },
       { status: 404, headers: { 'Cache-Control': 'no-store' } },

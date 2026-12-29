@@ -24,7 +24,7 @@ export type Access = 'open' | 'draft' | 'locked';
 
 async function accessFor(page: PageRecord): Promise<Access> {
   const { draft, password } = page.parsed.frontmatter;
-  if (draft && !(await isAdminAuthenticated())) return 'draft';
+  if (draft && !(await isAdminAuthenticated({ allowProxyHeader: false }))) return 'draft';
   if (password) {
     const cookieStore = await cookies();
     if (!isAuthenticated(page.slug, (name) => cookieStore.get(name)?.value, 'page')) {

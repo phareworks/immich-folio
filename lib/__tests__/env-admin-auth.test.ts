@@ -91,6 +91,19 @@ describe('env ADMIN_AUTH_HEADER parsing', () => {
     const { env } = await loadEnvModule();
     expect(env.ADMIN_AUTH_HEADER).toBe('remote-user');
     expect(env.TRUSTED_PROXY_HOPS).toBe(1);
+    expect(env.TRUSTED_PROXY_HOPS_EXPLICIT).toBe(true);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps explicit TRUSTED_PROXY_HOPS=0 when legacy TRUSTED_PROXIES is present', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    process.env.TRUSTED_PROXY_HOPS = '0';
+    process.env.TRUSTED_PROXIES = '10.0.0.1';
+    process.env.ADMIN_AUTH_HEADER = 'Remote-User';
+
+    const { env } = await loadEnvModule();
+    expect(env.TRUSTED_PROXY_HOPS).toBe(0);
+    expect(env.TRUSTED_PROXY_HOPS_EXPLICIT).toBe(true);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('TRUSTED_PROXY_HOPS=0'));
   });
 });

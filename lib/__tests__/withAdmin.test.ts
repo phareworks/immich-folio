@@ -75,8 +75,28 @@ describe('admin write protection', () => {
     expect((await route(new Request(url, { method: 'POST' }))).status).toBe(200);
   });
 
-  it.each(['GET', 'HEAD'])('allows cross-site %s reads', async (method) => {
-    const request = new Request(url, { method, headers: { 'Sec-Fetch-Site': 'cross-site' } });
-    expect((await route(request)).status).toBe(200);
+  it.each(['GET', 'HEAD'])(
+    'allows cross-site %s reads with no-store and CORP headers',
+    async (method) => {
+      const request = new Request(url, { method, headers: { 'Sec-Fetch-Site': 'cross-site' } });
+      const response = await route(request);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
+    },
+  );
+
+  it('rejects Sec-Fetch-Site: none on writes and cross-origin Referer fallback', async () => {
+    const noneSite = new Request(url, {
+      method: 'POST',
+      headers: { 'Sec-Fetch-Site': 'none' },
+    });
+    expect((await route(noneSite)).status).toBe(403);
+
+    const badReferer = new Request(url, {
+      method: 'POST',
+      headers: { referer: 'https://evil.example/page' },
+    });
+    expect((await route(badReferer)).status).toBe(403);
   });
 });

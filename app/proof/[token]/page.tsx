@@ -116,7 +116,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
       session.uploadedBy?.[media[i].id] ?? merged.sourceByAssetId.get(media[i].id);
     const uploadedAt = session.uploadedAt?.[media[i].id] ?? media[i].createdAt;
     const downloadUrl =
-      session.download === 'album'
+      session.download === 'album' && downloadsRemaining(session) !== 0
         ? `/api/proof/${encodeURIComponent(session.token)}/download/${encodeURIComponent(item.id)}`
         : undefined;
     return {

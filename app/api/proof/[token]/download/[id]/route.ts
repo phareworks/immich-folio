@@ -12,6 +12,7 @@ import { contentDisposition, editedDownloadName } from '@/lib/downloadName';
 import { immich, ImmichUnavailableError } from '@/lib/immich';
 import { scrubLocationStream } from '@/lib/locationScrub';
 import { resolveProofAccess } from '@/lib/proofAccess';
+import { downloadsRemaining } from '@/lib/proofSessions';
 import { decodeAssetId } from '@/lib/tokens';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,12 @@ export async function GET(
   if ('error' in access) return access.error;
 
   if (access.session.download === 'none') return notFound();
+  if (downloadsRemaining(access.session) === 0) {
+    return NextResponse.json(
+      { error: 'Download limit reached' },
+      { status: 403, headers: NO_STORE },
+    );
+  }
 
   const assetId = decodeAssetId(assetToken);
   if (!assetId) return notFound();

@@ -85,7 +85,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // decodable forever, so an unpublished album or a revoked proofing link
   // would otherwise keep serving. Signed-in admins pass for previews.
   const published = await isPublishedAsset(assetId);
-  if (!published && !(await isAdminAuthenticated())) {
+  if (!published && !(await isAdminAuthenticated({ allowProxyHeader: false }))) {
     return NextResponse.json(
       { error: 'Not found' },
       { status: 404, headers: { 'Cache-Control': 'no-store' } },
@@ -195,6 +195,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   if (canDiskCache && diskKey) {
+    // Guard against `?e=` cache-thrashing DoS (arbitrary base36 markers causing
+    // endless misses and LRU eviction): rate-limit uncached edit-marker misses
+    // per IP and cap disk writes per asset.
+    if (edit !== null) {
+      const editMissRl = checkRateLimit(`image-edit-miss:${ip}`, 30);
+      if (!editMissRl.success) {
+        return NextResponse.json(
+          { error: 'Too many requests' },
+          {
+            status: 429,
+            headers: {
+              'Retry-After': String(retryAfterSeconds(editMissRl.resetAt)),
+              'Cache-Control': 'no-store',
+            },
+          },
+        );
+      }
+      const allowEditWrite = checkRateLimit(`disk-edit:${assetId}`, 3).success;
+      if (!allowEditWrite) {
+        headers['X-Folio-Cache'] = 'BYPASS';
+        return new NextResponse(result.stream, { headers });
+      }
+    }
     headers['X-Folio-Cache'] = 'MISS';
     const bodyStream = diskImageCache.teeAndStore(diskKey, size, result.stream, contentType);
     return new NextResponse(bodyStream, { headers });

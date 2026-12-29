@@ -364,4 +364,22 @@ describe('reverse-proxy admin authentication (ADMIN_AUTH_HEADER)', () => {
       passwordEnabled: false,
     });
   });
+
+  it('rejects duplicate/appended headers containing commas or control characters', async () => {
+    delete process.env.__TEST_ADMIN_PASSWORD;
+    process.env.__TEST_ADMIN_AUTH_HEADER = 'remote-user';
+    process.env.__TEST_TRUSTED_PROXY_HOPS = '1';
+
+    const { getProxyAdminUser, isAdminAuthenticated } = await loadAuth();
+
+    // Fetch joins duplicate empty headers as ", " which used to trim to truthy ",".
+    expect(getProxyAdminUser(new Headers({ 'remote-user': ', ' }))).toBeNull();
+    expect(getProxyAdminUser(new Headers({ 'remote-user': 'attacker, ' }))).toBeNull();
+    expect(getProxyAdminUser(new Headers({ 'remote-user': 'alice\x01' }))).toBeNull();
+
+    headerState.headers = new Headers({ 'remote-user': 'alice@example.com' });
+    // Public routes pass allowProxyHeader: false so ForwardAuth only on /admin cannot be bypassed.
+    expect(await isAdminAuthenticated({ allowProxyHeader: false })).toBe(false);
+    expect(await isAdminAuthenticated()).toBe(true);
+  });
 });
