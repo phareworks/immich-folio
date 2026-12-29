@@ -1143,6 +1143,11 @@
   gap: 6px;
 }
 
+body:has(.proof-upload-backdrop) .scroll-to-top {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .proof-upload-backdrop {
   position: fixed;
   inset: 0;
@@ -1539,10 +1544,53 @@
 }
 
 .proof-upload-footer {
+  position: sticky;
+  bottom: -22px;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  margin: 0 -22px -22px;
+  padding: 12px 22px 22px;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border-subtle);
+  z-index: 2;
+}
+
+.proof-upload-dropzone__dedupe {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.proof-upload-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.proof-upload-recent__label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.proof-upload-recent__strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.proof-upload-recent__thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
 }
 
 .proof-upload-done-btn {
@@ -1805,6 +1853,9 @@
 
   .proof-upload-footer {
     flex-direction: column;
+    bottom: calc(-18px - env(safe-area-inset-bottom));
+    margin: 0 -16px calc(-18px - env(safe-area-inset-bottom));
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
   }
 
   .proof-upload-done-btn,

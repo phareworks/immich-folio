@@ -395,6 +395,10 @@ export const it: Dictionary = {
       'Le tue foto e i tuoi video vengono aggiunti direttamente a questo album.',
     collectEmptyTitle: 'Ancora nessuna foto',
     collectEmptyText: 'Sii il primo a condividere foto e video di questo evento.',
+    uploadDuplicateHint:
+      'Le foto selezionate due volte vengono rilevate e saltate automaticamente.',
+    uploadNetworkError: 'Connessione interrotta — riprova',
+    uploadRecentLabel: (n: number) => `Caricate di recente (${n})`,
     uploadedBy: (name: string) => `Caricata da ${name}`,
     sourceFilterLabel: 'Filtra per origine',
     filterSourceAll: 'Tutte le origini',

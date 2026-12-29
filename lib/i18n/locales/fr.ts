@@ -398,6 +398,10 @@ export const fr: Dictionary = {
     collectUploadSubtitle: 'Vos photos et vidéos sont ajoutées directement à cet album partagé.',
     collectEmptyTitle: 'Aucune photo pour le moment',
     collectEmptyText: 'Soyez le premier à partager des photos et vidéos de cet événement.',
+    uploadDuplicateHint:
+      'Les photos sélectionnées deux fois sont détectées et ignorées automatiquement.',
+    uploadNetworkError: 'Connexion interrompue — réessayez',
+    uploadRecentLabel: (n: number) => `Ajouts récents (${n})`,
     uploadedBy: (name: string) => `Ajoutée par ${name}`,
     sourceFilterLabel: 'Filtrer par source',
     filterSourceAll: 'Toutes les sources',
