@@ -139,7 +139,7 @@ describe('ProofSessionControls', () => {
     fireEvent.click(screen.getByText('Review & submit'));
     expect(screen.getByText('2 downloads left')).toBeTruthy();
 
-    const downloadBtn = screen.getByRole('button', { name: 'Download all photos (.zip)' });
+    const downloadBtn = screen.getByRole('button', { name: 'All as ZIP' });
     fireEvent.click(downloadBtn);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     // Preparing state disables both buttons and does NOT decrement before server confirms.

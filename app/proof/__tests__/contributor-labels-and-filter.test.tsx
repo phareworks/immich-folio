@@ -514,7 +514,7 @@ describe('Collect (event / shared upload) mode', () => {
       />,
     );
 
-    const downloadLink = screen.getByRole('link', { name: 'Download all photos (.zip)' });
+    const downloadLink = screen.getByRole('link', { name: 'All as ZIP' });
     expect(downloadLink.getAttribute('href')).toBe('/api/proof/collect-token/archive?scope=album');
     expect(downloadLink.hasAttribute('download')).toBe(true);
     expect(screen.queryByRole('button', { name: /Toggle photo book vote/i })).toBeNull();
@@ -699,7 +699,7 @@ describe('Collect (event / shared upload) mode', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select photos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save photos' }));
     fireEvent.click(screen.getByRole('button', { name: 'View photo 1' }));
     expect(screen.getByText('1 selected')).toBeTruthy();
 
@@ -797,11 +797,11 @@ describe('Collect (event / shared upload) mode', () => {
     expect(document.querySelector('.proof-session-intro')).toBeNull();
 
     // Download-all link is visible initially, hidden while select mode is open, and restored on Done.
-    expect(screen.getByRole('link', { name: 'Download all photos (.zip)' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Select photos' }));
-    expect(screen.queryByRole('link', { name: 'Download all photos (.zip)' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'All as ZIP' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save photos' }));
+    expect(screen.queryByRole('link', { name: 'All as ZIP' })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: 'Done' })[0]);
-    expect(screen.getByRole('link', { name: 'Download all photos (.zip)' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All as ZIP' })).toBeTruthy();
 
     // Before entering Doha, Clood and Hide videos are present.
     const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });

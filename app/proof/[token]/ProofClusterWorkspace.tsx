@@ -1495,6 +1495,7 @@ function ProofClusterWorkspaceInner({
                       else setSelectMode(true);
                     }}
                   >
+                    {!selectMode && <IconDownload size={14} aria-hidden="true" />}
                     {selectMode ? p.selectDone : p.selectPhotos}
                   </button>
                   {!selectMode && (

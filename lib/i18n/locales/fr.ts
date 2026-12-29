@@ -284,7 +284,7 @@ export const fr: Dictionary = {
     expiredTitle: 'Ce lien a expiré',
     expiredText: 'Demandez un nouveau lien à votre photographe.',
     downloadSelection: 'Télécharger la sélection (.zip)',
-    downloadAll: 'Télécharger toutes les photos (.zip)',
+    downloadAll: 'Tout en ZIP',
     downloadsLeft: (n: number) =>
       `${plural(n, 'téléchargement restant', 'téléchargements restants')}`,
     retrySave: 'Réessayer l’enregistrement',
@@ -411,7 +411,7 @@ export const fr: Dictionary = {
     newUploadsPill: 'Nouveaux',
     newUploadsBadge: 'Nouveau',
     newUploadsDismiss: 'Fermer l’avis des nouveaux ajouts',
-    selectPhotos: 'Sélectionner',
+    selectPhotos: 'Enregistrer des photos',
     selectDone: 'Terminé',
     selectDay: 'Choisir le jour',
     selectNew: 'Choisir nouveaux',
