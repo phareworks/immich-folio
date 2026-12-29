@@ -346,30 +346,41 @@ body:has(.proof-workspace) {
   color: var(--text-primary);
 }
 
+.proof-workspace .album-header__title {
+  hyphens: none;
+}
+
 .proof-view-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  gap: 20px;
+  padding: 0;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
 }
 
 .proof-view-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
+  padding: 8px 2px;
+  margin-bottom: -1px;
   min-height: 36px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .proof-view-tab:hover {
@@ -377,8 +388,140 @@ body:has(.proof-workspace) {
 }
 
 .proof-view-tab[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: transparent;
+  color: var(--text-primary);
+  border-bottom-color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* ── Stage Drill-Down Bar & Overflow Menu (Apple Photos style) ───────────── */
+
+.proof-stage-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.proof-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 6px 6px 6px 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: color var(--transition-fast);
+}
+
+.proof-back-link:hover {
+  color: var(--text-primary);
+}
+
+.proof-stage-nav__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.proof-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.proof-stage-head__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.proof-more-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.proof-more-trigger {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.proof-more-trigger:hover,
+.proof-more-trigger[aria-expanded='true'] {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+
+.proof-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.proof-more-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.proof-more-menu__item:hover {
+  background: var(--bg-card-hover);
+}
+
+.proof-more-menu__item[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .proof-progress {
@@ -1128,25 +1271,26 @@ body:has(.proof-workspace) {
   align-items: center;
   gap: 6px;
   min-height: 36px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-card));
-  color: var(--text-primary);
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: var(--font-sans);
   font-size: 0.82rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   transition:
+    filter var(--transition-fast),
     background var(--transition-fast),
     color var(--transition-fast),
     border-color var(--transition-fast);
 }
 
 .proof-upload-trigger:hover {
-  background: var(--accent);
-  color: var(--on-accent);
+  filter: brightness(1.08);
 }
 
 .proof-download-trigger {
@@ -1841,34 +1985,13 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
   }
 
   .proof-workspace .album-header {
-    margin-bottom: 10px;
-    gap: 4px;
-  }
-
-  .proof-workspace--in-stage .album-header {
-    display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
     margin-bottom: 8px;
-  }
-
-  .proof-workspace--in-stage .album-header__title {
-    font-size: 0.92rem;
-    letter-spacing: 0.04em;
-    color: var(--text-secondary);
-  }
-
-  .proof-workspace--in-stage .album-header__meta {
-    margin: 0;
-    white-space: nowrap;
-    flex-shrink: 0;
+    gap: 2px;
   }
 
   .proof-workspace .album-header__title {
-    font-size: 1.45rem;
-    line-height: 1.15;
+    font-size: 1.3rem;
+    line-height: 1.2;
   }
 
   .proof-workspace .album-header__description {
@@ -1911,26 +2034,49 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
     gap: 6px;
   }
 
+  .proof-workspace--collect .proof-toolbar__identity {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .proof-workspace--collect .proof-toolbar__identity .proof-upload-trigger {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
   .proof-reviewer-pill,
   .proof-switch-btn,
   .proof-upload-trigger,
   .proof-select-trigger,
   .proof-download-trigger {
+    min-height: 34px;
+    padding: 5px 12px;
+    font-size: 0.78rem;
+  }
+
+  .proof-upload-trigger--compact,
+  .proof-select-trigger--compact {
     min-height: 32px;
-    padding: 4px 10px;
+    padding: 5px 10px;
     font-size: 0.76rem;
+  }
+
+  .proof-more-trigger {
+    width: 32px;
+    height: 32px;
   }
 
   .proof-view-tabs {
     width: 100%;
+    gap: 18px;
   }
 
   .proof-view-tab {
-    flex: 1;
-    justify-content: center;
+    flex: 0 0 auto;
+    justify-content: flex-start;
     min-height: 34px;
-    padding: 5px 10px;
-    font-size: 0.78rem;
+    padding: 6px 2px;
+    font-size: 0.8rem;
   }
 
   .proof-progress {
@@ -1944,14 +2090,26 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
   }
 
   .proof-filters-top {
-    flex-wrap: wrap;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
     gap: 6px;
     padding-bottom: 6px;
   }
 
+  .proof-filters-top::-webkit-scrollbar {
+    display: none;
+  }
+
   .proof-filters-top:last-child {
     padding-bottom: 0;
+  }
+
+  .proof-filters--source {
+    flex-wrap: nowrap;
+    overflow-x: visible;
+    flex-shrink: 0;
   }
 
   .proof-filters {
@@ -1980,8 +2138,17 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
     gap: 8px;
   }
 
+  .proof-stage-bar__actions {
+    display: none;
+  }
+
   .proof-stage-bar__title {
-    font-size: 1.25rem;
+    font-size: 1.35rem;
+    line-height: 1.15;
+  }
+
+  .proof-stage-bar__dates {
+    font-size: 0.76rem;
   }
 
   .proof-back-btn {
@@ -1996,6 +2163,20 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
 
   .proof-day-groups {
     padding: 0;
+    gap: 18px;
+  }
+
+  .proof-day-group__header {
+    padding: 8px 0 6px;
+  }
+
+  .proof-day-group__heading {
+    font-size: 1rem;
+  }
+
+  .proof-photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .proof-stages-grid {

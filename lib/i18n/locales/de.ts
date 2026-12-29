@@ -346,7 +346,7 @@ export const de: Dictionary = {
     commentsToggle: 'Notizen',
     prevShort: 'Zurück',
     nextShort: 'Vor',
-    uploadButton: 'Eigene Fotos hinzufügen',
+    uploadButton: 'Fotos hochladen',
     uploadTitle: 'Fotos & Videos beisteuern',
     uploadSubtitle:
       'Landet sicher in einem eigenen Sammel-Album — das Hauptalbum bleibt komplett unberührt.',
@@ -411,6 +411,9 @@ export const de: Dictionary = {
     newUploadsDismiss: 'Hinweis zu neuen Uploads schließen',
     selectPhotos: 'Fotos sichern',
     selectDone: 'Fertig',
+    uploadShort: 'Hochladen',
+    saveShort: 'Sichern',
+    moreActions: 'Weitere Aktionen',
     selectDay: 'Tag auswählen',
     selectNew: 'Neue auswählen',
     selectClear: 'Aufheben',

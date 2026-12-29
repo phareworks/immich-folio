@@ -19,10 +19,12 @@ import {
   IconBook,
   IconCheck,
   IconChevronDown,
+  IconChevronLeft,
   IconChevronUp,
   IconDownload,
   IconGrid,
   IconMessageSquare,
+  IconMoreHorizontal,
   IconPencil,
   IconUpload,
   IconUsers,
@@ -443,6 +445,8 @@ function ProofClusterWorkspaceInner({
   } | null>(null);
   const [readyShareFiles, setReadyShareFiles] = useState<File[] | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const saveAbortRef = useRef<AbortController | null>(null);
   const canSaveToPhotos = useSyncExternalStore(subscribeNothing, getCanSaveToPhotos, () => false);
   const canSelectForSave =
@@ -457,6 +461,21 @@ function ProofClusterWorkspaceInner({
       saveAbortRef.current?.abort();
     };
   }, []);
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!moreMenuRef.current?.contains(e.target as Node)) setMoreMenuOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreMenuOpen]);
   const exitSelectMode = useCallback(() => {
     saveAbortRef.current?.abort();
     saveAbortRef.current = null;
@@ -465,6 +484,7 @@ function ProofClusterWorkspaceInner({
     setSavingBatchProgress(null);
     setReadyShareFiles(null);
     setSaveError(null);
+    setMoreMenuOpen(false);
   }, []);
   const toggleSaveSelection = useCallback((assetId: string) => {
     setSelectedForSave((prev) => {
@@ -662,6 +682,7 @@ function ProofClusterWorkspaceInner({
       setCollapsedGroups(new Set());
       setActivatedGroups(new Set());
       setActiveDayKey(null);
+      setMoreMenuOpen(false);
       const url = new URL(window.location.href);
       url.searchParams.set('stage', stageId);
       url.searchParams.delete('photo');
@@ -677,6 +698,7 @@ function ProofClusterWorkspaceInner({
     setCollapsedGroups(new Set());
     setActivatedGroups(new Set());
     setActiveDayKey(null);
+    setMoreMenuOpen(false);
     const url = new URL(window.location.href);
     url.searchParams.delete('stage');
     url.searchParams.delete('photo');
@@ -1198,7 +1220,7 @@ function ProofClusterWorkspaceInner({
   }, [activeDayKey, dayJumpItems]);
 
   useEffect(() => {
-    if (viewMode !== 'clusters' || !activeStageId || dayJumpItems.length <= 1) return;
+    if (viewMode !== 'clusters' || !activeStageId || dayJumpItems.length < 3) return;
     const container = dayGroupsRef.current;
     if (!container || typeof IntersectionObserver === 'undefined') return;
 
@@ -1333,43 +1355,108 @@ function ProofClusterWorkspaceInner({
   const showSessionIntro = !isInStage && (showGreeting || showIntroText || Boolean(validUntil));
   const showSourceFilters = hasContributors && sourceOptions.length > 1;
   const showHideVideos = hasVideos && (scopeVideoCount > 0 || hideVideos);
+  const showZipInMenu = isCollect && canSelectForSave && !selectMode;
+  const showAllPhotosInMenu = isInStage && showClusteringControls;
+  const hasMoreMenu = showZipInMenu || showAllPhotosInMenu;
+  const canUpload = Boolean(session && !session.submitted && session.uploadTargets.length > 0);
+  const workspaceClassName = [
+    'proof-workspace',
+    isCollect ? 'proof-workspace--collect' : '',
+    isInStage ? 'proof-workspace--in-stage' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const renderMoreMenu = () => {
+    if (!hasMoreMenu) return null;
+    return (
+      <div className="proof-more-wrap" ref={moreMenuRef}>
+        <button
+          type="button"
+          className="proof-more-trigger"
+          aria-label={p.moreActions}
+          aria-haspopup="menu"
+          aria-expanded={moreMenuOpen}
+          onClick={() => setMoreMenuOpen((prev) => !prev)}
+        >
+          <IconMoreHorizontal size={16} aria-hidden="true" />
+        </button>
+        {moreMenuOpen && (
+          <div className="proof-more-menu" role="menu" aria-label={p.moreActions}>
+            {showZipInMenu && session && (
+              <a
+                href={`${session.archiveUrl}?scope=album`}
+                download
+                role="menuitem"
+                className="proof-more-menu__item"
+                aria-disabled={downloadingAll || undefined}
+                aria-busy={downloadingAll || undefined}
+                onClick={(e) => {
+                  setMoreMenuOpen(false);
+                  startDownloadAll(e);
+                }}
+              >
+                <IconDownload size={14} aria-hidden="true" />
+                <span>{downloadingAll ? t.download.preparing : p.downloadAll}</span>
+              </a>
+            )}
+            {showAllPhotosInMenu && (
+              <button
+                type="button"
+                role="menuitem"
+                className="proof-more-menu__item"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setViewMode('flat');
+                  closeStage();
+                }}
+              >
+                <IconGrid size={14} aria-hidden="true" />
+                <span>{p.allPhotosView}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div className={isInStage ? 'proof-workspace proof-workspace--in-stage' : 'proof-workspace'}>
-      <div className="album-header">
-        <div className="album-header__main">
-          <h1 className="album-header__title">{albumName}</h1>
-          {!isInStage && albumDescription && (
-            <p className="album-header__description">{albumDescription}</p>
-          )}
-          {showSessionIntro && (
-            <div className="proof-session-intro">
-              {showGreeting && (
-                <p className="proof-session-intro__greeting">
-                  {isCollect ? p.collectGreeting(clientName) : p.greeting(clientName)}
-                </p>
-              )}
-              {showIntroText && (
-                <p className="proof-session-intro__text">
-                  {isCollect
-                    ? p.collectIntro
-                    : session?.submitted
-                      ? p.locked
-                      : p.introCollaborative}
-                </p>
-              )}
-              {validUntil && (
-                <p className="proof-session-intro__meta">{p.validUntil(validUntil)}</p>
-              )}
-            </div>
-          )}
+    <div className={workspaceClassName}>
+      {!isInStage && (
+        <div className="album-header">
+          <div className="album-header__main">
+            <h1 className="album-header__title">{albumName}</h1>
+            {albumDescription && <p className="album-header__description">{albumDescription}</p>}
+            {showSessionIntro && (
+              <div className="proof-session-intro">
+                {showGreeting && (
+                  <p className="proof-session-intro__greeting">
+                    {isCollect ? p.collectGreeting(clientName) : p.greeting(clientName)}
+                  </p>
+                )}
+                {showIntroText && (
+                  <p className="proof-session-intro__text">
+                    {isCollect
+                      ? p.collectIntro
+                      : session?.submitted
+                        ? p.locked
+                        : p.introCollaborative}
+                  </p>
+                )}
+                {validUntil && (
+                  <p className="proof-session-intro__meta">{p.validUntil(validUntil)}</p>
+                )}
+              </div>
+            )}
+          </div>
+          <p className="album-header__meta">
+            <span className="album-header__meta-count">
+              {t.common.photos(mediaScopedImages.length)}
+            </span>
+          </p>
         </div>
-        <p className="album-header__meta">
-          <span className="album-header__meta-count">
-            {t.common.photos(mediaScopedImages.length)}
-          </span>
-        </p>
-      </div>
+      )}
 
       <div className="proof-toolbar">
         {uploadNotice && (
@@ -1451,46 +1538,158 @@ function ProofClusterWorkspaceInner({
             </div>
           </div>
         )}
-        <div className="proof-toolbar__top">
-          <div className="proof-toolbar__identity">
-            {session?.collaborative && session.activeReviewer && (
-              <>
-                <span className="proof-reviewer-pill">
-                  <IconUsers size={14} aria-hidden="true" />
-                  {isCollect
-                    ? p.collectJoinedAs(session.activeReviewer)
-                    : p.reviewingAs(session.activeReviewer)}
+        {isInStage && activeStage ? (
+          <>
+            <div className="proof-stage-nav">
+              <button
+                ref={stageBackBtnRef}
+                type="button"
+                className="proof-back-link"
+                aria-label={p.backToStages}
+                onClick={closeStage}
+              >
+                <IconChevronLeft size={16} aria-hidden="true" />
+                <span>{p.stagesView}</span>
+              </button>
+              <div className="proof-stage-nav__actions">
+                {canUpload && (
+                  <button
+                    type="button"
+                    className="proof-upload-trigger proof-upload-trigger--compact"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setUploadOpen(true);
+                    }}
+                  >
+                    <IconUpload size={14} aria-hidden="true" />
+                    <span>{p.uploadShort}</span>
+                  </button>
+                )}
+                {canSelectForSave && (
+                  <button
+                    type="button"
+                    className="proof-select-trigger proof-select-trigger--compact"
+                    aria-pressed={selectMode}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      if (selectMode) exitSelectMode();
+                      else setSelectMode(true);
+                    }}
+                  >
+                    {!selectMode && <IconDownload size={14} aria-hidden="true" />}
+                    <span>{selectMode ? p.selectDone : p.saveShort}</span>
+                  </button>
+                )}
+                {renderMoreMenu()}
+              </div>
+            </div>
+            {!isCollect &&
+              ((session?.collaborative && session.activeReviewer) ||
+                (session && !session.submitted)) && (
+                <div className="proof-toolbar__identity">
+                  {session?.collaborative && session.activeReviewer && (
+                    <>
+                      <span className="proof-reviewer-pill">
+                        <IconUsers size={14} aria-hidden="true" />
+                        {p.reviewingAs(session.activeReviewer)}
+                      </span>
+                      <button
+                        type="button"
+                        className="proof-switch-btn"
+                        onClick={() => void session.switchReviewer()}
+                      >
+                        {p.switchReviewer}
+                      </button>
+                    </>
+                  )}
+                  {session && !session.submitted && (
+                    <button
+                      type="button"
+                      className="proof-guide-toggle"
+                      aria-expanded={guideOpen}
+                      onClick={toggleGuide}
+                    >
+                      {p.guideToggle}
+                    </button>
+                  )}
+                </div>
+              )}
+            <div className="proof-stage-head">
+              <div className="proof-stage-head__text">
+                <h2 className="proof-stage-bar__title">{stageName(activeStage)}</h2>
+                <span className="proof-stage-bar__dates">
+                  {[
+                    activeStage.country,
+                    formatDateSpan(activeStage.startDate, activeStage.endDate, t.dateLocale),
+                    t.common.photos(activeStageLinearAssets.length),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
+              </div>
+              {activeStageGroups.length > 1 && (
+                <div className="proof-stage-bar__actions">
+                  <button
+                    type="button"
+                    className="proof-back-btn"
+                    disabled={collapsedGroups.size === 0}
+                    onClick={() => setCollapsedGroups(new Set())}
+                  >
+                    {p.expandAllDays}
+                  </button>
+                  <button
+                    type="button"
+                    className="proof-back-btn"
+                    disabled={collapsedGroups.size >= activeStageGroups.length}
+                    onClick={() => setCollapsedGroups(new Set(activeStageGroups.map((g) => g.id)))}
+                  >
+                    {p.collapseAllDays}
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="proof-toolbar__top">
+            <div className="proof-toolbar__identity">
+              {session?.collaborative && session.activeReviewer && (
+                <>
+                  <span className="proof-reviewer-pill">
+                    <IconUsers size={14} aria-hidden="true" />
+                    {isCollect
+                      ? p.collectJoinedAs(session.activeReviewer)
+                      : p.reviewingAs(session.activeReviewer)}
+                  </span>
+                  <button
+                    type="button"
+                    className="proof-switch-btn"
+                    onClick={() => void session.switchReviewer()}
+                  >
+                    {p.switchReviewer}
+                  </button>
+                </>
+              )}
+              {canUpload && (
                 <button
                   type="button"
-                  className="proof-switch-btn"
-                  onClick={() => void session.switchReviewer()}
+                  className="proof-upload-trigger"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setUploadOpen(true);
+                  }}
                 >
-                  {p.switchReviewer}
+                  <IconUpload size={14} aria-hidden="true" />
+                  {p.uploadButton}
                 </button>
-              </>
-            )}
-            {session && !session.submitted && session.uploadTargets.length > 0 && (
-              <button
-                type="button"
-                className="proof-upload-trigger"
-                onClick={() => setUploadOpen(true)}
-              >
-                <IconUpload size={14} aria-hidden="true" />
-                {p.uploadButton}
-              </button>
-            )}
-            {isCollect &&
-              session &&
-              session.download === 'album' &&
-              images.length > 0 &&
-              (session.downloadsRemaining === null || session.downloadsRemaining > 0) && (
+              )}
+              {canSelectForSave && (
                 <>
                   <button
                     type="button"
                     className="proof-select-trigger"
                     aria-pressed={selectMode}
                     onClick={() => {
+                      setMoreMenuOpen(false);
                       if (selectMode) exitSelectMode();
                       else setSelectMode(true);
                     }}
@@ -1498,61 +1697,50 @@ function ProofClusterWorkspaceInner({
                     {!selectMode && <IconDownload size={14} aria-hidden="true" />}
                     {selectMode ? p.selectDone : p.selectPhotos}
                   </button>
-                  {!selectMode && (
-                    <a
-                      href={`${session.archiveUrl}?scope=album`}
-                      download
-                      className="proof-download-trigger"
-                      aria-disabled={downloadingAll || undefined}
-                      aria-busy={downloadingAll || undefined}
-                      onClick={startDownloadAll}
-                    >
-                      <IconDownload size={14} aria-hidden="true" />
-                      {downloadingAll ? t.download.preparing : p.downloadAll}
-                    </a>
-                  )}
+                  {renderMoreMenu()}
                 </>
               )}
-            {!isCollect && session && !session.submitted && (
-              <button
-                type="button"
-                className="proof-guide-toggle"
-                aria-expanded={guideOpen}
-                onClick={toggleGuide}
-              >
-                {p.guideToggle}
-              </button>
+              {!isCollect && session && !session.submitted && (
+                <button
+                  type="button"
+                  className="proof-guide-toggle"
+                  aria-expanded={guideOpen}
+                  onClick={toggleGuide}
+                >
+                  {p.guideToggle}
+                </button>
+              )}
+            </div>
+
+            {showClusteringControls && (
+              <div className="proof-view-tabs" role="group" aria-label={p.viewModeLabel}>
+                <button
+                  type="button"
+                  className="proof-view-tab"
+                  aria-pressed={viewMode === 'clusters' && !activeStage}
+                  onClick={() => {
+                    setViewMode('clusters');
+                    if (activeStage) closeStage();
+                  }}
+                >
+                  <IconGrid size={14} aria-hidden="true" />
+                  {p.stagesView}
+                </button>
+                <button
+                  type="button"
+                  className="proof-view-tab"
+                  aria-pressed={viewMode === 'flat'}
+                  onClick={() => {
+                    setViewMode('flat');
+                    if (activeStage) closeStage();
+                  }}
+                >
+                  {p.allPhotosView}
+                </button>
+              </div>
             )}
           </div>
-
-          {showClusteringControls && (
-            <div className="proof-view-tabs" role="group" aria-label={p.viewModeLabel}>
-              <button
-                type="button"
-                className="proof-view-tab"
-                aria-pressed={viewMode === 'clusters' && !activeStage}
-                onClick={() => {
-                  setViewMode('clusters');
-                  if (activeStage) closeStage();
-                }}
-              >
-                <IconGrid size={14} aria-hidden="true" />
-                {p.stagesView}
-              </button>
-              <button
-                type="button"
-                className="proof-view-tab"
-                aria-pressed={viewMode === 'flat'}
-                onClick={() => {
-                  setViewMode('flat');
-                  if (activeStage) closeStage();
-                }}
-              >
-                {p.allPhotosView}
-              </button>
-            </div>
-          )}
-        </div>
+        )}
 
         {!isCollect && guideOpen && session && !session.submitted && (
           <section className="proof-guide" aria-label={p.guideTitle}>
@@ -1865,52 +2053,7 @@ function ProofClusterWorkspaceInner({
       {/* Active Stage View — mounts ONLY the active stage's expanded Level-2 sub-groups */}
       {viewMode === 'clusters' && activeStage && (
         <>
-          <div className="proof-stage-bar">
-            <div className="proof-stage-bar__left">
-              <button
-                ref={stageBackBtnRef}
-                type="button"
-                className="proof-back-btn"
-                onClick={closeStage}
-              >
-                &larr; {p.backToStages}
-              </button>
-              <div>
-                <h2 className="proof-stage-bar__title">{stageName(activeStage)}</h2>
-                <span className="proof-stage-bar__dates">
-                  {[
-                    activeStage.country,
-                    formatDateSpan(activeStage.startDate, activeStage.endDate, t.dateLocale),
-                    t.common.photos(activeStageLinearAssets.length),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </div>
-            </div>
-            {activeStageGroups.length > 1 && (
-              <div className="proof-stage-bar__actions">
-                <button
-                  type="button"
-                  className="proof-back-btn"
-                  disabled={collapsedGroups.size === 0}
-                  onClick={() => setCollapsedGroups(new Set())}
-                >
-                  {p.expandAllDays}
-                </button>
-                <button
-                  type="button"
-                  className="proof-back-btn"
-                  disabled={collapsedGroups.size >= activeStageGroups.length}
-                  onClick={() => setCollapsedGroups(new Set(activeStageGroups.map((g) => g.id)))}
-                >
-                  {p.collapseAllDays}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {dayJumpItems.length > 1 && (
+          {dayJumpItems.length >= 3 && (
             <nav className="proof-day-nav" aria-label={stageName(activeStage)}>
               <div className="proof-day-nav__inner">
                 {dayJumpItems.map((item) => {

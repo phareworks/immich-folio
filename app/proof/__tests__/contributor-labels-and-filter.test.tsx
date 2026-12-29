@@ -514,7 +514,8 @@ describe('Collect (event / shared upload) mode', () => {
       />,
     );
 
-    const downloadLink = screen.getByRole('link', { name: 'All as ZIP' });
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const downloadLink = screen.getByRole('menuitem', { name: 'All as ZIP' });
     expect(downloadLink.getAttribute('href')).toBe('/api/proof/collect-token/archive?scope=album');
     expect(downloadLink.hasAttribute('download')).toBe(true);
     expect(screen.queryByRole('button', { name: /Toggle photo book vote/i })).toBeNull();
@@ -796,21 +797,32 @@ describe('Collect (event / shared upload) mode', () => {
     expect(screen.queryByText(/Shared album:/i)).toBeNull();
     expect(document.querySelector('.proof-session-intro')).toBeNull();
 
-    // Download-all link is visible initially, hidden while select mode is open, and restored on Done.
-    expect(screen.getByRole('link', { name: 'All as ZIP' })).toBeTruthy();
+    // Overflow menu exposes All as ZIP initially, hides while select mode is open, and returns on Done.
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'All as ZIP' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save photos' }));
-    expect(screen.queryByRole('link', { name: 'All as ZIP' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: 'Done' })[0]);
-    expect(screen.getByRole('link', { name: 'All as ZIP' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'All as ZIP' })).toBeTruthy();
 
     // Before entering Doha, Clood and Hide videos are present.
     const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
     expect(within(sourceGroup).getByRole('button', { name: /Clood\s*1/ })).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Hide videos/ })).toBeTruthy();
 
-    // Inside Doha (only primary a1 + Julia a2, no Clood, no videos), zero-count filters disappear.
+    // Inside Doha (only primary a1 + Julia a2, no Clood, no videos):
+    // outer .album-header is removed, stage drill-down bar takes over, zero-count filters & day nav (< 3 days) disappear.
     fireEvent.click(screen.getByRole('button', { name: 'Doha' }));
     expect(document.querySelector('.proof-workspace--in-stage')).not.toBeNull();
+    expect(document.querySelector('.album-header')).toBeNull();
+    expect(document.querySelector('.proof-day-nav')).toBeNull();
+    expect(screen.getByRole('button', { name: 'All stages' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'All as ZIP' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'All photos' })).toBeTruthy();
     const stageSourceGroup = screen.getByRole('group', { name: 'Filter by source' });
     expect(within(stageSourceGroup).getByRole('button', { name: /All sources\s*2/ })).toBeTruthy();
     expect(within(stageSourceGroup).getByRole('button', { name: /Main album\s*1/ })).toBeTruthy();
