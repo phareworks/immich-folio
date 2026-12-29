@@ -11,6 +11,7 @@ import {
   IconCheck,
   IconChevronDown,
   IconChevronUp,
+  IconDownload,
   IconGrid,
   IconMessageSquare,
   IconPencil,
@@ -108,6 +109,7 @@ interface ProofTileProps {
   commentCount: number;
   submitted: boolean;
   showVoteBtn: boolean;
+  hideCurationBadges?: boolean;
   onOpenAsset: (assetId: string) => void;
   onToggleVote: (assetId: string) => void;
 }
@@ -125,6 +127,7 @@ const ProofTile = memo(function ProofTile({
   commentCount,
   submitted,
   showVoteBtn,
+  hideCurationBadges = false,
   onOpenAsset,
   onToggleVote,
 }: ProofTileProps) {
@@ -167,60 +170,66 @@ const ProofTile = memo(function ProofTile({
         )}
       </button>
 
-      <div className="proof-tile__overlay-top">
-        <div className="proof-tile__badges">
-          {agreed ? (
-            <span
-              className="proof-tile__badge proof-tile__badge--agreed"
-              title={reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}
-            >
-              <IconCheck size={11} aria-hidden="true" />
-              <span className="sr-only">
-                {reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}:{' '}
+      {(!hideCurationBadges || showVoteBtn) && (
+        <div className="proof-tile__overlay-top">
+          <div className="proof-tile__badges">
+            {!hideCurationBadges &&
+              (agreed ? (
+                <span
+                  className="proof-tile__badge proof-tile__badge--agreed"
+                  title={reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}
+                >
+                  <IconCheck size={11} aria-hidden="true" />
+                  <span className="sr-only">
+                    {reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}:{' '}
+                  </span>
+                  {voters.length}/{reviewerCount}
+                </span>
+              ) : collaborative && voters.length >= 2 ? (
+                <span
+                  className="proof-tile__badge proof-tile__badge--popular"
+                  title={p.filterPopular}
+                >
+                  <IconUsers size={11} aria-hidden="true" />
+                  <span className="sr-only">{p.filterPopular}: </span>
+                  {voters.length}
+                </span>
+              ) : null)}
+            {!hideCurationBadges && needsEdit && (
+              <span className="proof-tile__badge proof-tile__badge--edit" title={p.needsEditShort}>
+                <IconPencil size={11} aria-hidden="true" />
+                <span className="sr-only">{p.filterNeedsEdit}</span>
               </span>
-              {voters.length}/{reviewerCount}
-            </span>
-          ) : collaborative && voters.length >= 2 ? (
-            <span className="proof-tile__badge proof-tile__badge--popular" title={p.filterPopular}>
-              <IconUsers size={11} aria-hidden="true" />
-              <span className="sr-only">{p.filterPopular}: </span>
-              {voters.length}
-            </span>
-          ) : null}
-          {needsEdit && (
-            <span className="proof-tile__badge proof-tile__badge--edit" title={p.needsEditShort}>
-              <IconPencil size={11} aria-hidden="true" />
-              <span className="sr-only">{p.filterNeedsEdit}</span>
-            </span>
-          )}
-          {commentCount > 0 && (
-            <span className="proof-tile__badge" title={p.commentsTitle}>
-              <IconMessageSquare size={11} aria-hidden="true" />
-              <span className="sr-only">{p.commentsTitle}: </span>
-              {commentCount}
-            </span>
+            )}
+            {!hideCurationBadges && commentCount > 0 && (
+              <span className="proof-tile__badge" title={p.commentsTitle}>
+                <IconMessageSquare size={11} aria-hidden="true" />
+                <span className="sr-only">{p.commentsTitle}: </span>
+                {commentCount}
+              </span>
+            )}
+          </div>
+
+          {showVoteBtn && (
+            <button
+              type="button"
+              className="proof-tile__vote-btn"
+              aria-pressed={hasVote}
+              disabled={submitted}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleVote(asset.id);
+              }}
+              aria-label={p.bookVoteToggle}
+              title={p.bookVoteToggle}
+            >
+              <IconBook size={16} aria-hidden="true" />
+            </button>
           )}
         </div>
+      )}
 
-        {showVoteBtn && (
-          <button
-            type="button"
-            className="proof-tile__vote-btn"
-            aria-pressed={hasVote}
-            disabled={submitted}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleVote(asset.id);
-            }}
-            aria-label={p.bookVoteToggle}
-            title={p.bookVoteToggle}
-          >
-            <IconBook size={16} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-
-      {collaborative && voters.length > 0 && (
+      {!hideCurationBadges && collaborative && voters.length > 0 && (
         <div className="proof-tile__voters">
           <span className="sr-only">{p.votedBy(voters.join(', '))}</span>
           {voters.slice(0, 3).map((name) => (
@@ -257,6 +266,7 @@ function DayPhotoGrid({
   lightboxOffset,
   eager,
   session,
+  isCollect,
   onOpenAsset,
   onToggleVote,
 }: {
@@ -264,6 +274,7 @@ function DayPhotoGrid({
   lightboxOffset: number;
   eager: boolean;
   session: ProofSessionContextValue | undefined;
+  isCollect: boolean;
   onOpenAsset: (assetId: string) => void;
   onToggleVote: (assetId: string) => void;
 }) {
@@ -325,7 +336,8 @@ function DayPhotoGrid({
             needsEdit={session ? session.isNeedsEdit(item.id) : false}
             commentCount={session ? session.getComments(item.id).length : 0}
             submitted={session ? session.submitted : false}
-            showVoteBtn={Boolean(session)}
+            showVoteBtn={!isCollect && Boolean(session)}
+            hideCurationBadges={isCollect}
             onOpenAsset={onOpenAsset}
             onToggleVote={onToggleVote}
           />
@@ -354,10 +366,34 @@ function ProofClusterWorkspaceInner({
   const p = t.proofSession;
   const proofing = useProofing();
   const session = proofing?.session;
+  const isCollect = session?.mode === 'collect';
   const router = useRouter();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadNotice, setUploadNotice] = useState<ProofUploadSummary | null>(null);
   const [isRefreshingUpload, startRefreshTransition] = useTransition();
+  const [downloadingAll, setDownloadingAll] = useState(false);
+  const downloadCooldownRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (downloadCooldownRef.current !== null) window.clearTimeout(downloadCooldownRef.current);
+    };
+  }, []);
+  const startDownloadAll = useCallback(() => {
+    if (!session || downloadingAll) return;
+    setDownloadingAll(true);
+    const link = document.createElement('a');
+    link.href = `${session.archiveUrl}?scope=album`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    if (downloadCooldownRef.current !== null) window.clearTimeout(downloadCooldownRef.current);
+    downloadCooldownRef.current = window.setTimeout(() => {
+      downloadCooldownRef.current = null;
+      setDownloadingAll(false);
+      void session.refreshSession();
+    }, 4500);
+  }, [session, downloadingAll]);
   const guideStorageKey = `immich-folio:proof-guide-dismissed:${session?.token ?? 'default'}`;
   const [guideOpen, setGuideOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -1005,9 +1041,11 @@ function ProofClusterWorkspaceInner({
           <h1 className="album-header__title">{albumName}</h1>
           {albumDescription && <p className="album-header__description">{albumDescription}</p>}
           <div className="proof-session-intro">
-            <p className="proof-session-intro__greeting">{p.greeting(clientName)}</p>
+            <p className="proof-session-intro__greeting">
+              {isCollect ? p.collectGreeting(clientName) : p.greeting(clientName)}
+            </p>
             <p className="proof-session-intro__text">
-              {session?.submitted ? p.locked : p.introCollaborative}
+              {isCollect ? p.collectIntro : session?.submitted ? p.locked : p.introCollaborative}
             </p>
             {validUntil && <p className="proof-session-intro__meta">{p.validUntil(validUntil)}</p>}
           </div>
@@ -1071,7 +1109,9 @@ function ProofClusterWorkspaceInner({
               <>
                 <span className="proof-reviewer-pill">
                   <IconUsers size={14} aria-hidden="true" />
-                  {p.reviewingAs(session.activeReviewer)}
+                  {isCollect
+                    ? p.collectJoinedAs(session.activeReviewer)
+                    : p.reviewingAs(session.activeReviewer)}
                 </span>
                 <button
                   type="button"
@@ -1092,7 +1132,23 @@ function ProofClusterWorkspaceInner({
                 {p.uploadButton}
               </button>
             )}
-            {session && !session.submitted && (
+            {isCollect &&
+              session &&
+              session.download === 'album' &&
+              images.length > 0 &&
+              (session.downloadsRemaining === null || session.downloadsRemaining > 0) && (
+                <button
+                  type="button"
+                  className="proof-download-trigger"
+                  disabled={downloadingAll}
+                  aria-busy={downloadingAll || undefined}
+                  onClick={startDownloadAll}
+                >
+                  <IconDownload size={14} aria-hidden="true" />
+                  {downloadingAll ? t.download.preparing : p.downloadAll}
+                </button>
+              )}
+            {!isCollect && session && !session.submitted && (
               <button
                 type="button"
                 className="proof-guide-toggle"
@@ -1133,7 +1189,7 @@ function ProofClusterWorkspaceInner({
           )}
         </div>
 
-        {guideOpen && session && !session.submitted && (
+        {!isCollect && guideOpen && session && !session.submitted && (
           <section className="proof-guide" aria-label={p.guideTitle}>
             <div className="proof-guide__head">
               <strong>{p.guideTitle}</strong>
@@ -1167,55 +1223,59 @@ function ProofClusterWorkspaceInner({
           </section>
         )}
 
-        <div className="proof-progress">
-          <div className="proof-progress__stats">
-            <span className="proof-progress__stat">
-              <strong>{globalStats.inBook}</strong> / {globalStats.total} {p.statInBookLabel}
-            </span>
-            {session?.collaborative && globalStats.myPicks > 0 && (
+        {!isCollect && (
+          <div className="proof-progress">
+            <div className="proof-progress__stats">
               <span className="proof-progress__stat">
-                <strong>{globalStats.myPicks}</strong> {p.statMyPicksLabel}
+                <strong>{globalStats.inBook}</strong> / {globalStats.total} {p.statInBookLabel}
               </span>
+              {session?.collaborative && globalStats.myPicks > 0 && (
+                <span className="proof-progress__stat">
+                  <strong>{globalStats.myPicks}</strong> {p.statMyPicksLabel}
+                </span>
+              )}
+              {session?.collaborative &&
+                !session.allowOpenGuests &&
+                session.reviewers.length >= 2 && (
+                  <span className="proof-progress__stat">
+                    <strong>{globalStats.agreed}</strong>{' '}
+                    {session.reviewers.length === 2 ? p.statAgreedLabel : p.statAllAgreedLabel}
+                  </span>
+                )}
+              {session?.collaborative &&
+                (session.allowOpenGuests || session.reviewers.length >= 3) &&
+                globalStats.popular > 0 && (
+                  <span className="proof-progress__stat">
+                    <strong>{globalStats.popular}</strong> {p.statPopularLabel}
+                  </span>
+                )}
+              {globalStats.needsEdit > 0 && (
+                <span className="proof-progress__stat">
+                  <strong>{globalStats.needsEdit}</strong> {p.statNeedsEditLabel}
+                </span>
+              )}
+            </div>
+            {session?.collaborative && globalStats.voterCounts.length > 0 && (
+              <div className="proof-progress__voters">
+                {globalStats.voterCounts.slice(0, 6).map((v) => (
+                  <span key={v.name} className="proof-progress__voter">
+                    {v.name}: {v.count}
+                  </span>
+                ))}
+                {globalStats.voterCounts.length > 6 && (
+                  <span className="proof-progress__voter">
+                    +{globalStats.voterCounts.length - 6}
+                  </span>
+                )}
+              </div>
             )}
-            {session?.collaborative &&
-              !session.allowOpenGuests &&
-              session.reviewers.length >= 2 && (
-                <span className="proof-progress__stat">
-                  <strong>{globalStats.agreed}</strong>{' '}
-                  {session.reviewers.length === 2 ? p.statAgreedLabel : p.statAllAgreedLabel}
-                </span>
-              )}
-            {session?.collaborative &&
-              (session.allowOpenGuests || session.reviewers.length >= 3) &&
-              globalStats.popular > 0 && (
-                <span className="proof-progress__stat">
-                  <strong>{globalStats.popular}</strong> {p.statPopularLabel}
-                </span>
-              )}
-            {globalStats.needsEdit > 0 && (
-              <span className="proof-progress__stat">
-                <strong>{globalStats.needsEdit}</strong> {p.statNeedsEditLabel}
-              </span>
+            {globalStats.inBook > 0 && (
+              <div className="proof-progress__track" aria-hidden="true">
+                <div className="proof-progress__fill" style={{ width: `${progressPct}%` }} />
+              </div>
             )}
           </div>
-          {session?.collaborative && globalStats.voterCounts.length > 0 && (
-            <div className="proof-progress__voters">
-              {globalStats.voterCounts.slice(0, 6).map((v) => (
-                <span key={v.name} className="proof-progress__voter">
-                  {v.name}: {v.count}
-                </span>
-              ))}
-              {globalStats.voterCounts.length > 6 && (
-                <span className="proof-progress__voter">+{globalStats.voterCounts.length - 6}</span>
-              )}
-            </div>
-          )}
-          {globalStats.inBook > 0 && (
-            <div className="proof-progress__track" aria-hidden="true">
-              <div className="proof-progress__fill" style={{ width: `${progressPct}%` }} />
-            </div>
-          )}
-        </div>
+        )}
 
         {(hasContributors || hasVideos) && (
           <div className="proof-filters-top">
@@ -1262,24 +1322,26 @@ function ProofClusterWorkspaceInner({
           </div>
         )}
 
-        <div className="proof-filters" role="group" aria-label={p.filterGroupLabel}>
-          {filterOptions.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              className="proof-filter-pill"
-              aria-pressed={activeFilter === opt.id}
-              onClick={() => {
-                session?.setFilter(opt.id);
-                setCollapsedGroups(new Set());
-                setFlatLimit(FLAT_PAGE_SIZE);
-              }}
-            >
-              <span>{opt.label}</span>
-              <span className="proof-filter-pill__count">{opt.count}</span>
-            </button>
-          ))}
-        </div>
+        {!isCollect && (
+          <div className="proof-filters" role="group" aria-label={p.filterGroupLabel}>
+            {filterOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="proof-filter-pill"
+                aria-pressed={activeFilter === opt.id}
+                onClick={() => {
+                  session?.setFilter(opt.id);
+                  setCollapsedGroups(new Set());
+                  setFlatLimit(FLAT_PAGE_SIZE);
+                }}
+              >
+                <span>{opt.label}</span>
+                <span className="proof-filter-pill__count">{opt.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Cluster Overview Landing View */}
@@ -1287,12 +1349,35 @@ function ProofClusterWorkspaceInner({
         <>
           {visibleClusters.length === 0 ? (
             <div className="empty-state" role="status">
-              <p className="empty-state__text">{p.filterNoMatches}</p>
-              <div className="empty-state__actions">
-                <button type="button" className="empty-state__button" onClick={resetAllFilters}>
-                  {p.filterAll}
-                </button>
-              </div>
+              {images.length === 0 ? (
+                <>
+                  <p className="empty-state__title">
+                    {isCollect ? p.collectEmptyTitle : p.filterNoMatches}
+                  </p>
+                  {isCollect && <p className="empty-state__text">{p.collectEmptyText}</p>}
+                  {session && !session.submitted && session.uploadTargets.length > 0 && (
+                    <div className="empty-state__actions">
+                      <button
+                        type="button"
+                        className="empty-state__button"
+                        onClick={() => setUploadOpen(true)}
+                      >
+                        <IconUpload size={15} aria-hidden="true" />
+                        {p.uploadButton}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="empty-state__text">{p.filterNoMatches}</p>
+                  <div className="empty-state__actions">
+                    <button type="button" className="empty-state__button" onClick={resetAllFilters}>
+                      {p.filterAll}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <div className="proof-stages-grid">
@@ -1371,16 +1456,23 @@ function ProofClusterWorkspaceInner({
                           {[cluster.country, dates].filter(Boolean).join(' · ')}
                         </p>
                       )}
-                      <div className="proof-stage-card__track" aria-hidden="true">
-                        <div className="proof-stage-card__fill" style={{ width: `${stagePct}%` }} />
-                      </div>
-                      <div className="proof-stage-card__badges">
-                        <span>{p.statInBook(stageBook)}</span>
-                        {session?.collaborative && stageAgreed > 0 && (
-                          <span>· {p.statAgreed(stageAgreed)}</span>
-                        )}
-                        {stageNeedsEdit > 0 && <span>· {p.statNeedsEdit(stageNeedsEdit)}</span>}
-                      </div>
+                      {!isCollect && (
+                        <>
+                          <div className="proof-stage-card__track" aria-hidden="true">
+                            <div
+                              className="proof-stage-card__fill"
+                              style={{ width: `${stagePct}%` }}
+                            />
+                          </div>
+                          <div className="proof-stage-card__badges">
+                            <span>{p.statInBook(stageBook)}</span>
+                            {session?.collaborative && stageAgreed > 0 && (
+                              <span>· {p.statAgreed(stageAgreed)}</span>
+                            )}
+                            {stageNeedsEdit > 0 && <span>· {p.statNeedsEdit(stageNeedsEdit)}</span>}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </article>
                 );
@@ -1492,11 +1584,13 @@ function ProofClusterWorkspaceInner({
                   }
                 }
                 const statParts = [t.common.photos(group.items.length)];
-                if (groupBook > 0) statParts.push(p.statInBook(groupBook));
-                if (session?.collaborative && groupAgreed > 0) {
-                  statParts.push(p.statAgreed(groupAgreed));
+                if (!isCollect) {
+                  if (groupBook > 0) statParts.push(p.statInBook(groupBook));
+                  if (session?.collaborative && groupAgreed > 0) {
+                    statParts.push(p.statAgreed(groupAgreed));
+                  }
+                  if (groupNeedsEdit > 0) statParts.push(p.statNeedsEdit(groupNeedsEdit));
                 }
-                if (groupNeedsEdit > 0) statParts.push(p.statNeedsEdit(groupNeedsEdit));
 
                 return (
                   <section
@@ -1555,6 +1649,7 @@ function ProofClusterWorkspaceInner({
                             groupIndex === 0 || hasActiveFilter || activatedGroups.has(group.id)
                           }
                           session={session}
+                          isCollect={isCollect}
                           onOpenAsset={handleOpenStageAsset}
                           onToggleVote={handleToggleVote}
                         />
@@ -1573,12 +1668,35 @@ function ProofClusterWorkspaceInner({
         <div className="proof-day-groups">
           {flatFilteredAssets.length === 0 ? (
             <div className="empty-state" role="status">
-              <p className="empty-state__text">{p.filterNoMatches}</p>
-              <div className="empty-state__actions">
-                <button type="button" className="empty-state__button" onClick={resetAllFilters}>
-                  {p.filterAll}
-                </button>
-              </div>
+              {images.length === 0 ? (
+                <>
+                  <p className="empty-state__title">
+                    {isCollect ? p.collectEmptyTitle : p.filterNoMatches}
+                  </p>
+                  {isCollect && <p className="empty-state__text">{p.collectEmptyText}</p>}
+                  {session && !session.submitted && session.uploadTargets.length > 0 && (
+                    <div className="empty-state__actions">
+                      <button
+                        type="button"
+                        className="empty-state__button"
+                        onClick={() => setUploadOpen(true)}
+                      >
+                        <IconUpload size={15} aria-hidden="true" />
+                        {p.uploadButton}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="empty-state__text">{p.filterNoMatches}</p>
+                  <div className="empty-state__actions">
+                    <button type="button" className="empty-state__button" onClick={resetAllFilters}>
+                      {p.filterAll}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <>
@@ -1597,7 +1715,8 @@ function ProofClusterWorkspaceInner({
                     needsEdit={session ? session.isNeedsEdit(item.id) : false}
                     commentCount={session ? session.getComments(item.id).length : 0}
                     submitted={session ? session.submitted : false}
-                    showVoteBtn={Boolean(session)}
+                    showVoteBtn={!isCollect && Boolean(session)}
+                    hideCurationBadges={isCollect}
                     onOpenAsset={handleOpenFlatAsset}
                     onToggleVote={handleToggleVote}
                   />
@@ -1629,6 +1748,7 @@ function ProofClusterWorkspaceInner({
           uploadTargets={session.uploadTargets}
           activeReviewer={session.activeReviewer}
           allowOpenGuests={session.allowOpenGuests}
+          mode={session.mode}
           onBatchComplete={() => {
             startRefreshTransition(() => {
               router.refresh();

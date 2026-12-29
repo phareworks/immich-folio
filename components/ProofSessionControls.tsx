@@ -66,7 +66,7 @@ export function ProofSessionControls({
     };
   }, []);
 
-  if (!proofing?.session) return null;
+  if (!proofing?.session || proofing.session.mode === 'collect') return null;
   const { session, isFilterActive, setIsFilterActive, getSelectedTokens } = proofing;
   const selectedTokens = getSelectedTokens();
   const count = selectedTokens.length;

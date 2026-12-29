@@ -197,6 +197,14 @@ const GATED: { name: string; call: () => Promise<Response> }[] = [
       ),
   },
   {
+    name: 'GET /api/proof/[token]/download/[id]',
+    call: async () =>
+      (await import('../proof/[token]/download/[id]/route')).GET(
+        request('/api/proof/tok/download/asset') as never,
+        { params: Promise.resolve({ token: 'tok', id: 'asset' }) } as never,
+      ),
+  },
+  {
     name: 'GET /api/proof/[token]/state',
     call: async () =>
       (await import('../proof/[token]/state/route')).GET(

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { encodeProofBitmask, decodeProofBitmask } from '@/lib/proofing';
-import type { ProofClientUploadTarget, ProofComment } from '@/lib/proofSessions';
+import type { ProofClientUploadTarget, ProofComment, ProofSessionMode } from '@/lib/proofSessions';
 import { useDictionary } from './I18nProvider';
 import { ProofingContext } from './useProofing';
 
@@ -31,6 +31,8 @@ export interface ProofSessionInit {
   downloadsRemaining: number | null;
   /** Enable atomic PATCH /asset mutations & background sync polling. */
   useAtomic?: boolean;
+  /** Session purpose (`proofing` when omitted). */
+  mode?: ProofSessionMode;
   /** True when the session has configured collaborative reviewers or open guests. */
   collaborative?: boolean;
   /** True when guests can enter their own free-text name (event / wedding mode). */
@@ -74,6 +76,8 @@ export interface ProofSessionState {
   archiveUrl: string;
   token: string;
   uploadTargets: ProofClientUploadTarget[];
+  /** Session purpose (`proofing` or `collect`). */
+  mode: ProofSessionMode;
   /** Collaborative & extended curation fields */
   collaborative: boolean;
   allowOpenGuests: boolean;
@@ -933,6 +937,7 @@ export function ProofingProvider({
             countDownload,
             archiveUrl: `/api/proof/${encodeURIComponent(sessionInit.token)}/archive`,
             token: sessionInit.token,
+            mode: sessionInit.mode ?? 'proofing',
             uploadTargets: sessionInit.uploadTargets ?? [],
             collaborative,
             allowOpenGuests: Boolean(sessionInit.allowOpenGuests),

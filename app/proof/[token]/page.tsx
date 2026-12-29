@@ -89,6 +89,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
       <ProofReviewerGate
         token={session.token}
         clientName={session.clientName}
+        mode={session.mode ?? 'proofing'}
         reviewers={session.reviewers ?? []}
         hasPassword={Boolean(session.passwordHash)}
         allowOpenGuests={Boolean(session.allowOpenGuests)}
@@ -113,10 +114,15 @@ export default async function ProofPage({ params }: ProofPageProps) {
   ).map((item, i) => {
     const contributor =
       session.uploadedBy?.[media[i].id] ?? merged.sourceByAssetId.get(media[i].id);
+    const downloadUrl =
+      session.download === 'album'
+        ? `/api/proof/${encodeURIComponent(session.token)}/download/${encodeURIComponent(item.id)}`
+        : undefined;
     return {
       ...item,
       thumbUrl: imageUrl(media[i], 'thumbnail'),
       ...(contributor ? { contributor } : {}),
+      ...(downloadUrl ? { downloadUrl } : {}),
     };
   });
 
@@ -184,6 +190,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
         download: session.download,
         downloadsRemaining: downloadsRemaining(session),
         useAtomic: true,
+        mode: session.mode ?? 'proofing',
         collaborative: isCollaborative(session),
         allowOpenGuests: Boolean(session.allowOpenGuests),
         allowSubmit: isSubmitAllowed(session),

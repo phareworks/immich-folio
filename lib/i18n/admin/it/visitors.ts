@@ -86,6 +86,14 @@ export const visitors: AdminDictionary['visitors'] = {
       presetEvent: 'Evento / foto ospiti',
       allowOpenGuests: 'Consenti agli ospiti di inserire il proprio nome (senza lista fissa)',
       allowSubmit: 'Consenti agli ospiti di inviare e bloccare la selezione',
+      collectShareLabel: 'Link condiviso album caricamenti',
+      collectShareHint:
+        'Incolla un link condiviso Immich con “Consenti caricamento”. Gli ospiti caricano direttamente in questo album.',
+      collectChangeAlbum: 'Cambia',
+      collectTitleLabel: 'Titolo dell’evento',
+      collectTitlePlaceholder: 'es. Capodanno 2026',
+      collectGuestUploadsDisabled:
+        'I caricamenti ospiti sono disattivati in Impostazioni → Generale. Abilitali per creare un album condiviso.',
       pin: 'PIN / password di accesso (facoltativo)',
       pinPlaceholder: 'Min. 4 caratteri…',
       clustering: 'Raggruppamento tappe',
@@ -114,6 +122,9 @@ export const visitors: AdminDictionary['visitors'] = {
         `Guardate e condividete le foto dell’evento qui:\n${url}\n\nCaricate direttamente le vostre foto:\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Copia:',
+      collectModeBadge: 'Raccolta',
+      manage: 'Gestisci',
+      collectPhotoCount: (n: number | null) => (n === null ? 'Foto' : `${n} foto`),
       open: 'Apri',
       selection: 'Selezione',
       lightroomTitle:

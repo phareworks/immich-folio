@@ -84,6 +84,14 @@ export const visitors: AdminDictionary['visitors'] = {
       presetEvent: 'Evenement / gastuploads',
       allowOpenGuests: 'Gasten mogen hun eigen naam invullen (geen vaste lijst)',
       allowSubmit: 'Gasten mogen de selectie indienen en vergrendelen',
+      collectShareLabel: 'Gedeelde upload-albumlink',
+      collectShareHint:
+        'Plak één gedeelde Immich-link met “Uploaden toestaan”. Gasten uploaden direct naar dit album zonder apart selectiealbum.',
+      collectChangeAlbum: 'Wijzigen',
+      collectTitleLabel: 'Titel van het event',
+      collectTitlePlaceholder: 'bijv. Oud & Nieuw 2026',
+      collectGuestUploadsDisabled:
+        'Gastuploads staan uit in Instellingen → Algemeen. Zet ze daar aan om een verzamelalbum te maken.',
       pin: 'Toegangscode / wachtwoord (optioneel)',
       pinPlaceholder: 'Min. 4 tekens…',
       clustering: 'Reisclustering',
@@ -112,6 +120,10 @@ export const visitors: AdminDictionary['visitors'] = {
         `Bekijk en deel de evenementfoto’s hier:\n${url}\n\nUpload direct je eigen foto’s:\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Kopiëren:',
+      collectModeBadge: 'Verzamelalbum',
+      manage: 'Beheren',
+      collectPhotoCount: (n: number | null) =>
+        n === null ? 'Foto’s' : `${n} ${n === 1 ? 'foto' : 'foto’s'}`,
       open: 'Openen',
       selection: 'Selectie',
       lightroomTitle:

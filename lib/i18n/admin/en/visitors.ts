@@ -82,6 +82,14 @@ export const visitors = {
       presetEvent: 'Event / guest uploads',
       allowOpenGuests: 'Allow guests to enter their own name (no fixed list needed)',
       allowSubmit: 'Allow guests to submit and lock the selection',
+      collectShareLabel: 'Shared upload album link',
+      collectShareHint:
+        'Paste one Immich Shared Link with “Allow upload” enabled. Guests upload straight into this album — no separate selection album needed.',
+      collectChangeAlbum: 'Change',
+      collectTitleLabel: 'Event title',
+      collectTitlePlaceholder: 'e.g. New Year Trip 2026',
+      collectGuestUploadsDisabled:
+        'Guest uploads are turned off in Settings → General. Enable them there to create a shared upload link.',
       pin: 'Access PIN / password (optional)',
       pinPlaceholder: 'Min. 4 characters…',
       clustering: 'Trip clustering',
@@ -104,6 +112,10 @@ export const visitors = {
       copyInvite: 'Copy invite',
       openGuestsBadge: 'Open guests',
       noSubmitBadge: 'Open gathering',
+      collectModeBadge: 'Collection',
+      manage: 'Manage',
+      collectPhotoCount: (n: number | null) =>
+        n === null ? 'Photos' : `${n} ${n === 1 ? 'photo' : 'photos'}`,
       inviteSelectionText: (url: string) =>
         `You can pick your favourite photos together here:\n${url}\n\nChoose your name and tap the book icon on the photos you want — everything saves automatically.`,
       inviteEventText: (url: string, uploadUrl: string) =>

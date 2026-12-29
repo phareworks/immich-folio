@@ -48,7 +48,10 @@ export const POST = withAdmin(async (request: NextRequest) => {
     );
   }
 
-  if (parsed.data.contributorAlbums?.some((c) => c.albumId === parsed.data.albumId)) {
+  if (
+    parsed.data.mode !== 'collect' &&
+    parsed.data.contributorAlbums?.some((c) => c.albumId === parsed.data.albumId)
+  ) {
     return NextResponse.json(
       { error: 'Contributor upload album must be separate from the primary album.' },
       { status: 400 },

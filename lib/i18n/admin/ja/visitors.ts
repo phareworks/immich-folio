@@ -76,6 +76,14 @@ export const visitors = {
       presetEvent: 'イベント / ゲスト投稿',
       allowOpenGuests: 'ゲストが自由に名前を入力可能にする（固定リスト不要）',
       allowSubmit: 'ゲストが選択を送信してロック可能にする',
+      collectShareLabel: '共有アップロードアルバムのリンク',
+      collectShareHint:
+        '「アップロードを許可」が有効な Immich 共有リンクを1つ貼り付けてください。ゲストはこのアルバムに直接アップロードできます。',
+      collectChangeAlbum: '変更',
+      collectTitleLabel: 'イベント名',
+      collectTitlePlaceholder: '例：年越し旅行 2026',
+      collectGuestUploadsDisabled:
+        'ゲストアップロードは設定 → 一般で無効になっています。有効にしてから作成してください。',
       pin: 'アクセス PIN / パスワード（任意）',
       pinPlaceholder: '4文字以上…',
       clustering: '旅の区間グループ化',
@@ -101,6 +109,9 @@ export const visitors = {
       inviteEventText: (url: string, uploadUrl: string) =>
         `イベントの写真はこちらから閲覧・共有できます:\n${url}\n\n自分の写真を直接アップロード:\n${uploadUrl}`,
       copyPrompt: 'コピー:',
+      collectModeBadge: '収集アルバム',
+      manage: '管理',
+      collectPhotoCount: (n: number | null) => (n === null ? '写真' : `写真 ${n}枚`),
       open: '開く',
       selection: '選択結果',
       lightroomTitle:

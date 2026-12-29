@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useDictionary } from '@/components/I18nProvider';
 import { IconCheck, IconClock, IconUpload, IconX } from '@/components/Icons';
 import { useModalDialog } from '@/hooks/useModalDialog';
-import type { ProofClientUploadTarget } from '@/lib/proofSessions';
+import type { ProofClientUploadTarget, ProofSessionMode } from '@/lib/proofSessions';
 
 export interface ProofUploadSummary {
   created: number;
@@ -60,6 +60,7 @@ export function ProofUploadDrawer({
   uploadTargets,
   activeReviewer,
   allowOpenGuests = false,
+  mode = 'proofing',
   onBatchComplete,
   onUploadedAny,
 }: {
@@ -69,6 +70,7 @@ export function ProofUploadDrawer({
   uploadTargets: ProofClientUploadTarget[];
   activeReviewer: string;
   allowOpenGuests?: boolean;
+  mode?: ProofSessionMode;
   onBatchComplete?: (summary: ProofUploadSummary) => void;
   onUploadedAny: (summary: ProofUploadSummary) => void;
 }) {
@@ -324,7 +326,9 @@ export function ProofUploadDrawer({
             <h2 id="proof-upload-title" className="proof-upload-title">
               {p.uploadTitle}
             </h2>
-            <p className="proof-upload-subtitle">{p.uploadSubtitle}</p>
+            <p className="proof-upload-subtitle">
+              {mode === 'collect' ? p.collectUploadSubtitle : p.uploadSubtitle}
+            </p>
           </div>
           <button
             type="button"

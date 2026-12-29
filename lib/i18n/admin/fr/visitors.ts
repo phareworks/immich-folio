@@ -89,6 +89,14 @@ export const visitors: AdminDictionary['visitors'] = {
       presetEvent: 'Événement / envois invités',
       allowOpenGuests: 'Autoriser les invités à saisir leur nom (sans liste fixe)',
       allowSubmit: 'Autoriser les invités à soumettre et verrouiller la sélection',
+      collectShareLabel: 'Lien partagé de l’album de dépôt',
+      collectShareHint:
+        'Collez un lien partagé Immich avec « Autoriser le téléversement ». Les invités envoient directement leurs photos dans cet album.',
+      collectChangeAlbum: 'Modifier',
+      collectTitleLabel: 'Titre de l’événement',
+      collectTitlePlaceholder: 'ex. Nouvel An 2026',
+      collectGuestUploadsDisabled:
+        'Les envois invités sont désactivés dans Paramètres → Général. Activez-les pour créer un album collectif.',
       pin: 'Code PIN / mot de passe (facultatif)',
       pinPlaceholder: 'Min. 4 caractères…',
       clustering: 'Regroupement par étape',
@@ -121,6 +129,10 @@ export const visitors: AdminDictionary['visitors'] = {
         `Consultez et partagez les photos de l’événement ici :\n${url}\n\nImportez vos propres photos directement :\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Copier :',
+      collectModeBadge: 'Collecte',
+      manage: 'Gérer',
+      collectPhotoCount: (n: number | null) =>
+        n === null ? 'Photos' : `${n} ${n === 1 ? 'photo' : 'photos'}`,
       open: 'Ouvrir',
       selection: 'Sélection',
       lightroomTitle:

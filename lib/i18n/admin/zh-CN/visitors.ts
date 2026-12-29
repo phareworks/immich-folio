@@ -74,6 +74,13 @@ export const visitors = {
       presetEvent: '活动 / 宾客上传',
       allowOpenGuests: '允许宾客自行输入姓名（无需固定名单）',
       allowSubmit: '允许宾客提交并锁定选择',
+      collectShareLabel: '共享上传相册链接',
+      collectShareHint:
+        '粘贴一个已开启“允许上传”的 Immich 共享链接，宾客可直接上传到该相册，无需另建主相册。',
+      collectChangeAlbum: '更换',
+      collectTitleLabel: '活动标题',
+      collectTitlePlaceholder: '例如：2026 跨年旅行',
+      collectGuestUploadsDisabled: '宾客上传已在“设置 → 常规”中关闭，请先开启后再创建收集相册。',
       pin: '访问 PIN / 密码（可选）',
       pinPlaceholder: '至少 4 个字符…',
       clustering: '行程阶段分组',
@@ -99,6 +106,9 @@ export const visitors = {
       inviteEventText: (url: string, uploadUrl: string) =>
         `在这里浏览和分享活动照片：\n${url}\n\n直接上传你的照片：\n${uploadUrl}`,
       copyPrompt: '复制：',
+      collectModeBadge: '收集相册',
+      manage: '管理',
+      collectPhotoCount: (n: number | null) => (n === null ? '照片' : `${n} 张照片`),
       open: '打开',
       selection: '选片结果',
       lightroomTitle:

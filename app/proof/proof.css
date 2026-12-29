@@ -1099,6 +1099,50 @@
   color: var(--on-accent);
 }
 
+.proof-download-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.proof-download-trigger:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--text-muted);
+}
+
+.proof-download-trigger:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.empty-state__title {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.empty-state__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .proof-upload-backdrop {
   position: fixed;
   inset: 0;
@@ -1674,7 +1718,8 @@
 
   .proof-reviewer-pill,
   .proof-switch-btn,
-  .proof-upload-trigger {
+  .proof-upload-trigger,
+  .proof-download-trigger {
     min-height: 32px;
     padding: 4px 10px;
     font-size: 0.76rem;

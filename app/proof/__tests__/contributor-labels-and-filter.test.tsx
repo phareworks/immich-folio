@@ -441,3 +441,128 @@ describe('Lightbox contributor badge', () => {
     expect(screen.queryByTitle('Uploaded by Julia')).toBeNull();
   });
 });
+
+describe('Collect (event / shared upload) mode', () => {
+  it('hides photobook controls, shows upload empty state when empty, and renders direct ZIP download when populated', () => {
+    const { rerender } = render(
+      <ProofClusterWorkspace
+        albumName="DK 2026 Silvester"
+        images={[]}
+        clusters={[]}
+        defaultToClusters={false}
+        showClusteringControls={false}
+        clientName="DK 2026 Silvester"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'collect-token',
+          mode: 'collect',
+          selected: [],
+          submitted: false,
+          download: 'album',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          allowOpenGuests: true,
+          allowSubmit: false,
+          reviewers: [],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+          uploadTargets: [{ id: 't1', label: 'DK 2026 Silvester' }],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('No photos yet')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Add your photos' })).toHaveLength(2);
+    expect(screen.queryByRole('group', { name: 'Filter photos' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'How this gallery works' })).toBeNull();
+    expect(document.querySelector('.proof-progress')).toBeNull();
+
+    rerender(
+      <ProofClusterWorkspace
+        albumName="DK 2026 Silvester"
+        images={[photo('c1', 'Ralf'), photo('c2', 'Julia')]}
+        clusters={[]}
+        defaultToClusters={false}
+        showClusteringControls={false}
+        clientName="DK 2026 Silvester"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'collect-token',
+          mode: 'collect',
+          selected: [],
+          submitted: false,
+          download: 'album',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          allowOpenGuests: true,
+          allowSubmit: false,
+          reviewers: [],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+          uploadTargets: [{ id: 't1', label: 'DK 2026 Silvester' }],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Download all photos (.zip)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Toggle photo book vote/i })).toBeNull();
+    const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
+    expect(within(sourceGroup).getByRole('button', { name: /Julia/ })).toBeTruthy();
+  });
+
+  it('hides curation buttons in Lightbox while keeping contributor badge and download link', () => {
+    render(
+      <ProofingProvider
+        albumName="DK 2026 Silvester"
+        session={{
+          token: 'collect-token',
+          mode: 'collect',
+          selected: [],
+          submitted: false,
+          download: 'album',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          allowOpenGuests: true,
+          allowSubmit: false,
+          reviewers: [],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+        }}
+      >
+        <Lightbox
+          assets={[
+            {
+              ...photo('c1', 'Julia'),
+              downloadUrl: '/api/proof/collect-token/download/c1',
+            },
+          ]}
+          currentIndex={0}
+          onClose={() => {}}
+          onNext={() => {}}
+          onPrev={() => {}}
+        />
+      </ProofingProvider>,
+    );
+
+    expect(screen.getByTitle('Uploaded by Julia')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Download/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Toggle photo book vote/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Toggle needs editing/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Notes/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /favorite/i })).toBeNull();
+  });
+});

@@ -386,6 +386,17 @@ export const de: Dictionary = {
       `${count === 1 ? 'Die Datei war' : `Alle ${count} Dateien waren`} bereits im Album vorhanden.`,
     uploadShowMine: 'Meine Uploads anzeigen',
     uploadNoticeDismiss: 'Hinweis schließen',
+    collectGreeting: (name: string) => `Sammelalbum: ${name}`,
+    collectIntro:
+      'Lade deine Fotos hoch und stöbere oder lade alles herunter, was alle geteilt haben.',
+    collectJoinedAs: (name: string) => `Angemeldet als ${name}`,
+    collectGateSubtitle: 'Gib deinen Namen ein, damit deine Uploads dir zugeordnet werden.',
+    collectGateHintUpload: 'Lade Fotos und Videos direkt von deinem Gerät hoch.',
+    collectGateHintBrowse: 'Alle geteilten Fotos ansehen und herunterladen.',
+    collectUploadSubtitle:
+      'Deine Fotos und Videos landen direkt in diesem gemeinsamen Sammelalbum.',
+    collectEmptyTitle: 'Noch keine Fotos',
+    collectEmptyText: 'Lade als Erste oder Erster Fotos und Videos hoch.',
     uploadedBy: (name: string) => `Hochgeladen von ${name}`,
     sourceFilterLabel: 'Nach Quelle filtern',
     filterSourceAll: 'Alle Quellen',
