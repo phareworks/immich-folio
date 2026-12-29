@@ -90,6 +90,7 @@ export const visitors: AdminDictionary['visitors'] = {
       allowOpenGuests: 'Autoriser les invités à saisir leur nom (sans liste fixe)',
       allowSubmit: 'Autoriser les invités à soumettre et verrouiller la sélection',
       collectShareLabel: 'Lien partagé de l’album de dépôt',
+      collectDetectedLabel: 'Albums Immich avec téléversement détectés',
       collectShareHint:
         'Collez un lien partagé Immich avec « Autoriser le téléversement ». Les invités envoient directement leurs photos dans cet album.',
       collectChangeAlbum: 'Modifier',

@@ -379,6 +379,38 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem;
   align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.proofing-collect-share-row input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.proofing-collect-share-row .admin-btn {
+  min-height: 41px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.proofing-detected-shares {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.proofing-detected-shares__label {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--admin-text-secondary);
+}
+
+.proofing-detected-shares__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 @media (max-width: 640px) {

@@ -83,6 +83,7 @@ export const visitors = {
       allowOpenGuests: 'Allow guests to enter their own name (no fixed list needed)',
       allowSubmit: 'Allow guests to submit and lock the selection',
       collectShareLabel: 'Shared upload album link',
+      collectDetectedLabel: 'Detected Immich upload albums',
       collectShareHint:
         'Paste one Immich Shared Link with “Allow upload” enabled. Guests upload straight into this album — no separate selection album needed.',
       collectChangeAlbum: 'Change',

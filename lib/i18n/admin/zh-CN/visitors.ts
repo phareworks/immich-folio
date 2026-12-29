@@ -75,6 +75,7 @@ export const visitors = {
       allowOpenGuests: '允许宾客自行输入姓名（无需固定名单）',
       allowSubmit: '允许宾客提交并锁定选择',
       collectShareLabel: '共享上传相册链接',
+      collectDetectedLabel: '已检测到的 Immich 上传相册',
       collectShareHint:
         '粘贴一个已开启“允许上传”的 Immich 共享链接，宾客可直接上传到该相册，无需另建主相册。',
       collectChangeAlbum: '更换',

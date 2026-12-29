@@ -16,6 +16,7 @@ import { useAdminFetch } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
 import { useConfirm } from './ConfirmDialog';
 import type { AdminProofPick, AdminProofSession } from '@/lib/admin/proofing-view';
+import type { ImmichUploadableSharedAlbum } from '@/lib/proofUpload';
 import { rich, useAdminDictionary } from './AdminI18n';
 import AlbumPicker from './AlbumPicker';
 import { buildPublicLink } from '@/lib/admin/publicLink';
@@ -52,6 +53,7 @@ function ContributorAlbumsEditor({
   idPrefix,
   primaryAlbumId,
   albums,
+  uploadSharedAlbums,
   guestUploadsEnabled,
   allowSamePrimary = false,
   forceOpen = false,
@@ -61,6 +63,7 @@ function ContributorAlbumsEditor({
   idPrefix: string;
   primaryAlbumId: string;
   albums: AlbumOption[] | undefined;
+  uploadSharedAlbums: ImmichUploadableSharedAlbum[];
   guestUploadsEnabled: boolean;
   allowSamePrimary?: boolean;
   forceOpen?: boolean;
@@ -69,6 +72,7 @@ function ContributorAlbumsEditor({
 }) {
   const dict = useAdminDictionary();
   const c = dict.visitors.proofing.card;
+  const createText = dict.visitors.proofing.create;
   const [labelInput, setLabelInput] = useState('');
   const [shareInput, setShareInput] = useState('');
   const [checking, setChecking] = useState(false);
@@ -88,9 +92,12 @@ function ContributorAlbumsEditor({
     () => (albums ?? []).filter((a) => !attachedIds.has(a.id)),
     [albums, attachedIds],
   );
+  const availableUploadShares = useMemo(
+    () => uploadSharedAlbums.filter((item) => !attachedIds.has(item.albumId)),
+    [uploadSharedAlbums, attachedIds],
+  );
 
-  const verifyAndAddShare = async () => {
-    if (!shareInput.trim()) return;
+  const resolveAndAppendShare = async (payload: { shareId: string } | { shareInput: string }) => {
     setChecking(true);
     setErrMsg(null);
     try {
@@ -102,7 +109,7 @@ function ContributorAlbumsEditor({
       }>('/api/admin/proofing/resolve-share', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shareInput: shareInput.trim() }),
+        body: JSON.stringify(payload),
       });
 
       if (!allowSamePrimary && resolved.albumId === primaryAlbumId) {
@@ -121,13 +128,18 @@ function ContributorAlbumsEditor({
       };
       const filtered = value.filter((item) => item.albumId !== resolved.albumId);
       onChange([...filtered, nextEntry]);
-      setShareInput('');
+      if ('shareInput' in payload) setShareInput('');
       setLabelInput('');
     } catch (err) {
       setErrMsg((err as Error).message);
     } finally {
       setChecking(false);
     }
+  };
+
+  const verifyAndAddShare = async () => {
+    if (!shareInput.trim()) return;
+    await resolveAndAppendShare({ shareInput: shareInput.trim() });
   };
 
   const addSelectedReadOnlyAlbums = (chosenIds: string[]) => {
@@ -195,6 +207,27 @@ function ContributorAlbumsEditor({
                 </li>
               ))}
             </ul>
+          )}
+
+          {guestUploadsEnabled && availableUploadShares.length > 0 && (
+            <div className="proofing-detected-shares">
+              <span className="proofing-detected-shares__label">
+                {createText.collectDetectedLabel}
+              </span>
+              <div className="proofing-detected-shares__list">
+                {availableUploadShares.map((item) => (
+                  <button
+                    key={item.shareId}
+                    type="button"
+                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                    disabled={checking}
+                    onClick={() => void resolveAndAppendShare({ shareId: item.shareId })}
+                  >
+                    <Icons.IconUpload size={13} /> {item.albumName}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
 
           {guestUploadsEnabled && (
@@ -294,12 +327,14 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 function CreateForm({
   albums,
+  uploadSharedAlbums,
   guestUploadsEnabled,
   albumsError,
   onRetryAlbums,
   onCreated,
 }: {
   albums: AlbumOption[] | undefined;
+  uploadSharedAlbums: ImmichUploadableSharedAlbum[];
   guestUploadsEnabled: boolean;
   albumsError: string | null;
   onRetryAlbums: () => void;
@@ -331,8 +366,7 @@ function CreateForm({
   const isCollect = mode === 'collect';
   const selectedAlbum = useMemo(() => albums?.find((a) => a.id === albumId), [albums, albumId]);
 
-  const verifyCollectShare = async () => {
-    if (!collectShareInput.trim()) return;
+  const resolveCollectShare = async (payload: { shareId: string } | { shareInput: string }) => {
     setCollectShareChecking(true);
     setCollectShareError(null);
     try {
@@ -344,7 +378,7 @@ function CreateForm({
       }>('/api/admin/proofing/resolve-share', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shareInput: collectShareInput.trim() }),
+        body: JSON.stringify(payload),
       });
       const target: DraftContributorAlbum = {
         albumId: resolved.albumId,
@@ -357,12 +391,17 @@ function CreateForm({
       setCollectTarget(target);
       setAlbumId(resolved.albumId);
       if (!clientName.trim()) setClientName(resolved.albumName.slice(0, 120));
-      setCollectShareInput('');
+      if ('shareInput' in payload) setCollectShareInput('');
     } catch (err) {
       setCollectShareError((err as Error).message);
     } finally {
       setCollectShareChecking(false);
     }
+  };
+
+  const verifyCollectShare = async () => {
+    if (!collectShareInput.trim()) return;
+    await resolveCollectShare({ shareInput: collectShareInput.trim() });
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -491,28 +530,52 @@ function CreateForm({
                 </button>
               </div>
             ) : (
-              <div className="proofing-collect-share-row">
-                <input
-                  id="proof-collect-share"
-                  value={collectShareInput}
-                  disabled={!guestUploadsEnabled || collectShareChecking}
-                  onChange={(e) => {
-                    setCollectShareInput(e.target.value);
-                    if (collectShareError) setCollectShareError(null);
-                  }}
-                  placeholder={p.card.contributorSharePlaceholder}
-                />
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-ghost admin-btn-sm"
-                  disabled={
-                    !guestUploadsEnabled || collectShareChecking || !collectShareInput.trim()
-                  }
-                  onClick={() => void verifyCollectShare()}
-                >
-                  {collectShareChecking ? p.card.contributorVerifying : p.card.contributorVerifyAdd}
-                </button>
-              </div>
+              <>
+                {guestUploadsEnabled && uploadSharedAlbums.length > 0 && (
+                  <div className="proofing-detected-shares">
+                    <span className="proofing-detected-shares__label">
+                      {t.collectDetectedLabel}
+                    </span>
+                    <div className="proofing-detected-shares__list">
+                      {uploadSharedAlbums.map((item) => (
+                        <button
+                          key={item.shareId}
+                          type="button"
+                          className="admin-btn admin-btn-ghost admin-btn-sm"
+                          disabled={collectShareChecking}
+                          onClick={() => void resolveCollectShare({ shareId: item.shareId })}
+                        >
+                          <Icons.IconUpload size={13} /> {item.albumName}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="proofing-collect-share-row">
+                  <input
+                    id="proof-collect-share"
+                    value={collectShareInput}
+                    disabled={!guestUploadsEnabled || collectShareChecking}
+                    onChange={(e) => {
+                      setCollectShareInput(e.target.value);
+                      if (collectShareError) setCollectShareError(null);
+                    }}
+                    placeholder={p.card.contributorSharePlaceholder}
+                  />
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                    disabled={
+                      !guestUploadsEnabled || collectShareChecking || !collectShareInput.trim()
+                    }
+                    onClick={() => void verifyCollectShare()}
+                  >
+                    {collectShareChecking
+                      ? p.card.contributorVerifying
+                      : p.card.contributorVerifyAdd}
+                  </button>
+                </div>
+              </>
             )}
             <p className="analytics-subtitle" style={{ margin: 0 }}>
               {t.collectShareHint}
@@ -681,6 +744,7 @@ function CreateForm({
           idPrefix="proof-create"
           primaryAlbumId={albumId}
           albums={albums}
+          uploadSharedAlbums={uploadSharedAlbums}
           guestUploadsEnabled={guestUploadsEnabled}
           forceOpen={contributorsOpenHint}
           value={contributors}
@@ -710,6 +774,7 @@ function SessionCard({
   session,
   siteUrl,
   albums,
+  uploadSharedAlbums,
   guestUploadsEnabled,
   expanded,
   onToggle,
@@ -718,6 +783,7 @@ function SessionCard({
   session: AdminProofSession;
   siteUrl?: string | null;
   albums: AlbumOption[] | undefined;
+  uploadSharedAlbums: ImmichUploadableSharedAlbum[];
   guestUploadsEnabled: boolean;
   expanded: boolean;
   onToggle: () => void;
@@ -1247,6 +1313,7 @@ function SessionCard({
                 idPrefix={`proof-edit-${session.id}`}
                 primaryAlbumId={session.albumId}
                 albums={albums}
+                uploadSharedAlbums={uploadSharedAlbums}
                 guestUploadsEnabled={guestUploadsEnabled}
                 allowSamePrimary={editMode === 'collect'}
                 value={editContributors}
@@ -1369,6 +1436,7 @@ export default function ProofingView() {
     sessions: AdminProofSession[];
     webhookConfigured: boolean;
     guestUploadsEnabled?: boolean;
+    uploadSharedAlbums?: ImmichUploadableSharedAlbum[];
     siteUrl?: string | null;
   }>('/api/admin/proofing');
   const albumsLoad = useAdminFetch<{ albums: AlbumOption[] }>('/api/admin/albums');
@@ -1382,6 +1450,7 @@ export default function ProofingView() {
   const sessions = list.data?.sessions ?? null;
   const webhookConfigured = list.data?.webhookConfigured ?? true;
   const guestUploadsEnabled = list.data?.guestUploadsEnabled === true;
+  const uploadSharedAlbums = list.data?.uploadSharedAlbums ?? [];
   const siteUrl = list.data?.siteUrl ?? null;
   const load = list.reload;
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -1414,6 +1483,7 @@ export default function ProofingView() {
 
       <CreateForm
         albums={albums}
+        uploadSharedAlbums={uploadSharedAlbums}
         guestUploadsEnabled={guestUploadsEnabled}
         albumsError={albumsLoad.error}
         onRetryAlbums={albumsLoad.reload}
@@ -1442,6 +1512,7 @@ export default function ProofingView() {
             session={session}
             siteUrl={siteUrl}
             albums={albums}
+            uploadSharedAlbums={uploadSharedAlbums}
             guestUploadsEnabled={guestUploadsEnabled}
             expanded={expanded === session.id}
             onToggle={() => setExpanded((cur) => (cur === session.id ? null : session.id))}

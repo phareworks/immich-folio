@@ -85,6 +85,7 @@ export const visitors: AdminDictionary['visitors'] = {
       allowOpenGuests: 'Gasten mogen hun eigen naam invullen (geen vaste lijst)',
       allowSubmit: 'Gasten mogen de selectie indienen en vergrendelen',
       collectShareLabel: 'Gedeelde upload-albumlink',
+      collectDetectedLabel: 'Gedetecteerde Immich-uploadalbums',
       collectShareHint:
         'Plak één gedeelde Immich-link met “Uploaden toestaan”. Gasten uploaden direct naar dit album zonder apart selectiealbum.',
       collectChangeAlbum: 'Wijzigen',

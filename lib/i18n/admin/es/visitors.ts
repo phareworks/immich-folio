@@ -87,6 +87,7 @@ export const visitors: AdminDictionary['visitors'] = {
       allowOpenGuests: 'Permitir que los invitados escriban su nombre (sin lista fija)',
       allowSubmit: 'Permitir que los invitados envíen y bloqueen la selección',
       collectShareLabel: 'Enlace del álbum compartido de subida',
+      collectDetectedLabel: 'Álbumes de subida de Immich detectados',
       collectShareHint:
         'Pega un enlace compartido de Immich con “Permitir subida”. Los invitados suben directamente a este álbum, sin necesidad de uno separado.',
       collectChangeAlbum: 'Cambiar',

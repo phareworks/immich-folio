@@ -156,7 +156,19 @@ describe('ProofingView AlbumPicker & session editing', () => {
         }
         if (url === '/api/admin/proofing' && method === 'GET') {
           return new Response(
-            JSON.stringify({ webhookConfigured: true, guestUploadsEnabled: true, sessions: [] }),
+            JSON.stringify({
+              webhookConfigured: true,
+              guestUploadsEnabled: true,
+              uploadSharedAlbums: [
+                {
+                  shareId: 'share-dk',
+                  albumId: '22222222-2222-4222-8222-222222222222',
+                  albumName: 'DK 2026 Silvester',
+                  expiresAt: null,
+                },
+              ],
+              sessions: [],
+            }),
             { status: 200 },
           );
         }
@@ -194,12 +206,21 @@ describe('ProofingView AlbumPicker & session editing', () => {
     expect(await screen.findByRole('dialog', { name: /Select Albums/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
-    // Switch to Event / guest uploads (collect mode) and link one shared album directly.
+    // Switch to Event / guest uploads (collect mode) and pick the detected upload album in one click.
     fireEvent.click(screen.getByRole('button', { name: 'Event / guest uploads' }));
-    const shareInput = await screen.findByPlaceholderText(/Immich shared link URL or key/i);
-    fireEvent.change(shareInput, { target: { value: 'SilvesterKey12345' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify & add' }));
+    const detectedBtn = await screen.findByRole('button', { name: 'DK 2026 Silvester' });
+    fireEvent.click(detectedBtn);
 
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.url === '/api/admin/proofing/resolve-share' &&
+            c.method === 'POST' &&
+            JSON.stringify(c.body) === JSON.stringify({ shareId: 'share-dk' }),
+        ),
+      ).toBe(true),
+    );
     await waitFor(() =>
       expect((document.getElementById('proof-client') as HTMLInputElement).value).toBe(
         'DK 2026 Silvester',

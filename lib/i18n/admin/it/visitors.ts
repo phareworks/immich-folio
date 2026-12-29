@@ -87,6 +87,7 @@ export const visitors: AdminDictionary['visitors'] = {
       allowOpenGuests: 'Consenti agli ospiti di inserire il proprio nome (senza lista fissa)',
       allowSubmit: 'Consenti agli ospiti di inviare e bloccare la selezione',
       collectShareLabel: 'Link condiviso album caricamenti',
+      collectDetectedLabel: 'Album Immich con caricamento rilevati',
       collectShareHint:
         'Incolla un link condiviso Immich con “Consenti caricamento”. Gli ospiti caricano direttamente in questo album.',
       collectChangeAlbum: 'Cambia',

@@ -77,6 +77,7 @@ export const visitors = {
       allowOpenGuests: 'ゲストが自由に名前を入力可能にする（固定リスト不要）',
       allowSubmit: 'ゲストが選択を送信してロック可能にする',
       collectShareLabel: '共有アップロードアルバムのリンク',
+      collectDetectedLabel: '検出された Immich アップロードアルバム',
       collectShareHint:
         '「アップロードを許可」が有効な Immich 共有リンクを1つ貼り付けてください。ゲストはこのアルバムに直接アップロードできます。',
       collectChangeAlbum: '変更',
