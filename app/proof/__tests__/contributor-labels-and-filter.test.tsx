@@ -640,4 +640,76 @@ describe('Collect (event / shared upload) mode', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('supports multi-select Save to Photos with iOS gesture retry and ZIP fallback', async () => {
+    const shareMock = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('gesture expired', 'NotAllowedError'))
+      .mockResolvedValueOnce(undefined);
+    const canShareMock = vi.fn(() => true);
+    vi.stubGlobal('navigator', { share: shareMock, canShare: canShareMock });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(new Blob(['img'], { type: 'image/jpeg' }), {
+          status: 200,
+          headers: {
+            'Content-Type': 'image/jpeg',
+            'Content-Disposition': 'attachment; filename="pic.jpg"',
+          },
+        });
+      }),
+    );
+    window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia;
+
+    const images: PhotoItem[] = [
+      { ...photo('c1', 'Ralf'), downloadUrl: '/api/proof/collect-token/download/c1' },
+      { ...photo('c2', 'Julia'), downloadUrl: '/api/proof/collect-token/download/c2' },
+    ];
+
+    render(
+      <ProofClusterWorkspace
+        albumName="DK 2026 Silvester"
+        images={images}
+        clusters={[]}
+        defaultToClusters={false}
+        showClusteringControls={false}
+        clientName="DK 2026 Silvester"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'collect-token',
+          mode: 'collect',
+          selected: [],
+          submitted: false,
+          download: 'album',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          allowOpenGuests: true,
+          allowSubmit: false,
+          reviewers: [],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+          uploadTargets: [{ id: 't1', label: 'DK 2026 Silvester' }],
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select photos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View photo 1' }));
+    expect(screen.getByText('1 selected')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save to photos (1)' }));
+    const retryBtn = await screen.findByRole('button', { name: 'Tap to save 1 to photos' });
+    fireEvent.click(retryBtn);
+
+    expect(shareMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Download ZIP (1)' })).toBeTruthy();
+
+    vi.unstubAllGlobals();
+  });
 });

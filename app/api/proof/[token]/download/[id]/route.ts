@@ -16,7 +16,7 @@ import { decodeAssetId } from '@/lib/tokens';
 
 export const dynamic = 'force-dynamic';
 
-const DOWNLOAD_RPM = 30;
+const DOWNLOAD_RPM = 60;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 const notFound = () =>

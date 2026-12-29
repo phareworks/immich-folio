@@ -159,6 +159,18 @@ const GATED: { name: string; call: () => Promise<Response> }[] = [
       ),
   },
   {
+    name: 'POST /api/proof/[token]/archive',
+    call: async () =>
+      (await import('../proof/[token]/archive/route')).POST(
+        new NextRequest('http://localhost/api/proof/tok/archive', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ assets: ['tok-a1'] }),
+        }) as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
     name: 'GET /api/proof/[token]/status',
     call: async () =>
       (await import('../proof/[token]/status/route')).GET(

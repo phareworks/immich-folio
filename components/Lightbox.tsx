@@ -43,6 +43,7 @@ import { useDictionary } from './I18nProvider';
 // client component cannot import.
 import { resolveWatermarkOpacity } from '@/lib/config/schema';
 import { APERTURE_SIGN, formatCamera, formatLens } from '@/lib/exif';
+import { fetchDownloadFile, shareFilesToPhotos, supportsNativeFileShare } from '@/lib/savePhotos';
 import { buildPhotoPermalink } from '@/lib/photoHash';
 import { canonicalImageUrl } from '@/lib/imageSize';
 import { LIVING_ROOM_SPEEDS } from '@/lib/slideshow';
@@ -107,6 +108,10 @@ function useCanShare(): boolean {
   );
 }
 
+function useSupportsFileShare(): boolean {
+  return useSyncExternalStore(subscribeNothing, supportsNativeFileShare, () => false);
+}
+
 function useCoarsePointer(): boolean {
   return useSyncExternalStore(
     subscribeCoarsePointer,
@@ -134,6 +139,9 @@ export function Lightbox({
   const [commentBusy, setCommentBusy] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const canShare = useCanShare();
+  const supportsFileShare = useSupportsFileShare();
+  const [savingSingle, setSavingSingle] = useState(false);
+  const [readySingle, setReadySingle] = useState<{ id: string; file: File } | null>(null);
   const { exifData, exifLoading, fetchExif, clearExif } = useExif();
   const [imageLoaded, setImageLoaded] = useState(false);
   const [mediaError, setMediaError] = useState(false);
@@ -156,6 +164,40 @@ export function Lightbox({
 
   const current = assets[currentIndex];
   const coarsePointer = useCoarsePointer();
+  const canSaveToPhotos = supportsFileShare && coarsePointer;
+  const activeReadySingle = readySingle && readySingle.id === current.id ? readySingle.file : null;
+  const handleDownloadClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (!canSaveToPhotos || !current?.downloadUrl) return;
+      e.preventDefault();
+      if (activeReadySingle) {
+        setReadySingle(null);
+        void shareFilesToPhotos([activeReadySingle]).then((result) => {
+          if (result === 'unsupported') window.location.href = current.downloadUrl!;
+        });
+        return;
+      }
+      if (savingSingle) return;
+      setSavingSingle(true);
+      const fallbackName = `photo-${currentIndex + 1}.${current.type === 'video' ? 'mp4' : 'jpg'}`;
+      void fetchDownloadFile(current.downloadUrl, fallbackName)
+        .then(async (file) => {
+          const result = await shareFilesToPhotos([file]);
+          if (result === 'gesture-required') {
+            setReadySingle({ id: current.id, file });
+          } else if (result === 'unsupported') {
+            window.location.href = current.downloadUrl!;
+          }
+        })
+        .catch(() => {
+          window.location.href = current.downloadUrl!;
+        })
+        .finally(() => {
+          setSavingSingle(false);
+        });
+    },
+    [canSaveToPhotos, current, currentIndex, activeReadySingle, savingSingle],
+  );
   const zoomable =
     current.type === 'image' &&
     !!current.zoomUrl &&
@@ -951,7 +993,9 @@ export function Lightbox({
               href={current.downloadUrl}
               download
               aria-label={t.lightbox.download}
+              aria-busy={savingSingle || undefined}
               title={t.lightbox.downloadTitle}
+              onClick={handleDownloadClick}
             >
               <svg
                 aria-hidden="true"
@@ -968,7 +1012,13 @@ export function Lightbox({
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              {t.lightbox.downloadShort}
+              {canSaveToPhotos
+                ? activeReadySingle
+                  ? t.proofSession.saveToPhotosReady(1)
+                  : savingSingle
+                    ? t.download.preparing
+                    : t.proofSession.saveToPhotosSingle
+                : t.lightbox.downloadShort}
             </a>
           )}
         </div>
