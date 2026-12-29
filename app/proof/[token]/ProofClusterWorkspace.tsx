@@ -964,9 +964,18 @@ function ProofClusterWorkspaceInner({
       if (!contrib) primaryCount += 1;
       else contribCounts.set(contrib, (contribCounts.get(contrib) ?? 0) + 1);
     }
+    const visibleContributors = contributorLabels
+      .map((label) => ({
+        id: `contributor:${label}`,
+        label,
+        count: contribCounts.get(label) ?? 0,
+        isContributor: true,
+      }))
+      .filter((opt) => opt.count > 0 || activeSourceFilter === opt.id);
+    const includePrimary = primaryCount > 0 || activeSourceFilter === 'primary';
     return [
       { id: 'all', label: p.filterSourceAll, count: statusScoped.length, isContributor: false },
-      ...(!isCollect || primaryCount > 0
+      ...(includePrimary
         ? [
             {
               id: 'primary',
@@ -976,22 +985,17 @@ function ProofClusterWorkspaceInner({
             },
           ]
         : []),
-      ...contributorLabels.map((label) => ({
-        id: `contributor:${label}`,
-        label,
-        count: contribCounts.get(label) ?? 0,
-        isContributor: true,
-      })),
+      ...visibleContributors,
     ];
   }, [
     hasContributors,
     mediaScopedTokens,
     session,
     activeFilter,
+    activeSourceFilter,
     assetById,
     p,
     contributorLabels,
-    isCollect,
   ]);
 
   const mediaScopedImages = useMemo(
@@ -1322,21 +1326,43 @@ function ProofClusterWorkspaceInner({
     setFlatLimit(FLAT_PAGE_SIZE);
   }, [session]);
 
+  const isInStage = viewMode === 'clusters' && Boolean(activeStage);
+  const showGreeting =
+    !isCollect || clientName.trim().toLowerCase() !== albumName.trim().toLowerCase();
+  const showIntroText = !isCollect || images.length === 0;
+  const showSessionIntro = !isInStage && (showGreeting || showIntroText || Boolean(validUntil));
+  const showSourceFilters = hasContributors && sourceOptions.length > 1;
+  const showHideVideos = hasVideos && (scopeVideoCount > 0 || hideVideos);
+
   return (
-    <div className="proof-workspace">
+    <div className={isInStage ? 'proof-workspace proof-workspace--in-stage' : 'proof-workspace'}>
       <div className="album-header">
         <div className="album-header__main">
           <h1 className="album-header__title">{albumName}</h1>
-          {albumDescription && <p className="album-header__description">{albumDescription}</p>}
-          <div className="proof-session-intro">
-            <p className="proof-session-intro__greeting">
-              {isCollect ? p.collectGreeting(clientName) : p.greeting(clientName)}
-            </p>
-            <p className="proof-session-intro__text">
-              {isCollect ? p.collectIntro : session?.submitted ? p.locked : p.introCollaborative}
-            </p>
-            {validUntil && <p className="proof-session-intro__meta">{p.validUntil(validUntil)}</p>}
-          </div>
+          {!isInStage && albumDescription && (
+            <p className="album-header__description">{albumDescription}</p>
+          )}
+          {showSessionIntro && (
+            <div className="proof-session-intro">
+              {showGreeting && (
+                <p className="proof-session-intro__greeting">
+                  {isCollect ? p.collectGreeting(clientName) : p.greeting(clientName)}
+                </p>
+              )}
+              {showIntroText && (
+                <p className="proof-session-intro__text">
+                  {isCollect
+                    ? p.collectIntro
+                    : session?.submitted
+                      ? p.locked
+                      : p.introCollaborative}
+                </p>
+              )}
+              {validUntil && (
+                <p className="proof-session-intro__meta">{p.validUntil(validUntil)}</p>
+              )}
+            </div>
+          )}
         </div>
         <p className="album-header__meta">
           <span className="album-header__meta-count">
@@ -1471,17 +1497,19 @@ function ProofClusterWorkspaceInner({
                   >
                     {selectMode ? p.selectDone : p.selectPhotos}
                   </button>
-                  <a
-                    href={`${session.archiveUrl}?scope=album`}
-                    download
-                    className="proof-download-trigger"
-                    aria-disabled={downloadingAll || undefined}
-                    aria-busy={downloadingAll || undefined}
-                    onClick={startDownloadAll}
-                  >
-                    <IconDownload size={14} aria-hidden="true" />
-                    {downloadingAll ? t.download.preparing : p.downloadAll}
-                  </a>
+                  {!selectMode && (
+                    <a
+                      href={`${session.archiveUrl}?scope=album`}
+                      download
+                      className="proof-download-trigger"
+                      aria-disabled={downloadingAll || undefined}
+                      aria-busy={downloadingAll || undefined}
+                      onClick={startDownloadAll}
+                    >
+                      <IconDownload size={14} aria-hidden="true" />
+                      {downloadingAll ? t.download.preparing : p.downloadAll}
+                    </a>
+                  )}
                 </>
               )}
             {!isCollect && session && !session.submitted && (
@@ -1608,7 +1636,7 @@ function ProofClusterWorkspaceInner({
           </div>
         )}
 
-        {(hasContributors || hasVideos || newAssetIds.size > 0) && (
+        {(showSourceFilters || showHideVideos || newAssetIds.size > 0) && (
           <div className="proof-filters-top">
             {newAssetIds.size > 0 && (
               <button
@@ -1630,7 +1658,7 @@ function ProofClusterWorkspaceInner({
                 <span className="proof-filter-pill__count">{newAssetIds.size}</span>
               </button>
             )}
-            {hasContributors && (
+            {showSourceFilters && (
               <div
                 className="proof-filters proof-filters--source"
                 role="group"
@@ -1655,7 +1683,7 @@ function ProofClusterWorkspaceInner({
                 ))}
               </div>
             )}
-            {hasVideos && (
+            {showHideVideos && (
               <label className="proof-hide-videos">
                 <input
                   type="checkbox"

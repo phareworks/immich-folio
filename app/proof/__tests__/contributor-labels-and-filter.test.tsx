@@ -712,4 +712,110 @@ describe('Collect (event / shared upload) mode', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('declutters collect mode header, hides zero-count stage filters, and hides download-all during select mode', () => {
+    const images: PhotoItem[] = [photo('a1'), photo('a2', 'Julia'), photo('a3', 'Clood', 'video')];
+    const clusters: ClientProofCluster[] = [
+      {
+        id: 'doha',
+        kind: 'stage',
+        label: 'Doha',
+        country: 'Qatar',
+        startDate: '2025-06-08',
+        endDate: '2025-06-08',
+        lat: 25.28,
+        lng: 51.53,
+        coverThumbUrl: '/p/a1',
+        assetCount: 2,
+        assetTokens: ['a1', 'a2'],
+        subGroups: [
+          {
+            id: 'doha-1',
+            date: '2025-06-08',
+            dayPart: 'all-day',
+            assetTokens: ['a1', 'a2'],
+          },
+        ],
+      },
+      {
+        id: 'desert',
+        kind: 'stage',
+        label: 'Musayid',
+        country: 'Qatar',
+        startDate: '2025-06-10',
+        endDate: '2025-06-10',
+        lat: 24.99,
+        lng: 51.55,
+        coverThumbUrl: '/p/a3',
+        assetCount: 1,
+        assetTokens: ['a3'],
+        subGroups: [
+          {
+            id: 'desert-1',
+            date: '2025-06-10',
+            dayPart: 'all-day',
+            assetTokens: ['a3'],
+          },
+        ],
+      },
+    ];
+
+    render(
+      <ProofClusterWorkspace
+        albumName="DK 2026 Silvester"
+        images={images}
+        clusters={clusters}
+        defaultToClusters
+        showClusteringControls
+        clientName="dk 2026 silvester"
+        validUntil={null}
+        showExifPanel={false}
+        proofSession={{
+          token: 'collect-token',
+          mode: 'collect',
+          selected: [],
+          submitted: false,
+          download: 'album',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          allowOpenGuests: true,
+          allowSubmit: false,
+          reviewers: [],
+          activeReviewer: 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+          uploadTargets: [{ id: 't1', label: 'DK 2026 Silvester' }],
+        }}
+      />,
+    );
+
+    // Duplicate greeting & verbose intro omitted when clientName matches albumName and photos exist.
+    expect(screen.queryByText(/Shared album:/i)).toBeNull();
+    expect(document.querySelector('.proof-session-intro')).toBeNull();
+
+    // Download-all link is visible initially, hidden while select mode is open, and restored on Done.
+    expect(screen.getByRole('link', { name: 'Download all photos (.zip)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Select photos' }));
+    expect(screen.queryByRole('link', { name: 'Download all photos (.zip)' })).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Done' })[0]);
+    expect(screen.getByRole('link', { name: 'Download all photos (.zip)' })).toBeTruthy();
+
+    // Before entering Doha, Clood and Hide videos are present.
+    const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
+    expect(within(sourceGroup).getByRole('button', { name: /Clood\s*1/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Hide videos/ })).toBeTruthy();
+
+    // Inside Doha (only primary a1 + Julia a2, no Clood, no videos), zero-count filters disappear.
+    fireEvent.click(screen.getByRole('button', { name: 'Doha' }));
+    expect(document.querySelector('.proof-workspace--in-stage')).not.toBeNull();
+    const stageSourceGroup = screen.getByRole('group', { name: 'Filter by source' });
+    expect(within(stageSourceGroup).getByRole('button', { name: /All sources\s*2/ })).toBeTruthy();
+    expect(within(stageSourceGroup).getByRole('button', { name: /Main album\s*1/ })).toBeTruthy();
+    expect(within(stageSourceGroup).getByRole('button', { name: /Julia\s*1/ })).toBeTruthy();
+    expect(within(stageSourceGroup).queryByRole('button', { name: /Clood/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Hide videos/ })).toBeNull();
+  });
 });
