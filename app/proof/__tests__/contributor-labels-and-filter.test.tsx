@@ -517,6 +517,9 @@ describe('Collect (event / shared upload) mode', () => {
     expect(screen.getByRole('button', { name: 'Download all photos (.zip)' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Toggle photo book vote/i })).toBeNull();
     const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
+    expect(within(sourceGroup).getByRole('button', { name: /All sources/ })).toBeTruthy();
+    expect(within(sourceGroup).queryByRole('button', { name: /Main album/ })).toBeNull();
+    expect(within(sourceGroup).getByRole('button', { name: /Ralf/ })).toBeTruthy();
     expect(within(sourceGroup).getByRole('button', { name: /Julia/ })).toBeTruthy();
   });
 

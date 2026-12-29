@@ -717,7 +717,16 @@ function ProofClusterWorkspaceInner({
     }
     return [
       { id: 'all', label: p.filterSourceAll, count: statusScoped.length, isContributor: false },
-      { id: 'primary', label: p.filterSourcePrimary, count: primaryCount, isContributor: false },
+      ...(!isCollect || primaryCount > 0
+        ? [
+            {
+              id: 'primary',
+              label: p.filterSourcePrimary,
+              count: primaryCount,
+              isContributor: false,
+            },
+          ]
+        : []),
       ...contributorLabels.map((label) => ({
         id: `contributor:${label}`,
         label,
@@ -725,7 +734,16 @@ function ProofClusterWorkspaceInner({
         isContributor: true,
       })),
     ];
-  }, [hasContributors, mediaScopedTokens, session, activeFilter, assetById, p, contributorLabels]);
+  }, [
+    hasContributors,
+    mediaScopedTokens,
+    session,
+    activeFilter,
+    assetById,
+    p,
+    contributorLabels,
+    isCollect,
+  ]);
 
   const mediaScopedImages = useMemo(
     () => (hideVideos ? images.filter((img) => img.type !== 'video') : images),

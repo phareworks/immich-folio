@@ -193,7 +193,15 @@
   --proof-ok-solid: #15803d;
   --proof-warn: #fbbf24;
   --proof-err: var(--error);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
   padding-bottom: 96px;
+}
+
+html:has(.proof-workspace),
+body:has(.proof-workspace) {
+  overflow-x: clip;
 }
 
 [data-theme='light'] .proof-workspace {
@@ -205,6 +213,7 @@
 
 .proof-toolbar {
   max-width: var(--content-max-width, 1360px);
+  min-width: 0;
   margin: 0 auto 24px;
   padding: 0 var(--content-padding, 24px);
   display: flex;
@@ -225,12 +234,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .proof-reviewer-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--bg-card);
@@ -315,7 +327,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 10px 16px;
 }
 
@@ -427,6 +439,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
+  min-width: 0;
+  max-width: 100%;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -435,6 +449,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .proof-filter-pill {
@@ -518,7 +534,7 @@
   margin: 0 auto;
   padding: 0 var(--content-padding, 24px);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -526,6 +542,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   text-align: left;
   padding: 0;
   border-radius: var(--radius-lg);
@@ -600,6 +617,7 @@
   font-size: 1.15rem;
   font-weight: 400;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 .proof-stage-card__count {
@@ -638,6 +656,7 @@
 
 .proof-stage-bar {
   max-width: var(--content-max-width, 1360px);
+  min-width: 0;
   margin: 0 auto 20px;
   padding: 12px var(--content-padding, 24px);
   display: flex;
@@ -655,6 +674,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.proof-stage-bar__left > div {
+  min-width: 0;
 }
 
 .proof-back-btn {
@@ -687,6 +712,7 @@
   font-family: var(--font-serif);
   font-size: 1.3rem;
   font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .proof-stage-bar__dates {
@@ -704,6 +730,7 @@
   position: sticky;
   top: var(--header-height, 64px);
   z-index: 20;
+  max-width: 100%;
   margin-bottom: 18px;
   border-bottom: 1px solid var(--border-subtle);
   background: color-mix(in srgb, var(--bg-primary) 90%, transparent);
@@ -713,12 +740,14 @@
 
 .proof-day-nav__inner {
   max-width: var(--content-max-width, 1360px);
+  min-width: 0;
   margin: 0 auto;
   padding: 10px var(--content-padding, 24px);
   display: flex;
   align-items: center;
   gap: 8px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
 
@@ -778,6 +807,7 @@
 
 .proof-day-groups {
   max-width: var(--content-max-width, 1360px);
+  min-width: 0;
   margin: 0 auto;
   padding: 0 var(--content-padding, 24px);
   display: flex;
@@ -786,6 +816,8 @@
 }
 
 .proof-day-group {
+  min-width: 0;
+  max-width: 100%;
   scroll-margin-top: calc(var(--header-height, 64px) + 68px);
   border-top: 1px solid var(--border-subtle);
   background: transparent;
@@ -878,7 +910,7 @@
 
 .proof-photo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
   gap: 12px;
   content-visibility: auto;
   contain-intrinsic-size: auto 480px;
@@ -904,6 +936,7 @@
 
 .proof-tile {
   position: relative;
+  min-width: 0;
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
@@ -1753,7 +1786,7 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
   .proof-toolbar {
     gap: 8px;
     margin-bottom: 14px;
-    padding: 0 14px;
+    padding: 0;
   }
 
   .proof-toolbar__top {
@@ -1796,36 +1829,23 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
   }
 
   .proof-filters-top {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    flex-wrap: wrap;
+    overflow-x: visible;
     gap: 6px;
-    padding-bottom: 6px;
-  }
-
-  .proof-filters-top::-webkit-scrollbar,
-  .proof-filters::-webkit-scrollbar {
-    display: none;
+    padding-bottom: 8px;
   }
 
   .proof-filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    gap: 6px;
-  }
-
-  .proof-filters--source {
+    flex-wrap: wrap;
     overflow-x: visible;
-    flex-shrink: 0;
+    gap: 6px;
   }
 
   .proof-filter-pill,
   .proof-hide-videos {
     flex-shrink: 0;
     white-space: nowrap;
+    max-width: 100%;
     min-height: 32px;
     padding: 4px 10px;
     font-size: 0.76rem;
@@ -1835,8 +1855,20 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
     margin-left: 0;
   }
 
+  .proof-stage-bar {
+    padding: 12px 0;
+  }
+
+  .proof-day-nav__inner {
+    padding: 10px 0;
+  }
+
+  .proof-day-groups {
+    padding: 0;
+  }
+
   .proof-stages-grid {
-    padding: 0 14px;
+    padding: 0;
     gap: 14px;
   }
 
