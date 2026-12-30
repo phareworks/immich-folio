@@ -84,8 +84,11 @@ COPY --from=builder /app/lib/mapTiles.ts ./lib/mapTiles.ts
 COPY --from=builder /app/lib/siteUrl.ts ./lib/siteUrl.ts
 COPY --from=deps /app/node_modules/js-yaml ./node_modules/js-yaml
 
-# Content dir must be writable for admin saves (ownership fixed at runtime)
-RUN chown -R nextjs:nodejs /app/content
+# Ensure root-owned runtime assets and scripts (public/, .next/, scripts/, lib/)
+# stay world-readable even when built from a checkout with a restrictive umask
+# (e.g. 0007/0027), while remaining read-only for nextjs:nodejs. Content dir must
+# be writable for admin saves (ownership also fixed at runtime).
+RUN chmod -R a+rX /app && chown -R nextjs:nodejs /app/content
 
 EXPOSE 7211
 

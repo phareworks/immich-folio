@@ -1,38 +1,46 @@
 /**
- * Process-wide concurrency and stall guards for long-lived binary media streams
- * (/api/video, /api/download, /api/zoom, /api/proof/.../zoom).
+ * Process-wide concurrency and stall guards for binary media streams.
+ *
+ * Two separate pools prevent heavy long-lived streams (/api/video,
+ * /api/download, /api/zoom, /api/proof/.../zoom, /api/proof/.../download) from
+ * sharing a tight per-IP ceiling with lightweight grid thumbnails and previews
+ * (/api/image/[id]), which browsers request in parallel bursts over HTTP/2 and
+ * which families/events often share behind a single NAT IP.
  *
  * Per-minute rate limits only bound how fast streams *start*, not how many
  * slow-reading connections stay open pinning Immich sockets and memory.
  * State lives on globalThis so separate Next.js route bundles enforce one
- * combined per-IP and global ceiling.
+ * combined per-IP and global ceiling per pool.
  */
 
 export const MAX_MEDIA_STREAMS_PER_IP = 6;
 export const MAX_GLOBAL_MEDIA_STREAMS = 24;
+export const MAX_IMAGE_STREAMS_PER_IP = 48;
+export const MAX_GLOBAL_IMAGE_STREAMS = 128;
 export const MEDIA_STREAM_STALL_MS = 60_000;
 export const MEDIA_SLOT_RETRY_AFTER = 10;
 
 const MEDIA_STREAMS_KEY = Symbol.for('immich-folio.media-streams.v1');
+const IMAGE_STREAMS_KEY = Symbol.for('immich-folio.image-streams.v1');
 
 interface MediaStreamsState {
   byIp: Map<string, number>;
   total: number;
 }
 
-function state(): MediaStreamsState {
+function poolState(key: symbol): MediaStreamsState {
   const g = globalThis as Record<symbol, MediaStreamsState | undefined>;
-  return (g[MEDIA_STREAMS_KEY] ??= { byIp: new Map<string, number>(), total: 0 });
+  return (g[key] ??= { byIp: new Map<string, number>(), total: 0 });
 }
 
-/**
- * Reserve one media stream slot for `ip` (and one global slot). Returns an
- * idempotent release callback, or `null` when either ceiling is reached.
- */
-export function acquireMediaStreamSlot(ip: string): (() => void) | null {
-  const s = state();
+function acquireFromPool(
+  s: MediaStreamsState,
+  ip: string,
+  maxPerIp: number,
+  maxGlobal: number,
+): (() => void) | null {
   const current = s.byIp.get(ip) ?? 0;
-  if (current >= MAX_MEDIA_STREAMS_PER_IP || s.total >= MAX_GLOBAL_MEDIA_STREAMS) {
+  if (current >= maxPerIp || s.total >= maxGlobal) {
     return null;
   }
   s.byIp.set(ip, current + 1);
@@ -47,6 +55,33 @@ export function acquireMediaStreamSlot(ip: string): (() => void) | null {
     else s.byIp.delete(ip);
     s.total = Math.max(0, s.total - 1);
   };
+}
+
+/**
+ * Reserve one heavy media stream slot for `ip` (and one global slot). Returns
+ * an idempotent release callback, or `null` when either ceiling is reached.
+ */
+export function acquireMediaStreamSlot(ip: string): (() => void) | null {
+  return acquireFromPool(
+    poolState(MEDIA_STREAMS_KEY),
+    ip,
+    MAX_MEDIA_STREAMS_PER_IP,
+    MAX_GLOBAL_MEDIA_STREAMS,
+  );
+}
+
+/**
+ * Reserve one lightweight image rendition slot for `ip` (and one global slot).
+ * Isolated from `acquireMediaStreamSlot` so parallel thumbnail grids never hit
+ * the tight video/download ceiling.
+ */
+export function acquireImageStreamSlot(ip: string): (() => void) | null {
+  return acquireFromPool(
+    poolState(IMAGE_STREAMS_KEY),
+    ip,
+    MAX_IMAGE_STREAMS_PER_IP,
+    MAX_GLOBAL_IMAGE_STREAMS,
+  );
 }
 
 /**
@@ -169,15 +204,24 @@ export function guardMediaStream(
   );
 }
 
-/** Test seam: inspect open media stream count (per-IP or global total). */
+/** Test seam: inspect open heavy media stream count (per-IP or global total). */
 export function __mediaStreamsInFlight(ip?: string): number {
-  const s = state();
+  const s = poolState(MEDIA_STREAMS_KEY);
   return ip === undefined ? s.total : (s.byIp.get(ip) ?? 0);
 }
 
-/** Test seam: clear tracked media streams between unit tests. */
+/** Test seam: inspect open image rendition stream count (per-IP or global total). */
+export function __imageStreamsInFlight(ip?: string): number {
+  const s = poolState(IMAGE_STREAMS_KEY);
+  return ip === undefined ? s.total : (s.byIp.get(ip) ?? 0);
+}
+
+/** Test seam: clear tracked media and image streams between unit tests. */
 export function __resetMediaStreamsForTests(): void {
-  const s = state();
-  s.byIp.clear();
-  s.total = 0;
+  const media = poolState(MEDIA_STREAMS_KEY);
+  media.byIp.clear();
+  media.total = 0;
+  const images = poolState(IMAGE_STREAMS_KEY);
+  images.byIp.clear();
+  images.total = 0;
 }

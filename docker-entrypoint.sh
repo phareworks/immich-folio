@@ -18,20 +18,23 @@ if [ -n "$CACHE_DIR" ]; then
   # Collapse repeated slashes and drop trailing slashes before matching.
   NORM_CACHE_DIR=$(printf '%s' "$CACHE_DIR" | sed -e 's://*:/:g' -e 's:/*$::')
   [ -z "$NORM_CACHE_DIR" ] && NORM_CACHE_DIR="/"
+  CACHE_SAFE=0
   case "$NORM_CACHE_DIR" in
     /*)
       case "$NORM_CACHE_DIR" in
-        */../*|*/..|/|/app|/app/*|/bin|/bin/*|/dev|/dev/*|/etc|/etc/*|/lib|/lib/*|/proc|/proc/*|/root|/root/*|/sbin|/sbin/*|/sys|/sys/*|/tmp|/usr|/usr/*|/var/run|/var/run/*)
+        */../*|*/..)
+          echo "Refusing unsafe CACHE_DIR: $CACHE_DIR" >&2
+          unset CACHE_DIR
+          ;;
+        /app/cache|/app/cache/*)
+          CACHE_SAFE=1
+          ;;
+        /|/app|/app/*|/bin|/bin/*|/dev|/dev/*|/etc|/etc/*|/lib|/lib/*|/proc|/proc/*|/root|/root/*|/sbin|/sbin/*|/sys|/sys/*|/tmp|/usr|/usr/*|/var/run|/var/run/*)
           echo "Refusing unsafe CACHE_DIR: $CACHE_DIR" >&2
           unset CACHE_DIR
           ;;
         *)
-          CACHE_DIR="$NORM_CACHE_DIR"
-          export CACHE_DIR
-          mkdir -p "$CACHE_DIR" 2>/dev/null || true
-          if [ -d "$CACHE_DIR" ] && ! su-exec nextjs:nodejs test -w "$CACHE_DIR"; then
-            chown -hR nextjs:nodejs "$CACHE_DIR" 2>/dev/null || true
-          fi
+          CACHE_SAFE=1
           ;;
       esac
       ;;
@@ -40,6 +43,14 @@ if [ -n "$CACHE_DIR" ]; then
       unset CACHE_DIR
       ;;
   esac
+  if [ "$CACHE_SAFE" = "1" ]; then
+    CACHE_DIR="$NORM_CACHE_DIR"
+    export CACHE_DIR
+    mkdir -p "$CACHE_DIR" 2>/dev/null || true
+    if [ -d "$CACHE_DIR" ] && ! su-exec nextjs:nodejs test -w "$CACHE_DIR"; then
+      chown -hR nextjs:nodejs "$CACHE_DIR" 2>/dev/null || true
+    fi
+  fi
 fi
 
 # Drop UID and GID privileges and run the app as nextjs:nodejs

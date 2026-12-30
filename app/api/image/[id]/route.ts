@@ -18,7 +18,7 @@ import { getConfig } from '@/lib/config';
 import { env } from '@/lib/env';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 import { siteLockResponse } from '@/lib/auth';
-import { acquireMediaStreamSlot, guardMediaStream } from '@/lib/mediaStreamGuard';
+import { acquireImageStreamSlot, guardMediaStream } from '@/lib/mediaStreamGuard';
 
 /**
  * Bumping this changes every rendition's ETag, so a revalidating cache fetches
@@ -159,7 +159,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
   }
 
-  const releaseSlot = acquireMediaStreamSlot(ip);
+  const releaseSlot = acquireImageStreamSlot(ip);
   if (!releaseSlot) {
     return NextResponse.json(
       { error: 'Too many concurrent media requests' },

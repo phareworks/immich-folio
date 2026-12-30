@@ -22,10 +22,14 @@ import {
   setCachedOgCard,
 } from '@/lib/ogCache';
 import {
+  MAX_GLOBAL_IMAGE_STREAMS,
   MAX_GLOBAL_MEDIA_STREAMS,
+  MAX_IMAGE_STREAMS_PER_IP,
   MAX_MEDIA_STREAMS_PER_IP,
+  __imageStreamsInFlight,
   __mediaStreamsInFlight,
   __resetMediaStreamsForTests,
+  acquireImageStreamSlot,
   acquireMediaStreamSlot,
   guardMediaStream,
 } from '@/lib/mediaStreamGuard';
@@ -245,6 +249,42 @@ describe('Batch 3 regression: Media stream concurrency & abort/stall cleanup (F-
     expect(acquireMediaStreamSlot('10.0.0.250')).toBeNull();
 
     releases.forEach((r) => r());
+    expect(__mediaStreamsInFlight()).toBe(0);
+  });
+
+  it('keeps image rendition slots isolated from heavy media slots and enforces image ceilings', () => {
+    const mediaReleases: Array<() => void> = [];
+    for (let i = 0; i < MAX_MEDIA_STREAMS_PER_IP; i++) {
+      mediaReleases.push(acquireMediaStreamSlot('10.0.0.5')!);
+    }
+    expect(acquireMediaStreamSlot('10.0.0.5')).toBeNull();
+
+    const imageReleases: Array<() => void> = [];
+    for (let i = 0; i < MAX_IMAGE_STREAMS_PER_IP; i++) {
+      const rel = acquireImageStreamSlot('10.0.0.5');
+      expect(rel).toBeTruthy();
+      imageReleases.push(rel!);
+    }
+    expect(acquireImageStreamSlot('10.0.0.5')).toBeNull();
+    expect(__imageStreamsInFlight('10.0.0.5')).toBe(MAX_IMAGE_STREAMS_PER_IP);
+
+    // Fill remaining global image slots from distinct IPs.
+    let ipIdx = 10;
+    while (__imageStreamsInFlight() < MAX_GLOBAL_IMAGE_STREAMS) {
+      const rel = acquireImageStreamSlot(`10.0.1.${ipIdx++}`);
+      expect(rel).toBeTruthy();
+      imageReleases.push(rel!);
+    }
+    expect(acquireImageStreamSlot('10.0.1.250')).toBeNull();
+
+    // Media slots from another IP remain unaffected while the image pool is full.
+    const unaffectedMedia = acquireMediaStreamSlot('10.0.2.1');
+    expect(unaffectedMedia).toBeTruthy();
+    unaffectedMedia!();
+
+    imageReleases.forEach((r) => r());
+    mediaReleases.forEach((r) => r());
+    expect(__imageStreamsInFlight()).toBe(0);
     expect(__mediaStreamsInFlight()).toBe(0);
   });
 

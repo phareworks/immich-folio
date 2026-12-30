@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
 
@@ -479,6 +481,58 @@ describe('Batch 7 regression: Docker, Compose & GitHub Actions hardening (F-13, 
     expect(dockerfile).toContain('npm ci --omit=dev --ignore-scripts');
     expect(dockerfile).toContain('npm ci --ignore-scripts');
     expect(dockerfile).not.toMatch(/COPY --from=builder --chown=nextjs:nodejs \/app\/\.next/);
+    expect(dockerfile).toContain('RUN chmod -R a+rX /app && chown -R nextjs:nodejs /app/content');
+  });
+
+  it('allows /app/cache and non-system paths in docker-entrypoint.sh while refusing unsafe CACHE_DIR values', () => {
+    const entrypoint = fs.readFileSync(path.join(ROOT, 'docker-entrypoint.sh'), 'utf8');
+    const blockMatch = entrypoint.match(/if \[ -n "\$CACHE_DIR" \]; then[\s\S]*?\nfi/);
+    expect(blockMatch).toBeTruthy();
+
+    const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-sh-stubs-'));
+    try {
+      for (const name of ['mkdir', 'chown', 'su-exec']) {
+        const stub = path.join(stubDir, name);
+        fs.writeFileSync(stub, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+      }
+
+      const probe = (input: string) =>
+        execFileSync(
+          '/bin/sh',
+          ['-c', `${blockMatch![0]}\nprintf '%s' "\${CACHE_DIR:-__UNSET__}"`],
+          {
+            env: {
+              ...process.env,
+              PATH: `${stubDir}:${process.env.PATH ?? ''}`,
+              CACHE_DIR: input,
+            },
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+          },
+        );
+
+      expect(probe('/app/cache')).toBe('/app/cache');
+      expect(probe('/app/cache/')).toBe('/app/cache');
+      expect(probe('/app//cache/sub')).toBe('/app/cache/sub');
+      expect(probe('/var/cache/immich-folio')).toBe('/var/cache/immich-folio');
+
+      for (const unsafe of [
+        '/app',
+        '/app/content',
+        '/app/.next',
+        '/app/public',
+        '/app/cache-evil',
+        '/app/cache/../content',
+        '/app/cache/..',
+        '/etc',
+        '/',
+        'cache',
+      ]) {
+        expect(probe(unsafe), `expected ${unsafe} to be refused`).toBe('__UNSET__');
+      }
+    } finally {
+      fs.rmSync(stubDir, { recursive: true, force: true });
+    }
   });
 
   it('hardens docker-compose.yml with read_only, no-new-privileges, cap_drop ALL and loopback binding', () => {

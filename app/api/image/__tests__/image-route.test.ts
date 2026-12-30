@@ -7,7 +7,12 @@ import { GET } from '../[id]/route';
 import { encodeAssetId } from '@/lib/tokens';
 import { immich, ImmichUnavailableError } from '@/lib/immich';
 import { diskImageCache } from '@/lib/diskCache';
-import { __resetMediaStreamsForTests } from '@/lib/mediaStreamGuard';
+import {
+  MAX_IMAGE_STREAMS_PER_IP,
+  __imageStreamsInFlight,
+  __resetMediaStreamsForTests,
+  acquireImageStreamSlot,
+} from '@/lib/mediaStreamGuard';
 
 const published = vi.hoisted(() => ({
   value: true,
@@ -112,6 +117,50 @@ describe('GET /api/image/[id]', () => {
     const res = await call(encodeAssetId(ASSET_ID));
     expect(res.status).toBe(200);
     expect(mockStream).toHaveBeenCalledWith(ASSET_ID, 'preview', true);
+  });
+
+  it('serves more than 6 simultaneous uncached requests from the same IP and enforces the image ceiling', async () => {
+    const token = encodeAssetId(ASSET_ID);
+    const pendingControllers: Array<ReadableStreamDefaultController<Uint8Array>> = [];
+    mockStream.mockImplementation(async () => ({
+      stream: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2, 3]));
+          pendingControllers.push(controller);
+        },
+      }),
+      contentType: 'image/jpeg',
+      contentLength: '3',
+    }));
+
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, (_, idx) =>
+        call(token, `?size=thumbnail&v=${idx + 1}`, { 'x-forwarded-for': '203.0.113.10' }),
+      ),
+    );
+    for (const res of responses) {
+      expect(res.status).toBe(200);
+    }
+    expect(__imageStreamsInFlight()).toBe(12);
+
+    // Close and drain the 12 in-flight streams cleanly.
+    for (const controller of pendingControllers) {
+      controller.close();
+    }
+    await Promise.all(responses.map((res) => res.arrayBuffer()));
+    expect(__imageStreamsInFlight()).toBe(0);
+
+    // Exhaust the dedicated per-IP image pool and confirm 429 with Retry-After.
+    const releases: Array<() => void> = [];
+    for (let i = 0; i < MAX_IMAGE_STREAMS_PER_IP; i++) {
+      releases.push(acquireImageStreamSlot('unknown')!);
+    }
+    const throttled = await call(token, '?size=thumbnail');
+    expect(throttled.status).toBe(429);
+    expect(throttled.headers.get('Retry-After')).toBe('2');
+    expect(throttled.headers.get('Cache-Control')).toBe('no-store');
+    releases.forEach((release) => release());
+    expect(__imageStreamsInFlight()).toBe(0);
   });
 
   describe('photos edited in Immich (#831)', () => {
