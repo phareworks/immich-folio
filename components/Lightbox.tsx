@@ -807,7 +807,11 @@ export function Lightbox({
                   : undefined
                 : zoom.imageStyle
             }
-            onLoad={() => {
+            onLoad={(e) => {
+              const { naturalWidth, naturalHeight, style } = e.currentTarget;
+              if (naturalWidth && naturalHeight) {
+                style.setProperty('--photo-ratio', String(naturalWidth / naturalHeight));
+              }
               setImageLoaded(true);
               setMediaError(false);
             }}

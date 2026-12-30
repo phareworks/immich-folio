@@ -192,6 +192,27 @@ describe('Lightbox slideshow crossfade & exhibition controls (#886)', () => {
     expect(outgoingAfterRerender?.style.getPropertyValue('--kb-y')).not.toBe('');
   });
 
+  it('hands the loaded photo ratio to the still frame and keeps it through the crossfade', () => {
+    render(<Harness initialSlideshow />);
+    const dialog = screen.getByRole('dialog');
+    const first = dialog.querySelector<HTMLImageElement>('img[src^="/p/a1"]')!;
+    Object.defineProperty(first, 'naturalWidth', { value: 1200 });
+    Object.defineProperty(first, 'naturalHeight', { value: 800 });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Slideshow options' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Subtle pan and zoom' }));
+    fireEvent.load(first);
+    expect(first.style.getPropertyValue('--photo-ratio')).toBe('1.5');
+
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    const outgoing = dialog.querySelector<HTMLImageElement>(
+      'img[src^="/p/a1"][aria-hidden="true"]',
+    );
+    expect(outgoing?.style.getPropertyValue('--photo-ratio')).toBe('1.5');
+  });
+
   it('renders the museum-style placard when toggled on and keeps it visible when idle', async () => {
     render(<Harness initialSlideshow />);
     const dialog = screen.getByRole('dialog');
