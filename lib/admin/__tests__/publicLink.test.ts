@@ -78,6 +78,8 @@ describe('GET /api/admin/proofing siteUrl (#922)', () => {
       sessions: [],
       webhookConfigured: false,
       siteUrl: 'https://gallery.example.com',
+      guestUploadsEnabled: false,
+      uploadSharedAlbums: [],
     });
   });
 
@@ -88,6 +90,8 @@ describe('GET /api/admin/proofing siteUrl (#922)', () => {
       sessions: [],
       webhookConfigured: false,
       siteUrl: null,
+      guestUploadsEnabled: false,
+      uploadSharedAlbums: [],
     });
   });
 });

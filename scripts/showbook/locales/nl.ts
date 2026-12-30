@@ -1,14 +1,14 @@
 import type { ShowbookCopy } from '../types.ts';
 
 export const nl: ShowbookCopy = {
-  editionLabel: 'SHOWBOOK · V0.25.0',
+  editionLabel: 'SHOWBOOK · V0.26.0',
   runningBrand: 'IMMICH FOLIO',
   cover: {
     kicker: 'SELF-HOSTED FOTOGRAFIEPORTFOLIO',
     titleLines: ['JOUW', 'IMMICH', 'OP HET', 'PODIUM.'],
     subtitle:
       'Publiceer geselecteerde Immich-albums als een snel portfolio en fotojournaal op galerieniveau — terwijl je Immich-server volledig privé op je lokale netwerk blijft.',
-    metaLeft: 'EDITIE V0.25.0 · STUDIO MODERN',
+    metaLeft: 'EDITIE V0.26.0 · STUDIO MODERN',
     metaRight: 'FOTOGRAFIE · ARCHITECTUUR · GIDS',
     exifLabel: '',
   },
@@ -258,8 +258,8 @@ export const nl: ShowbookCopy = {
       },
       {
         num: '03',
-        title: 'TOETSENBORD & SWIPE',
-        body: 'Pijltjes, Esc, I voor EXIF, vegen op mobiel en deelbare #photo-N deeplinks.',
+        title: 'TOETSENBORD, SWIPE & KIOSK',
+        body: 'Pijltjes, omlaag vegen om te sluiten, schermvullende crossfade-slideshow, vaste-kader Ken Burns & QR.',
       },
       {
         num: '04',
@@ -301,24 +301,20 @@ export const nl: ShowbookCopy = {
     ],
   },
   proofing: {
-    kicker: '06 — KLANTSELECTIE & LEVERING',
-    title: 'VAN KLANTKEUZE NAAR SCHONE ZIP.',
-    lead: 'Deel een privélink na een shoot. Klanten markeren favorieten op de server, zetten hun eindkeuze vast en sturen direct een webhook — klaar voor Lightroom en ZIP-levering.',
+    kicker: '06 — FOTOBOEK-SELECTIE & VERZAMELALBUMS',
+    title: 'TWEE MODI. ÉÉN STRAKKE WORKFLOW.',
+    lead: 'Deel een privélink om samen een fotoboek te kiezen — of kies de verzamelmodus waarin gasten uploaden, per dag bladeren en originelen direct opslaan op hun telefoon.',
     bullets: [
-      '192-bit privélinks (/proof/<token>) met vervaldatum & downloadlimiet',
-      'Favorieten op de server, vergrendeling & Discord/Slack/n8n-webhooks',
-      'Bestandsnamen met één klik exporteren voor Lightroom en CSV',
-      'ZIP van originelen per album zonder GPS in JPEG, HEIC, AVIF, MP4 & MOV',
+      'Fotoboekmodus: samen stemmen, akkoord-badges, notities, bewerk-vlaggen & etappes',
+      'Verzamelmodus: gast-uploads, 3-kol. mobiel raster, daggroepen & Web Share',
+      '192-bit /proof/<token>-links, PIN, vervaldatum, downloadlimiet & webhooks',
+      'Lightroom-/CSV-export plus GPS-vrije ZIP’s (JPEG, HEIC, AVIF, MP4 & MOV)',
     ],
-    sampleBadge: '♥ 14 GESELECTEERD · KLANTSELECTIE',
+    sampleBadge: '♥ 14 GESELECTEERD · FOTOBOEK & VERZAMEL',
     sampleMeta: 'PLAAT 03 · ',
-    workflowLabel: 'AFB. 04 — VOLLEDIGE KLANTSELECTIE-PIPELINE',
-    workflowTag: '/PROOF/<TOKEN> · WEBHOOK · ZIP ZONDER GPS',
-    highlights: [
-      'GEEN KLANTACCOUNTS NODIG',
-      'PRIVACYVEILIG GPS VERWIJDEREN',
-      'SNELLE FAVORIETEN OOK IN ALBUMS',
-    ],
+    workflowLabel: 'AFB. 04 — FOTOBOEK- & VERZAMELALBUM-PIPELINE',
+    workflowTag: '/PROOF/<TOKEN> · GAST-UPLOADS · ZIP ZONDER GPS',
+    highlights: ['FOTOBOEK & EVENT-MODUS', 'PRIVACYVEILIG GPS VERWIJDEREN', 'GEEN ACCOUNTS NODIG'],
   },
   admin: {
     kicker: '07 — ADMIN STUDIO · VISUEEL BEHEER',
@@ -367,9 +363,9 @@ export const nl: ShowbookCopy = {
     lead: 'Bundel albums in collectiepagina’s, deel verborgen sets met wachtwoord, toon je apparatuur op Over mij en breng reizen in kaart op een interactieve GPS-wereldkaart.',
     collectionCaption: 'COLLECTIEPAGINA · GEBUNDELDE ALBUMS & METABALK',
     aboutCaption: 'OVER MIJ · PORTRET, BIO & APPARATUURLIJST',
-    mapCaption: 'WERELDKAART · GPS-CLUSTERS & EIGEN KAARTLAGEN',
+    mapCaption: 'WERELDKAART · 3D-GLOBE & EIGEN KAARTLAGEN',
     footerBadges: [
-      { label: '6 TALEN', desc: 'NL · EN · DE · FR · ES · IT in de frontend' },
+      { label: '8 TALEN', desc: 'NL · EN · DE · FR · ES · IT · JA · ZH-CN' },
       { label: 'COOKIELOZE ANALYTICS', desc: 'Lokale bezoekcijfers zonder trackers' },
       { label: 'DYNAMISCHE OG-BEELDEN', desc: 'Automatische social preview-kaarten' },
       { label: 'VERBORGEN & WACHTWOORD', desc: 'Directe links & beveiliging per pagina' },
@@ -401,11 +397,11 @@ export const nl: ShowbookCopy = {
     specs: [
       { label: 'STACK', value: 'Next.js 16 · React 19 · TypeScript · Vanilla CSS' },
       { label: 'IMAGE', value: 'ghcr.io/phareworks/immich-folio:latest (~150 MB non-root)' },
-      { label: 'IMMICH', value: 'Immich Server 3.0+ (lokale LAN-URL + beperkte API-sleutel)' },
+      { label: 'IMMICH', value: 'Immich 3.0–4.0+ of DEMO_MODE=true zonder Immich' },
       { label: 'THEMA’S', value: '14 donker/licht-presets · 6 3D-stijlen · 7 hero’s · 6+ rasters' },
-      { label: 'BEVEILIGING', value: 'Reverse proxy · AES-256 asset-tokens · IP-rate-limiting' },
-      { label: 'PRESTATIES', value: 'In-memory TTL-cache · stale-fallback · optionele CDN' },
-      { label: 'TALEN', value: 'Nederlands, English, Deutsch, Français, Español, Italiano' },
+      { label: 'BEVEILIGING', value: 'OWASP-hardened · AES-256 · SSO ADMIN_AUTH_HEADER' },
+      { label: 'PRESTATIES', value: 'Permanente schijfcache · pre-warm · stale-fallback · CDN' },
+      { label: 'TALEN', value: 'NL, EN, DE, FR, ES, IT, JA & ZH-CN' },
       { label: 'LICENTIE', value: 'MIT Open Source · Trivy-scan bij elke release' },
     ],
   },
@@ -414,7 +410,7 @@ export const nl: ShowbookCopy = {
     statement: 'JOUW ARCHIEF BLIJFT VAN JOU. JOUW WERK KRIJGT HET LICHT DAT HET VERDIENT.',
     plateLabel: 'SLOTPLAAT · ',
     meta: [
-      { label: 'PROJECT', value: 'Immich Folio · Release v0.25.0' },
+      { label: 'PROJECT', value: 'Immich Folio · Release v0.26.0' },
       {
         label: 'BRONCODE',
         value: 'github.com/phareworks/immich-folio',

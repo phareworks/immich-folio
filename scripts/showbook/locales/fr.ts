@@ -1,14 +1,14 @@
 import type { ShowbookCopy } from '../types.ts';
 
 export const fr: ShowbookCopy = {
-  editionLabel: 'SHOWBOOK · V0.25.0',
+  editionLabel: 'SHOWBOOK · V0.26.0',
   runningBrand: 'IMMICH FOLIO',
   cover: {
     kicker: 'PORTFOLIO PHOTO AUTO-HÉBERGÉ',
     titleLines: ['VOTRE', 'IMMICH', 'SUR LE', 'DEVANT.'],
     subtitle:
       'Publiez vos albums Immich sélectionnés en un portfolio et journal photo de qualité galerie — tout en gardant votre serveur Immich strictement privé sur votre réseau local.',
-    metaLeft: 'ÉDITION V0.25.0 · STUDIO MODERN',
+    metaLeft: 'ÉDITION V0.26.0 · STUDIO MODERN',
     metaRight: 'PHOTOGRAPHIE · ARCHITECTURE · GUIDE',
     exifLabel: '',
   },
@@ -258,8 +258,8 @@ export const fr: ShowbookCopy = {
       },
       {
         num: '03',
-        title: 'CLAVIER & BALAYAGE',
-        body: 'Flèches, Échap, I pour l’EXIF, geste tactile sur mobile et liens directs #photo-N.',
+        title: 'CLAVIER, GESTES & KIOSQUE',
+        body: 'Flèches, balayage vers le bas, diaporama fondu plein écran, Ken Burns à cadre fixe, cartel & QR hors ligne.',
       },
       {
         num: '04',
@@ -301,23 +301,23 @@ export const fr: ShowbookCopy = {
     ],
   },
   proofing: {
-    kicker: '06 — SÉLECTION CLIENT & LIVRAISON',
-    title: 'DE LA SÉLECTION AU ZIP PROPRE.',
-    lead: 'Partagez un lien privé après une séance. Vos clients ajoutent leurs favoris côté serveur, verrouillent leur choix final et déclenchent un webhook — prêt pour Lightroom et la livraison.',
+    kicker: '06 — LIVRE PHOTO & ALBUMS COLLECTIFS',
+    title: 'DEUX MODES. UN SEUL FLUX.',
+    lead: 'Partagez un lien privé pour choisir un livre photo à plusieurs — ou passez en mode Collection d’événement : vos invités ajoutent, parcourent par jour et enregistrent les originaux.',
     bullets: [
-      'Liens privés 192 bits (/proof/<token>) avec expiration et quota ZIP',
-      'Favoris sauvegardés serveur, verrouillage & alertes Discord/Slack/n8n',
-      'Export des noms de fichiers en un clic pour Lightroom et CSV',
-      'ZIP des originaux par album avec GPS retiré (JPEG, HEIC, AVIF, MP4, MOV)',
+      'Mode livre photo : votes multiples, accords, notes, retouches & étapes de voyage',
+      'Mode événement : ajouts invités, grille mobile 3 col., groupes par jour & Web Share',
+      'Liens 192 bits (/proof/<token>), code PIN, expiration, quotas & webhooks',
+      'Export Lightroom/CSV et ZIP sans GPS (JPEG, HEIC, AVIF, MP4, MOV)',
     ],
-    sampleBadge: '♥ 14 SÉLECTIONNÉES · PROOFING CLIENT',
+    sampleBadge: '♥ 14 SÉLECTIONNÉES · LIVRE & COLLECTE',
     sampleMeta: 'PLANCHE 03 · ',
-    workflowLabel: 'FIG. 04 — CHAÎNE COMPLÈTE DE SÉLECTION CLIENT',
-    workflowTag: '/PROOF/<TOKEN> · WEBHOOK · ZIP SANS GPS',
+    workflowLabel: 'FIG. 04 — PIPELINE LIVRE PHOTO & COLLECTE',
+    workflowTag: '/PROOF/<TOKEN> · AJOUTS INVITÉS · ZIP SANS GPS',
     highlights: [
-      'AUCUN COMPTE CLIENT REQUIS',
+      'MODES LIVRE & ÉVÉNEMENT',
       'NETTOYAGE GPS RESPECTUEUX DU PRIVÉ',
-      'FAVORIS RAPIDES AUSSI EN ALBUM',
+      'AUCUN COMPTE REQUIS',
     ],
   },
   admin: {
@@ -367,9 +367,9 @@ export const fr: ShowbookCopy = {
     lead: 'Regroupez vos albums en collections, partagez des séries non listées par mot de passe, présentez votre matériel sur À propos et tracez vos voyages sur la carte GPS.',
     collectionCaption: 'PAGE COLLECTION · ALBUMS REGROUPÉS & MÉTADONNÉES',
     aboutCaption: 'À PROPOS · PORTRAIT, BIO & MATÉRIEL INDEXÉ',
-    mapCaption: 'CARTE GPS · CLUSTERS & FONDS DE CARTE LIBRES',
+    mapCaption: 'CARTE GPS · GLOBE 3D & FONDS PERSONNALISÉS',
     footerBadges: [
-      { label: '6 LANGUES', desc: 'Interface FR · EN · DE · ES · IT · NL' },
+      { label: '8 LANGUES', desc: 'FR · EN · DE · ES · IT · NL · JA · ZH-CN' },
       { label: 'STATS SANS COOKIES', desc: 'Compteurs locaux respectueux du privé' },
       { label: 'CARTES OG DYNAMIQUES', desc: 'Aperçus sociaux générés par album' },
       { label: 'NON LISTÉ & MOTS DE PASSE', desc: 'Liens directs & protection par page' },
@@ -401,11 +401,11 @@ export const fr: ShowbookCopy = {
     specs: [
       { label: 'STACK', value: 'Next.js 16 · React 19 · TypeScript · Vanilla CSS' },
       { label: 'IMAGE', value: 'ghcr.io/phareworks/immich-folio:latest (~150 Mo non-root)' },
-      { label: 'IMMICH', value: 'Serveur Immich 3.0+ (URL LAN locale + clé API restreinte)' },
+      { label: 'IMMICH', value: 'Immich 3.0–4.0+ ou DEMO_MODE=true sans Immich' },
       { label: 'THÈMES', value: '14 presets sombre/clair · 6 styles 3D · 7 héros · 6+ grilles' },
-      { label: 'SÉCURITÉ', value: 'Reverse proxy · jetons AES-256 · limite de débit par IP' },
-      { label: 'PERFORMANCE', value: 'Cache TTL mémoire · repli sur erreur · CDN pull optionnel' },
-      { label: 'LANGUES', value: 'Français, English, Deutsch, Español, Italiano, Nederlands' },
+      { label: 'SÉCURITÉ', value: 'Proxy OWASP · AES-256 · SSO ADMIN_AUTH_HEADER' },
+      { label: 'PERFORMANCE', value: 'Cache disque persistant · préchauffage · CDN' },
+      { label: 'LANGUES', value: 'FR, EN, DE, ES, IT, NL, JA & ZH-CN' },
       { label: 'LICENCE', value: 'MIT Open Source · analysé par Trivy à chaque version' },
     ],
   },
@@ -414,7 +414,7 @@ export const fr: ShowbookCopy = {
     statement: 'VOTRE ARCHIVE RESTE LA VÔTRE. VOS IMAGES REÇOIVENT LA LUMIÈRE QU’ELLES MÉRITENT.',
     plateLabel: 'PLANCHE FINALE · ',
     meta: [
-      { label: 'PROJET', value: 'Immich Folio · Version v0.25.0' },
+      { label: 'PROJET', value: 'Immich Folio · Version v0.26.0' },
       {
         label: 'CODE SOURCE',
         value: 'github.com/phareworks/immich-folio',

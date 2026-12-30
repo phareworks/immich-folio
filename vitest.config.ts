@@ -10,7 +10,7 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./vitest.setup.ts', './vitest.content-guard.ts'],
     include: [
-      'lib/__tests__/**/*.test.{ts,tsx}',
+      'lib/**/__tests__/**/*.test.{ts,tsx}',
       'app/**/__tests__/**/*.test.{ts,tsx}',
       'components/__tests__/**/*.test.{ts,tsx}',
       'scripts/__tests__/**/*.test.{ts,tsx}',

@@ -1,14 +1,14 @@
 import type { ShowbookCopy } from '../types.ts';
 
 export const en: ShowbookCopy = {
-  editionLabel: 'SHOWBOOK · V0.25.0',
+  editionLabel: 'SHOWBOOK · V0.26.0',
   runningBrand: 'IMMICH FOLIO',
   cover: {
     kicker: 'SELF-HOSTED PHOTOGRAPHY PORTFOLIO',
     titleLines: ['YOUR', 'IMMICH', 'ON THE', 'STAGE.'],
     subtitle:
       'Publish curated Immich albums as a fast, gallery-grade portfolio and journal — while your Immich server stays strictly private on your local network.',
-    metaLeft: 'EDITION V0.25.0 · STUDIO MODERN',
+    metaLeft: 'EDITION V0.26.0 · STUDIO MODERN',
     metaRight: 'PHOTOGRAPHY · ARCHITECTURE · GUIDE',
     exifLabel: '',
   },
@@ -258,8 +258,8 @@ export const en: ShowbookCopy = {
       },
       {
         num: '03',
-        title: 'KEYBOARD & SWIPE',
-        body: 'Arrow keys, Esc, I to toggle EXIF, touch swipe on mobile, plus shareable #photo-N deep links.',
+        title: 'KEYBOARD, SWIPE & KIOSK',
+        body: 'Arrow keys, swipe-down to close, fullscreen crossfade slideshow, still-frame Ken Burns, placard & QR handoff.',
       },
       {
         num: '04',
@@ -301,23 +301,23 @@ export const en: ShowbookCopy = {
     ],
   },
   proofing: {
-    kicker: '06 — CLIENT PROOFING & ORIGINALS DELIVERY',
-    title: 'FROM CLIENT PICK TO CLEAN DELIVERY.',
-    lead: 'Share a private proofing link for an editorial shoot or portrait session. Clients favourite frames server-side, lock their final pick, and trigger an instant webhook ping — ready for Lightroom and clean ZIP delivery.',
+    kicker: '06 — PHOTOBOOK SELECTION & EVENT COLLECTIONS',
+    title: 'TWO SHARING MODES. ONE CLEAN WORKFLOW.',
+    lead: 'Share a private link for collaborative photobook picking — or switch to Event Collection mode so guests can upload, browse by day, and save originals directly to their phones.',
     bullets: [
-      '192-bit private /proof/<token> links with expiry dates & download limits',
-      'Server-saved favourites, lock-on-submit & Discord/Slack/n8n webhooks',
-      'One-click Lightroom & CSV filename export for rapid post-production',
-      'Per-album originals ZIP with GPS scrubbed from JPEG, HEIC, AVIF, MP4 & MOV',
+      'Photobook mode: multi-reviewer votes, agreement badges, edit flags, notes & trip clustering',
+      'Event Collection: guest uploads, 3-col mobile grid, day groups & Save to Photos (Web Share)',
+      '192-bit /proof/<token> links, optional PIN, expiry, download limits & webhooks',
+      'Lightroom/CSV export plus GPS-scrubbed ZIPs (JPEG, HEIC, AVIF, MP4 & MOV)',
     ],
-    sampleBadge: '♥ 14 SELECTED · CLIENT PROOFING',
+    sampleBadge: '♥ 14 SELECTED · PHOTOBOOK & COLLECT',
     sampleMeta: 'PLATE 03 · ',
-    workflowLabel: 'FIG. 04 — END-TO-END CLIENT PROOFING PIPELINE',
-    workflowTag: '/PROOF/<TOKEN> · WEBHOOK · GPS-FREE ZIP',
+    workflowLabel: 'FIG. 04 — PHOTOBOOK & EVENT COLLECTION PIPELINE',
+    workflowTag: '/PROOF/<TOKEN> · GUEST UPLOADS · GPS-FREE ZIP',
     highlights: [
-      'NO CLIENT ACCOUNTS NEEDED',
+      'PHOTOBOOK & EVENT MODES',
       'PRIVACY-SAFE GPS SCRUBBING',
-      'BROWSER-ONLY QUICK PICKS ALSO INCLUDED',
+      'NO CLIENT OR GUEST ACCOUNTS',
     ],
   },
   admin: {
@@ -367,9 +367,9 @@ export const en: ShowbookCopy = {
     lead: 'Group albums into clean collection subpages, publish unlisted password-protected client sets, present your gear on a Markdown About page, and chart your travels on an interactive GPS world map.',
     collectionCaption: 'COLLECTION SUBPAGE · GROUPED ALBUMS WITH META BAR',
     aboutCaption: 'ABOUT PAGE · PORTRAIT, BIO & INDEXED GEAR LIST',
-    mapCaption: 'WORLD MAP · GPS CLUSTERS & CUSTOM TILE PROVIDERS',
+    mapCaption: 'WORLD MAP · OPTIONAL 3D GLOBE & CUSTOM TILES',
     footerBadges: [
-      { label: '6 LANGUAGES', desc: 'EN · DE · FR · ES · IT · NL visitor UI' },
+      { label: '8 LANGUAGES', desc: 'EN · DE · FR · ES · IT · NL · JA · ZH-CN' },
       { label: 'COOKIELESS ANALYTICS', desc: 'Privacy-first local view counts' },
       { label: 'DYNAMIC OG IMAGES', desc: 'Auto-generated album social cards' },
       { label: 'UNLISTED & PASSWORDS', desc: 'Hidden links & per-page protection' },
@@ -401,14 +401,14 @@ export const en: ShowbookCopy = {
     specs: [
       { label: 'STACK', value: 'Next.js 16 · React 19 · TypeScript · Vanilla CSS' },
       { label: 'IMAGE', value: 'ghcr.io/phareworks/immich-folio:latest (~150 MB non-root)' },
-      { label: 'IMMICH', value: 'Immich Server 3.0+ (local LAN URL + scoped API key)' },
+      { label: 'IMMICH', value: 'Immich 3.0–4.0+ or Immich-free DEMO_MODE=true' },
       {
         label: 'THEMING',
         value: '14 dark/light presets · 6 3D cover styles · 7 heroes · 6+ grid layouts',
       },
-      { label: 'SECURITY', value: 'Reverse proxy · AES-256 asset tokens · per-IP rate limit' },
-      { label: 'DELIVERY', value: 'In-memory TTL cache · stale-while-error · optional CDN' },
-      { label: 'LOCALES', value: 'English, Deutsch, Français, Español, Italiano, Nederlands' },
+      { label: 'SECURITY', value: 'OWASP-hardened proxy · AES-256 · ADMIN_AUTH_HEADER SSO' },
+      { label: 'DELIVERY', value: 'Persistent disk cache · pre-warm · stale fallback · CDN' },
+      { label: 'LOCALES', value: 'EN, DE, FR, ES, IT, NL, JA & ZH-CN' },
       { label: 'LICENSE', value: 'MIT Open Source · Trivy scanned on every release' },
     ],
   },
@@ -417,7 +417,7 @@ export const en: ShowbookCopy = {
     statement: 'YOUR ARCHIVE STAYS YOURS. YOUR WORK GETS THE LIGHT IT DESERVES.',
     plateLabel: 'CLOSING PLATE · ',
     meta: [
-      { label: 'PROJECT', value: 'Immich Folio · Release v0.25.0' },
+      { label: 'PROJECT', value: 'Immich Folio · Release v0.26.0' },
       {
         label: 'SOURCE',
         value: 'github.com/phareworks/immich-folio',

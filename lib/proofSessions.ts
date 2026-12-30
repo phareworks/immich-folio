@@ -162,11 +162,6 @@ export function requiresProofGate(
   return isCollaborative(session) || Boolean(session.passwordHash);
 }
 
-/** Whether this session is a pure Event / Collection album (upload, browse, download). */
-export function isCollectMode(session: Pick<ProofSession, 'mode'>): boolean {
-  return session.mode === 'collect';
-}
-
 /** Whether guests are allowed to submit and lock the session. */
 export function isSubmitAllowed(session: Pick<ProofSession, 'allowSubmit'>): boolean {
   return session.allowSubmit !== false;

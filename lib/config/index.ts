@@ -77,9 +77,12 @@ export function getConfigOrNull(): AppConfig | null {
   try {
     return getConfig();
   } catch (error) {
+    const isSecurityError = error instanceof Error && error.message.startsWith('SECURITY ERROR:');
     console.error(
-      '[Folio] content/gallery.yaml could not be loaded — serving the setup screen. ' +
-        'Fix the file or restore a backup from content/.backups/:',
+      isSecurityError
+        ? '[Folio] Startup blocked by security configuration — serving the setup screen:'
+        : '[Folio] content/gallery.yaml could not be loaded — serving the setup screen. ' +
+            'Fix the file or restore a backup from content/.backups/:',
       error,
     );
     return null;

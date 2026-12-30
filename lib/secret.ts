@@ -14,6 +14,12 @@ import { isDemoMode } from './demoData';
 import { getInstallCredentials } from './install';
 
 export const MIN_AUTH_SECRET_LENGTH = 32;
+/**
+ * Hard runtime floor until v0.27.0: existing 16–31 character secrets keep
+ * working with a loud deprecation warning so v0.25.0 upgrades don't drop
+ * straight into the setup screen. In v0.27.0 the hard floor rises to 32.
+ */
+export const HARD_MIN_AUTH_SECRET_LENGTH = 16;
 
 const PLACEHOLDER_SECRETS = new Set([
   'change-me-to-a-long-random-string',
@@ -45,13 +51,14 @@ const FALLBACK_SECRET_KEY = Symbol.for('immich-folio.fallback-auth-secret.v1');
 interface FallbackSecretState {
   secret: string | null;
   warned: boolean;
+  shortWarned: boolean;
 }
 
 function getFallbackState(): FallbackSecretState {
   const g = globalThis as Record<symbol, FallbackSecretState | undefined>;
   let state = g[FALLBACK_SECRET_KEY];
   if (!state) {
-    state = { secret: null, warned: false };
+    state = { secret: null, warned: false, shortWarned: false };
     g[FALLBACK_SECRET_KEY] = state;
   }
   return state;
@@ -74,9 +81,18 @@ export function resolveAuthSecret(): string {
         );
       }
       if (weakness === 'short') {
-        throw new Error(
-          `SECURITY ERROR: AUTH_SECRET must be at least ${MIN_AUTH_SECRET_LENGTH} characters long in production. Generate one with \`openssl rand -hex 32\`.`,
-        );
+        if (secret.length < HARD_MIN_AUTH_SECRET_LENGTH) {
+          throw new Error(
+            `SECURITY ERROR: AUTH_SECRET must be at least ${HARD_MIN_AUTH_SECRET_LENGTH} characters long in production (minimum ${MIN_AUTH_SECRET_LENGTH} characters will be enforced in v0.27.0). Generate one with \`openssl rand -hex 32\`.`,
+          );
+        }
+        const state = getFallbackState();
+        if (!state.shortWarned) {
+          console.error(
+            `[Security][Deprecation] AUTH_SECRET is only ${secret.length} characters long (minimum ${MIN_AUTH_SECRET_LENGTH} recommended; hard-enforced in v0.27.0). Rotate it with \`openssl rand -hex 32\`.`,
+          );
+          state.shortWarned = true;
+        }
       }
     }
     return secret;

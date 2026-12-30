@@ -1,14 +1,14 @@
 import type { ShowbookCopy } from '../types.ts';
 
 export const de: ShowbookCopy = {
-  editionLabel: 'SHOWBOOK · V0.25.0',
+  editionLabel: 'SHOWBOOK · V0.26.0',
   runningBrand: 'IMMICH FOLIO',
   cover: {
     kicker: 'SELF-HOSTED FOTOGRAFIE-PORTFOLIO',
     titleLines: ['DEIN', 'IMMICH', 'AUF DER', 'BÜHNE.'],
     subtitle:
       'Veröffentliche kuratierte Immich-Alben als schnelles Portfolio und Photo-Journal auf Galerie-Niveau — während dein Immich-Server komplett unsichtbar im Heimnetz bleibt.',
-    metaLeft: 'EDITION V0.25.0 · STUDIO MODERN',
+    metaLeft: 'EDITION V0.26.0 · STUDIO MODERN',
     metaRight: 'FOTOGRAFIE · ARCHITEKTUR · HANDBUCH',
     exifLabel: '',
   },
@@ -258,8 +258,8 @@ export const de: ShowbookCopy = {
       },
       {
         num: '03',
-        title: 'TASTATUR & SWIPE',
-        body: 'Pfeiltasten, Esc, I für Infos, Touch-Swipe am Smartphone sowie teilbare #photo-N Deep-Links.',
+        title: 'TASTATUR, SWIPE & KIOSK',
+        body: 'Pfeiltasten, Runterwischen zum Schließen, Vollbild-Slideshow mit Crossfade, Ken Burns im festen Rahmen, Info-Tafel & QR.',
       },
       {
         num: '04',
@@ -301,23 +301,23 @@ export const de: ShowbookCopy = {
     ],
   },
   proofing: {
-    kicker: '06 — CLIENT PROOFING & ORIGINALE',
-    title: 'VON DER KUNDENAUSWAHL ZUM SAUBEREN ZIP.',
-    lead: 'Teile einen privaten Proofing-Link nach einem Shooting. Kunden markieren Favoriten serverseitig, sperren ihre finale Auswahl und lösen sofort einen Webhook aus — bereit für Lightroom und die Auslieferung.',
+    kicker: '06 — FOTOBUCH-AUSWAHL & SAMMELALBUM',
+    title: 'ZWEI TEIL-MODI. EIN SAUBERER WORKFLOW.',
+    lead: 'Teile einen privaten Link zur gemeinsamen Fotobuch-Auswahl — oder schalte ins Event-Sammelalbum um, in dem Gäste hochladen, nach Tag stöbern und Originale direkt aufs Handy sichern.',
     bullets: [
-      '192-Bit-Privatlinks (/proof/<token>) mit Ablaufdatum & Download-Limit',
-      'Serverseitige Favoriten, Lock-Funktion & Discord/Slack/n8n-Webhook',
-      'Lightroom- & CSV-Export der gewählten Dateinamen mit einem Klick',
-      'Original-ZIP je Album inkl. GPS-Bereinigung (JPEG, HEIC, AVIF, MP4, MOV)',
+      'Fotobuch-Modus: Mehrbenutzer-Stimmen, Übereinstimmungen, Notizen & Reise-Etappen',
+      'Sammelalbum: Gäste-Uploads, 3-Spalten-Mobilraster, Tagesgruppen & „In Fotos sichern“',
+      '192-Bit-Links (/proof/<token>), PIN, Ablaufdatum, Download-Limits & Webhooks',
+      'Lightroom-/CSV-Export sowie GPS-bereinigte ZIPs (JPEG, HEIC, AVIF, MP4, MOV)',
     ],
-    sampleBadge: '♥ 14 AUSGEWÄHLT · CLIENT PROOFING',
+    sampleBadge: '♥ 14 AUSGEWÄHLT · FOTOBUCH & SAMMELALBUM',
     sampleMeta: 'TAFEL 03 · ',
-    workflowLabel: 'ABB. 04 — DURCHGÄNGIGE CLIENT-PROOFING-PIPELINE',
-    workflowTag: '/PROOF/<TOKEN> · WEBHOOK · ZIP OHNE GPS',
+    workflowLabel: 'ABB. 04 — FOTOBUCH- & SAMMELALBUM-PIPELINE',
+    workflowTag: '/PROOF/<TOKEN> · GÄSTE-UPLOADS · ZIP OHNE GPS',
     highlights: [
-      'OHNE KUNDEN-ACCOUNTS',
+      'FOTOBUCH & EVENT-MODUS',
       'DATENSCHUTZ-SICHERES GPS-SCRUBBING',
-      'BROWSER-MERKLISTE AUCH DIREKT IM ALBUM',
+      'OHNE KUNDEN- ODER GÄSTE-ACCOUNTS',
     ],
   },
   admin: {
@@ -367,9 +367,9 @@ export const de: ShowbookCopy = {
     lead: 'Bündle Alben in Sammlungsseiten, teile ungelistete oder passwortgeschützte Kunden-Sets, zeige deine Ausrüstung auf der About-Seite und verorte Reisen auf einer interaktiven Weltkarte.',
     collectionCaption: 'SAMMLUNGSSEITE · GEBÜNDELTE ALBEN MIT META-LEISTE',
     aboutCaption: 'ABOUT-SEITE · PORTRAIT, BIO & INDIZIERTE GEAR-LISTE',
-    mapCaption: 'WELTKARTE · GPS-CLUSTER & EIGENE KARTENKACHELN',
+    mapCaption: 'WELTKARTE · 3D-GLOBUS & EIGENE KARTENKACHELN',
     footerBadges: [
-      { label: '6 SPRACHEN', desc: 'DE · EN · FR · ES · IT · NL im Frontend' },
+      { label: '8 SPRACHEN', desc: 'DE · EN · FR · ES · IT · NL · JA · ZH-CN' },
       { label: 'COOKIELOSE ANALYTICS', desc: 'Datenschutzfreundliche lokale Zähler' },
       { label: 'DYNAMISCHE OG-BILDER', desc: 'Automatische Social-Vorschaukarten' },
       { label: 'UNGELISTET & PASSWÖRTER', desc: 'Direktlinks & Seitenschutz per Passwort' },
@@ -401,11 +401,11 @@ export const de: ShowbookCopy = {
     specs: [
       { label: 'STACK', value: 'Next.js 16 · React 19 · TypeScript · Vanilla CSS' },
       { label: 'IMAGE', value: 'ghcr.io/phareworks/immich-folio:latest (~150 MB non-root)' },
-      { label: 'IMMICH', value: 'Immich Server 3.0+ (lokale LAN-URL + scoped API-Key)' },
+      { label: 'IMMICH', value: 'Immich 3.0–4.0+ oder Immich-freier DEMO_MODE=true' },
       { label: 'THEMING', value: '14 Dark/Light-Presets · 6 3D-Cover-Stile · 7 Heros · 6+ Grids' },
-      { label: 'SICHERHEIT', value: 'Reverse Proxy · AES-256 Asset-Tokens · IP-Rate-Limit' },
-      { label: 'PERFORMANCE', value: 'In-Memory-TTL-Cache · Stale-Fallback · optionales CDN' },
-      { label: 'SPRACHEN', value: 'Deutsch, English, Français, Español, Italiano, Nederlands' },
+      { label: 'SICHERHEIT', value: 'OWASP-gehärtet · AES-256 · ADMIN_AUTH_HEADER-SSO' },
+      { label: 'PERFORMANCE', value: 'Disk-Cache · Pre-Warm · Stale-Fallback · CDN' },
+      { label: 'SPRACHEN', value: 'DE, EN, FR, ES, IT, NL, JA & ZH-CN' },
       { label: 'LIZENZ', value: 'MIT Open Source · Trivy-Scan bei jedem Release' },
     ],
   },
@@ -414,7 +414,7 @@ export const de: ShowbookCopy = {
     statement: 'DEIN ARCHIV BLEIBT DEINS. DEINE BILDER BEKOMMEN DAS LICHT, DAS SIE VERDIENEN.',
     plateLabel: 'SCHLUSSTAFEL · ',
     meta: [
-      { label: 'PROJEKT', value: 'Immich Folio · Release v0.25.0' },
+      { label: 'PROJEKT', value: 'Immich Folio · Release v0.26.0' },
       {
         label: 'QUELLCODE',
         value: 'github.com/phareworks/immich-folio',

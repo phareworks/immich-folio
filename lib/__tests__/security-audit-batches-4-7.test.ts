@@ -1,10 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
 
-import { weakAuthSecretReason } from '@/lib/secret';
+import { resolveAuthSecret, weakAuthSecretReason } from '@/lib/secret';
 import { checkAuthSecret } from '@/lib/admin/doctor';
 import { checkWriteOrigin } from '@/lib/originCheck';
 import {
@@ -82,6 +82,61 @@ describe('Batch 4 regression: AUTH_SECRET validation (F-12)', () => {
   it('reports placeholder AUTH_SECRET as error in Config Doctor', () => {
     const finding = checkAuthSecret('change-me-to-a-long-random-string');
     expect(finding.level).toBe('error');
+  });
+
+  it('deprecates 16-31 char AUTH_SECRET until v0.27.0 while still rejecting <16 and placeholders in production', async () => {
+    const origNodeEnv = process.env.NODE_ENV;
+    const origNextPhase = process.env.NEXT_PHASE;
+    const origAuthSecret = process.env.AUTH_SECRET;
+    const origDemoMode = process.env.DEMO_MODE;
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const g = globalThis as Record<symbol, { shortWarned?: boolean } | undefined>;
+    const key = Symbol.for('immich-folio.fallback-auth-secret.v1');
+    const prevState = g[key];
+
+    const setEnv = (secret: string) => {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      delete process.env.NEXT_PHASE;
+      delete process.env.DEMO_MODE;
+      process.env.AUTH_SECRET = secret;
+    };
+
+    try {
+      // 29-char legacy secret keeps running with a one-time v0.27.0 deprecation warning
+      g[key] = undefined;
+      setEnv('a'.repeat(29));
+      const { env } = await import('@/lib/env');
+      const prevEnvSecret = env.AUTH_SECRET;
+      const prevEnvDemo = env.DEMO_MODE;
+      try {
+        (env as { AUTH_SECRET?: string }).AUTH_SECRET = 'a'.repeat(29);
+        (env as { DEMO_MODE: boolean }).DEMO_MODE = false;
+        expect(resolveAuthSecret()).toBe('a'.repeat(29));
+        expect(errSpy).toHaveBeenCalledTimes(1);
+        expect(errSpy.mock.calls[0][0]).toContain('v0.27.0');
+
+        // <16 chars still hard-fails
+        (env as { AUTH_SECRET?: string }).AUTH_SECRET = 'short-secret';
+        expect(() => resolveAuthSecret()).toThrow(/SECURITY ERROR:.*16 characters/);
+
+        // placeholder still hard-fails
+        (env as { AUTH_SECRET?: string }).AUTH_SECRET = 'change-me-to-a-long-random-string';
+        expect(() => resolveAuthSecret()).toThrow(/SECURITY ERROR:.*placeholder/);
+      } finally {
+        (env as { AUTH_SECRET?: string }).AUTH_SECRET = prevEnvSecret;
+        (env as { DEMO_MODE: boolean }).DEMO_MODE = prevEnvDemo;
+      }
+    } finally {
+      g[key] = prevState;
+      (process.env as Record<string, string | undefined>).NODE_ENV = origNodeEnv;
+      if (origNextPhase === undefined) delete process.env.NEXT_PHASE;
+      else process.env.NEXT_PHASE = origNextPhase;
+      if (origAuthSecret === undefined) delete process.env.AUTH_SECRET;
+      else process.env.AUTH_SECRET = origAuthSecret;
+      if (origDemoMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = origDemoMode;
+      errSpy.mockRestore();
+    }
   });
 });
 
