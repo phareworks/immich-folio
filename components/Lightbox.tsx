@@ -175,6 +175,7 @@ export function Lightbox({
   const reducedMotion = usePrefersReducedMotion();
   const { exifData, exifLoading, fetchExif, clearExif } = useExif();
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [loadedRatios, setLoadedRatios] = useState<Record<string, number>>({});
   const [outgoingAsset, setOutgoingAsset] = useState<{
     asset: PhotoItem;
     index: number;
@@ -640,17 +641,33 @@ export function Lightbox({
     }
   }, [showQrOverlay, proofSession, mounted, routePathname, siteUrl]);
 
-  const kenBurnsStyle = (index: number) => {
+  const kenBurnsStyle = (index: number, asset: PhotoItem) => {
     const len = KEN_BURNS_VARIANTS.length;
     const variant = KEN_BURNS_VARIANTS[((index % len) + len) % len];
+    const ratio =
+      loadedRatios[asset.id] ??
+      (asset.aspectRatio && Number.isFinite(asset.aspectRatio) && asset.aspectRatio > 0
+        ? asset.aspectRatio
+        : undefined);
     return {
       '--kb-duration': `${(slideshowSeconds ?? 0) + 1.2}s`,
       '--kb-x': variant.x,
       '--kb-y': variant.y,
+      ...(ratio ? { '--photo-ratio': String(ratio) } : {}),
     } as React.CSSProperties;
   };
   const kenBurnsActive =
     kenBurns && isCrossfadeStage && imageLoaded && !reducedMotion && slideshowSeconds !== null;
+
+  useEffect(() => {
+    const img = previewRef.current;
+    if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight) return;
+    const ratio = img.naturalWidth / img.naturalHeight;
+    img.style.setProperty('--photo-ratio', String(ratio));
+    setLoadedRatios((prev) =>
+      prev[current.id] === ratio ? prev : { ...prev, [current.id]: ratio },
+    );
+  }, [current.id, retryCount]);
 
   const lightboxJsx = (
     <div
@@ -751,7 +768,7 @@ export function Lightbox({
             className={`${styles.crossfadeLayer} ${styles.crossfadeOutgoing}${
               imageLoaded ? ` ${styles.crossfadeOutgoingFade}` : ''
             }${kenBurns ? ` ${styles.kenBurnsActive}` : ''}`}
-            style={kenBurns ? kenBurnsStyle(activeOutgoing.index) : undefined}
+            style={kenBurns ? kenBurnsStyle(activeOutgoing.index, activeOutgoing.asset) : undefined}
             src={canonicalImageUrl(activeOutgoing.asset.previewUrl)}
             alt=""
             aria-hidden="true"
@@ -803,14 +820,18 @@ export function Lightbox({
             style={
               isCrossfadeStage
                 ? kenBurnsActive
-                  ? kenBurnsStyle(currentIndex)
+                  ? kenBurnsStyle(currentIndex, current)
                   : undefined
                 : zoom.imageStyle
             }
             onLoad={(e) => {
               const { naturalWidth, naturalHeight, style } = e.currentTarget;
               if (naturalWidth && naturalHeight) {
-                style.setProperty('--photo-ratio', String(naturalWidth / naturalHeight));
+                const ratio = naturalWidth / naturalHeight;
+                style.setProperty('--photo-ratio', String(ratio));
+                setLoadedRatios((prev) =>
+                  prev[current.id] === ratio ? prev : { ...prev, [current.id]: ratio },
+                );
               }
               setImageLoaded(true);
               setMediaError(false);

@@ -1579,17 +1579,12 @@
   padding: 0;
 }
 
-.stageCrossfade {
-  width: 95vw;
-  height: 90vh;
-  height: 90dvh;
-  max-width: 95vw;
-  max-height: 90vh;
-  max-height: 90dvh;
-  isolation: isolate;
-}
-
-/* studio-modern caps .imageContainer with a higher specificity, hence the second selector. */
+/*
+ * The running slideshow fills the window, like kiosk mode. The preset selector
+ * is needed because studio-modern caps .imageContainer with a higher specificity.
+ */
+.stageCrossfade,
+:global([data-preset='studio-modern']) .stageCrossfade,
 .stageKiosk,
 :global([data-preset='studio-modern']) .stageKiosk {
   width: 100vw;
@@ -1601,18 +1596,9 @@
   border-radius: 0;
 }
 
-/*
- * The running slideshow fills the window, like kiosk mode. The preset selector
- * is needed because studio-modern caps .imageContainer with a higher specificity.
- */
-.stageCrossfade,
-:global([data-preset='studio-modern']) .stageCrossfade {
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  max-width: 100vw;
-  max-height: 100vh;
-  max-height: 100dvh;
+.stageCrossfade {
+  isolation: isolate;
+  container-type: size;
 }
 
 .crossfadeLayer {
@@ -1655,7 +1641,17 @@
   opacity: 1;
 }
 
+/*
+ * Pan and zoom inside a still frame: the photo's outer edges stay put while the
+ * picture moves within them. The clip undoes the element's own transform, and
+ * the pan is limited to what the zoom covers, so the frame is always filled.
+ * --photo-ratio is seeded from asset.aspectRatio and updated on image load.
+ */
 .kenBurnsActive {
+  --frame-w: min(100cqw, 100cqh * var(--photo-ratio));
+  --frame-h: min(100cqh, 100cqw / var(--photo-ratio));
+  --pan-x: clamp(var(--frame-w) * -0.024, var(--kb-x, -1%), var(--frame-w) * 0.024);
+  --pan-y: clamp(var(--frame-h) * -0.024, var(--kb-y, -0.8%), var(--frame-h) * 0.024);
   animation: ken-burns var(--kb-duration, 11.2s) ease-in-out forwards;
 }
 
@@ -1692,10 +1688,17 @@
 @keyframes ken-burns {
   from {
     transform: scale(1) translate3d(0, 0, 0);
+    clip-path: inset(calc(50% - var(--frame-h) / 2) calc(50% - var(--frame-w) / 2));
   }
 
   to {
-    transform: scale(1.06) translate3d(var(--kb-x, -1%), var(--kb-y, -0.8%), 0);
+    transform: scale(1.06) translate3d(var(--pan-x), var(--pan-y), 0);
+    clip-path: inset(
+      calc(50% - var(--frame-h) / 2.12 - var(--pan-y))
+        calc(50% - var(--frame-w) / 2.12 + var(--pan-x))
+        calc(50% - var(--frame-h) / 2.12 + var(--pan-y))
+        calc(50% - var(--frame-w) / 2.12 - var(--pan-x))
+    );
   }
 }
 
@@ -1763,40 +1766,6 @@
   font-size: 0.72rem;
   line-height: 1.35;
   color: var(--lightbox-text-muted);
-}
-
-/*
- * Pan and zoom inside a still frame: the photo's outer edges stay put while the
- * picture moves within them. The clip undoes the element's own transform, and
- * the pan is limited to what the zoom covers, so the frame is always filled.
- * --photo-ratio is set when the photo has loaded.
- */
-.stageCrossfade {
-  container-type: size;
-}
-
-.kenBurnsActive {
-  --frame-w: min(100cqw, 100cqh * var(--photo-ratio));
-  --frame-h: min(100cqh, 100cqw / var(--photo-ratio));
-  --pan-x: clamp(var(--frame-w) * -0.024, var(--kb-x, -1%), var(--frame-w) * 0.024);
-  --pan-y: clamp(var(--frame-h) * -0.024, var(--kb-y, -0.8%), var(--frame-h) * 0.024);
-}
-
-@keyframes ken-burns {
-  from {
-    transform: scale(1) translate3d(0, 0, 0);
-    clip-path: inset(calc(50% - var(--frame-h) / 2) calc(50% - var(--frame-w) / 2));
-  }
-
-  to {
-    transform: scale(1.06) translate3d(var(--pan-x), var(--pan-y), 0);
-    clip-path: inset(
-      calc(50% - var(--frame-h) / 2.12 - var(--pan-y))
-        calc(50% - var(--frame-w) / 2.12 + var(--pan-x))
-        calc(50% - var(--frame-h) / 2.12 + var(--pan-y))
-        calc(50% - var(--frame-w) / 2.12 - var(--pan-x))
-    );
-  }
 }
 
 .kioskQr {
@@ -1879,6 +1848,7 @@
   .kenBurnsActive {
     animation: none;
     transform: none;
+    clip-path: none;
   }
 }
 
