@@ -1,5 +1,6 @@
 import { JournalStudio } from '../../components/journal/JournalStudio';
-import { getConfig } from '@/lib/config';
+import { getConfigOrNull } from '@/lib/config';
+import { isAdminAuthenticated, isAdminEnabled } from '@/lib/admin/auth';
 
 export default async function AdminJournalEntryPage({
   params,
@@ -7,6 +8,9 @@ export default async function AdminJournalEntryPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const config = getConfig();
-  return <JournalStudio slug={slug} mapEnabled={config.map} mapTiles={config.mapTiles} />;
+  const authed = isAdminEnabled() && (await isAdminAuthenticated());
+  const config = authed ? getConfigOrNull() : null;
+  return (
+    <JournalStudio slug={slug} mapEnabled={Boolean(config?.map)} mapTiles={config?.mapTiles} />
+  );
 }

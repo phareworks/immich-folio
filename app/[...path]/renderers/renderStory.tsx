@@ -6,6 +6,7 @@ import { parseEssayMarkdown, type EssayBlock, type ParsedEssay } from '@/lib/ess
 import { pinsForEntry } from '@/lib/journalMap';
 import { expandAlbumBlocks } from '@/lib/journalAlbum';
 import { mapBlockAssetIds } from '@/lib/journal';
+import { assetLocationPrecisionMap } from '@/lib/assetLocation';
 import { strictestPrecision, type LocationPrecision } from '@/lib/mapPrecision';
 import { resolveEssayFile, generatedEssayCaption } from '@/lib/essaySource';
 import { encodeAssetId } from '@/lib/tokens';
@@ -120,11 +121,14 @@ export async function renderStory(
     };
   }
 
-  // Map blocks: pins from the subpage's own albums, each album's
-  // `location:` precision applied (an asset in two albums takes the
-  // stricter). Dropped entirely when the site has no map.
+  // Map blocks: seed each asset's precision from every published album that
+  // contains it (including ::album blocks and cross-referenced photos), then
+  // merge with this subpage's own albums via strictestPrecision (F-21).
   if (essayParsed.blocks.some((b) => b.type === 'map')) {
-    const precisionByAsset = new Map<string, LocationPrecision>();
+    const allIds = allAssets.map((a) => a.id);
+    const precisionByAsset = new Map<string, LocationPrecision>(
+      await assetLocationPrecisionMap(allIds),
+    );
     for (const album of allAlbums) {
       if (!album) continue;
       const level = config.albumSettings[album.id]?.locationPrecision ?? 'exact';
@@ -134,7 +138,6 @@ export async function renderStory(
       }
     }
     const precisionOf = (id: string) => precisionByAsset.get(id) ?? 'exact';
-    const allIds = allAssets.map((a) => a.id);
     essayParsed = {
       ...essayParsed,
       blocks: essayParsed.blocks.flatMap((b): EssayBlock[] => {

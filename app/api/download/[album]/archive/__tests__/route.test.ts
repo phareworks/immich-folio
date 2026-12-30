@@ -31,6 +31,7 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/lib/auth', () => ({
   siteLockResponse: vi.fn(() => null),
   isAlbumReachable: vi.fn(() => true),
+  isAlbumDownloadReachable: vi.fn(() => true),
 }));
 vi.mock('next/headers', () => ({
   cookies: vi.fn(() => Promise.resolve({ get: () => undefined })),
@@ -40,6 +41,7 @@ import { GET, POST } from '../route';
 import { getConfig, getConfigOrNull } from '@/lib/config';
 import { decodeAssetId } from '@/lib/tokens';
 import { immich } from '@/lib/immich';
+import { isAlbumDownloadReachable, isAlbumReachable } from '@/lib/auth';
 import { getClientIp } from '@/lib/rate-limit';
 
 const mockConfig = getConfig as unknown as ReturnType<typeof vi.fn>;
@@ -47,6 +49,8 @@ const mockConfigOrNull = getConfigOrNull as unknown as ReturnType<typeof vi.fn>;
 const mockDecode = decodeAssetId as unknown as ReturnType<typeof vi.fn>;
 const mockGetAlbum = immich.getAlbum as unknown as ReturnType<typeof vi.fn>;
 const mockStream = immich.streamAsset as unknown as ReturnType<typeof vi.fn>;
+const mockIsReachable = isAlbumReachable as unknown as ReturnType<typeof vi.fn>;
+const mockIsDownloadReachable = isAlbumDownloadReachable as unknown as ReturnType<typeof vi.fn>;
 const mockClientIp = getClientIp as unknown as ReturnType<typeof vi.fn>;
 
 const ALBUM = {
@@ -123,6 +127,12 @@ beforeEach(() => {
   decodeMap();
   mockConfig.mockReturnValue(optedIn());
   mockConfigOrNull.mockReturnValue(null);
+  mockIsReachable.mockReturnValue(true);
+  mockIsDownloadReachable.mockImplementation(
+    (albumId: string, getCookie: (name: string) => string | undefined) =>
+      Boolean(getConfig()?.albumSettings?.[albumId]?.download) &&
+      isAlbumReachable(albumId, getCookie),
+  );
   mockGetAlbum.mockResolvedValue(ALBUM);
   // A fresh stream per call — a real Immich fetch never hands back the same
   // body twice, and a shared web stream would be locked by the first consumer.

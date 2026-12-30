@@ -68,6 +68,10 @@ vi.mock('@/lib/tokens', () => ({
 
 vi.mock('@/lib/publishedAssets', () => ({
   isPublishedAsset: async (id: string) => assetMocks.published.has(id),
+  checkAssetAccess: async (id: string) => ({
+    allowed: assetMocks.published.has(id),
+    isPublic: assetMocks.published.has(id) && !config.sitePassword,
+  }),
 }));
 
 vi.mock('@/lib/immich', () => ({

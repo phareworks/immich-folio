@@ -1,15 +1,44 @@
 /**
  * Single source of truth for AUTH_SECRET resolution.
  *
- * Fails closed in production: a missing AUTH_SECRET throws rather than falling
- * back to a guessable constant. In development an ephemeral per-process secret
- * is generated instead, so sessions simply do not survive a restart.
+ * Fails closed in production: a missing, too-short, or known placeholder
+ * AUTH_SECRET throws at runtime rather than signing cookies or encrypting
+ * asset tokens with a guessable value. During `next build`
+ * (`NEXT_PHASE=phase-production-build`) or `DEMO_MODE=true` dummy/ephemeral
+ * values are permitted.
  */
 
 import crypto from 'crypto';
 import { env } from './env';
 import { isDemoMode } from './demoData';
 import { getInstallCredentials } from './install';
+
+export const MIN_AUTH_SECRET_LENGTH = 32;
+
+const PLACEHOLDER_SECRETS = new Set([
+  'change-me-to-a-long-random-string',
+  'placeholder-secret-for-ci-builds-must-be-32-chars-long',
+  'your-secret-here',
+  'changeme',
+  'secret',
+]);
+
+const PLACEHOLDER_PREFIX_RE =
+  /^(?:change[-_]?me|placeholder[-_]?secret|replace[-_]?me|your[-_]?secret)/i;
+
+/**
+ * Returns `'short'` or `'placeholder'` when an AUTH_SECRET is unsafe for
+ * production use, or `null` when acceptable.
+ */
+export function weakAuthSecretReason(secret: string): 'short' | 'placeholder' | null {
+  const trimmed = secret.trim();
+  if (trimmed.length < MIN_AUTH_SECRET_LENGTH) return 'short';
+  const lower = trimmed.toLowerCase();
+  if (PLACEHOLDER_SECRETS.has(lower) || PLACEHOLDER_PREFIX_RE.test(lower)) {
+    return 'placeholder';
+  }
+  return null;
+}
 
 const FALLBACK_SECRET_KEY = Symbol.for('immich-folio.fallback-auth-secret.v1');
 
@@ -29,8 +58,29 @@ function getFallbackState(): FallbackSecretState {
 }
 
 export function resolveAuthSecret(): string {
-  const secret = env.AUTH_SECRET || getInstallCredentials().authSecret;
-  if (secret) return secret;
+  const raw = env.AUTH_SECRET || getInstallCredentials().authSecret;
+  const secret = raw?.trim() || '';
+  const isRuntimeProduction =
+    process.env.NODE_ENV === 'production' &&
+    process.env.NEXT_PHASE !== 'phase-production-build' &&
+    !isDemoMode();
+
+  if (secret) {
+    if (isRuntimeProduction) {
+      const weakness = weakAuthSecretReason(secret);
+      if (weakness === 'placeholder') {
+        throw new Error(
+          'SECURITY ERROR: AUTH_SECRET is still set to an example/placeholder value. Generate a real secret with `openssl rand -hex 32`.',
+        );
+      }
+      if (weakness === 'short') {
+        throw new Error(
+          `SECURITY ERROR: AUTH_SECRET must be at least ${MIN_AUTH_SECRET_LENGTH} characters long in production. Generate one with \`openssl rand -hex 32\`.`,
+        );
+      }
+    }
+    return secret;
+  }
 
   if (process.env.NODE_ENV === 'production' && !isDemoMode()) {
     throw new Error(

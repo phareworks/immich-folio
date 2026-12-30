@@ -53,8 +53,11 @@ async function getAboutContent() {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { meta, body } = await getAboutContent();
   const t = getServerDictionary();
+  if (!getConfig().aboutEnabled) {
+    return { title: t.error.notFoundTitle, robots: null };
+  }
+  const { meta, body } = await getAboutContent();
   const title = meta.name ? t.about.metaTitle(meta.name) : t.about.title;
   const description = body ? body.slice(0, 160).replace(/\s+/g, ' ').trim() : undefined;
   // A page's openGraph replaces the layout's whole, images included, so

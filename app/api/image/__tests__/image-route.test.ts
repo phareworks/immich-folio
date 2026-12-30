@@ -7,6 +7,7 @@ import { GET } from '../[id]/route';
 import { encodeAssetId } from '@/lib/tokens';
 import { immich, ImmichUnavailableError } from '@/lib/immich';
 import { diskImageCache } from '@/lib/diskCache';
+import { __resetMediaStreamsForTests } from '@/lib/mediaStreamGuard';
 
 const published = vi.hoisted(() => ({
   value: true,
@@ -18,6 +19,10 @@ vi.mock('@/lib/publishedAssets', () => ({
   isPublishedAsset: async (id: string) => {
     published.asked.push(id);
     return published.value;
+  },
+  checkAssetAccess: async (id: string) => {
+    published.asked.push(id);
+    return { allowed: published.value, isPublic: published.value && !published.sitePassword };
   },
 }));
 vi.mock('@/lib/admin/auth', () => ({
@@ -72,6 +77,7 @@ function call(token: string, query = '', headers?: Record<string, string>) {
 describe('GET /api/image/[id]', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    __resetMediaStreamsForTests();
     published.value = true;
     published.admin = false;
     published.sitePassword = undefined;

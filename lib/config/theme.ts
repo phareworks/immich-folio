@@ -239,15 +239,21 @@ export function resolveTheme(raw?: SettingsYaml['theme']): ThemeConfig {
   // may also have written into settings.yaml verbatim.
   const ownAccent = accent.trim().toLowerCase() !== base.accent.toLowerCase();
 
+  const safeFont = (rawFont: unknown, fallback: string): string => {
+    if (typeof rawFont !== 'string') return fallback;
+    const trimmed = rawFont.trim();
+    return /^[A-Za-z0-9 ]{1,64}$/.test(trimmed) ? trimmed : fallback;
+  };
+
   return {
     preset: baseName,
     accent,
     ...(!ownAccent && base.accentDark ? { accentDark: base.accentDark } : {}),
     ...(!ownAccent && base.accentLight ? { accentLight: base.accentLight } : {}),
     fonts: {
-      heading: raw.fonts?.heading ?? base.fonts.heading,
-      body: raw.fonts?.body ?? base.fonts.body,
-      caption: raw.fonts?.caption ?? base.fonts.caption,
+      heading: safeFont(raw.fonts?.heading, base.fonts.heading),
+      body: safeFont(raw.fonts?.body, base.fonts.body),
+      caption: safeFont(raw.fonts?.caption, base.fonts.caption),
     },
     radius: resolveRadius(raw.radius, base.radius),
     photoFrame: VALID_PHOTO_FRAMES.includes(raw.photoFrame ?? '')

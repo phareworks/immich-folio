@@ -40,6 +40,12 @@ export interface SubpageConfig {
    * included). They apply on this page only; see resolveZoom().
    */
   albumZoom?: Record<string, boolean>;
+  /**
+   * Album download opt-ins written on this page's album entries (sections
+   * included). Scoped per route so a locked/disabled subpage never enables
+   * downloads on a public listing of the same album (#475).
+   */
+  albumDownloads?: Record<string, boolean>;
   essayFile?: string;
   essayText?: string;
   enabled?: boolean;
@@ -250,8 +256,14 @@ export interface AlbumSettings {
   grid?: Partial<GridConfig>;
   /** EXPERIMENTAL: per-album focal point for cover crops (CSS object-position). */
   coverPosition?: string;
-  /** Albums whose originals may be downloaded. Absent means no (#475). */
+  /** Albums whose originals may be downloaded on at least one enabled route (#475). */
   download?: boolean;
+  /**
+   * Whether the standalone entry for this album opted into downloads.
+   * Distinct from `download` so subpage-only opt-ins never leak onto the
+   * standalone route or other subpages.
+   */
+  standaloneDownload?: boolean;
   /**
    * Lightbox zoom override on a standalone album entry, either way.
    * Absent means inherit (#467). Entries inside a subpage are kept on that
@@ -419,6 +431,29 @@ export function resolveZoom(
 ): boolean {
   if (subpage) return subpage.albumZoom?.[albumId] ?? subpage.zoom ?? config.zoom;
   return config.albumSettings?.[albumId]?.zoom ?? config.zoom;
+}
+
+/**
+ * Resolve whether original downloads are enabled for `albumId` on a specific
+ * route (subpage or standalone). Keeps download permissions scoped per route so
+ * an album listed on a locked or disabled subpage with `download: true` cannot
+ * be downloaded through an open route that did not opt in.
+ */
+export function resolveDownload(
+  config: {
+    albumSettings?: Record<string, Pick<AlbumSettings, 'download' | 'standaloneDownload'>>;
+  },
+  albumId: string,
+  subpage?: { albumDownloads?: Record<string, boolean> },
+): boolean {
+  const settings = config.albumSettings?.[albumId];
+  if (subpage) {
+    if (subpage.albumDownloads !== undefined) return subpage.albumDownloads[albumId] === true;
+    // Backwards compatibility for synthetic configs that only populate albumSettings[id].download
+    return settings?.standaloneDownload === undefined && settings?.download === true;
+  }
+  if (settings?.standaloneDownload !== undefined) return settings.standaloneDownload === true;
+  return settings?.download === true;
 }
 
 export interface AlbumEntryObject {

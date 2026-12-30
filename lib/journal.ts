@@ -778,7 +778,10 @@ export function serializeJournalMarkdown(journal: ParsedJournal): string {
         if (typeof val === 'boolean') {
           lines.push(`${key}: ${val}`);
         } else {
-          const escaped = String(val).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+          const escaped = String(val)
+            .replace(/[\r\n]+/g, ' ')
+            .replace(/\\/g, '\\\\')
+            .replace(/"/g, '\\"');
           lines.push(`${key}: "${escaped}"`);
         }
       }

@@ -55,15 +55,28 @@ export function worstLevel(findings: DoctorFinding[]): DoctorLevel {
  */
 export const AUTH_SECRET_MIN_LENGTH = 32;
 
+const AUTH_SECRET_PLACEHOLDER_PREFIX =
+  /^(?:change[-_]?me|placeholder[-_]?secret|replace[-_]?me|your[-_]?secret)/i;
+
 export function checkAuthSecret(
   secret: string | undefined,
   text: DoctorText = doctorEn,
 ): DoctorFinding {
   const t = text.authSecret;
-  const length = secret?.length ?? 0;
+  const trimmed = secret?.trim() ?? '';
+  const length = trimmed.length;
 
   if (!length) {
     return { id: 'auth-secret', level: 'error', title: t.missingTitle, detail: t.missingDetail };
+  }
+
+  if (AUTH_SECRET_PLACEHOLDER_PREFIX.test(trimmed)) {
+    return {
+      id: 'auth-secret',
+      level: 'error',
+      title: 'AUTH_SECRET is still a placeholder value',
+      detail: 'Replace AUTH_SECRET with a freshly generated secret (`openssl rand -hex 32`).',
+    };
   }
 
   if (length < AUTH_SECRET_MIN_LENGTH) {

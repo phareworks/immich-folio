@@ -116,5 +116,5 @@ export async function GET(
   const asset = album.assets.find((candidate) => candidate.id === assetId);
   if (!asset) return notFound();
 
-  return serveZoomAsset(asset);
+  return serveZoomAsset(asset, { ip, signal: request.signal });
 }

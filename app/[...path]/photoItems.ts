@@ -45,12 +45,19 @@ export function toPhotoItems(
    * (#932). Used when rendering `/proof/[token]` for unpublished albums.
    */
   proofZoomToken?: string,
+  /**
+   * When true, keep image/video URLs relative (bypassing `CDN_URL`) so
+   * password-protected, draft, or proofing media is served from this origin
+   * with cookies and never cached publicly on a pull CDN.
+   */
+  privateMedia = false,
 ): PhotoItem[] {
   const zoomHref = proofZoomToken
     ? (id: string) => proofZoomUrl(proofZoomToken, id)
     : zoomAlbumId
       ? (id: string) => zoomUrl(zoomAlbumId, id)
       : undefined;
+  const urlOpts = privateMedia ? { private: true } : undefined;
 
   return assets
     .filter((a) => a.type === 'IMAGE' || a.type === 'VIDEO')
@@ -63,9 +70,9 @@ export function toPhotoItems(
       return {
         id: encodeAssetId(a.id),
         type: isVideo ? 'video' : 'image',
-        thumbUrl: imageUrl(a, 'preview'),
-        previewUrl: imageUrl(a, 'preview'),
-        ...(isVideo ? { videoUrl: videoUrl(a.id) } : {}),
+        thumbUrl: imageUrl(a, 'preview', urlOpts),
+        previewUrl: imageUrl(a, 'preview', urlOpts),
+        ...(isVideo ? { videoUrl: videoUrl(a.id, urlOpts) } : {}),
         exifUrl: exifUrl(a.id),
         ...(ph ? { blurDataURL: ph.blurDataURL, dominantColor: ph.dominantColor } : {}),
         ...(exif ?? {}),

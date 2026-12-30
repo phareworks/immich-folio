@@ -122,6 +122,7 @@ export function isKnownMissing(
   const config = getConfigOrNull();
   if (!config) return false;
 
+  if (pathname === '/about') return !config.aboutEnabled;
   if (pathname === '/contact') return !config.contact.enabled;
   if (pathname === '/impressum') return !config.legal.enabled;
   if (pathname === '/privacy') return !privacyAvailable(config, contentDir);
@@ -174,6 +175,7 @@ function buildCsp(request: NextRequest): { requestHeaders: Headers; cspDirective
     `connect-src 'self'${isGlobe ? ` ${mapTileOrigin}` : ''}`,
     ...(isGlobe ? ["worker-src 'self' blob:"] : []),
     "frame-ancestors 'none'",
+    "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
   ].join('; ');
@@ -215,7 +217,10 @@ export function proxy(request: NextRequest) {
     request.headers.get('next-router-prefetch') !== null ||
     request.headers.get('purpose') === 'prefetch'
   ) {
-    return NextResponse.next();
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete('x-nonce');
+    requestHeaders.set('x-pathname', request.nextUrl.pathname);
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   const { requestHeaders, cspDirectives } = buildCsp(request);

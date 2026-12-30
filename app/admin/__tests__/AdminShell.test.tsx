@@ -6,6 +6,7 @@ import { SESSION_EXPIRED_EVENT } from '../components/sessionExpiry';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/admin',
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }));
 
 afterEach(cleanup);

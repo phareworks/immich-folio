@@ -8,10 +8,11 @@
  */
 
 import crypto from 'crypto';
-import { getConfig, SubpageConfig } from './config';
+import { getConfig, getConfigOrNull, SubpageConfig } from './config';
+import { env } from './env';
 // From the pure schema module, not the config barrel: tests that stub out
 // '@/lib/config' wholesale would otherwise lose this helper.
-import { normalizeSlug, resolveZoom } from './config/schema';
+import { normalizeSlug, resolveDownload, resolveZoom } from './config/schema';
 import { verifyScrypt, generateScryptHash, isScryptHash, burnScrypt } from './password';
 
 const TOKEN_EXPIRY_HOURS = 24;
@@ -41,16 +42,15 @@ export const SITE_AUTH_KEY = 'site';
 const SITE_TOKEN_KEY = '__site__';
 
 /**
- * The key that actually gets signed. The site gate is remapped (see above), and
- * a content page is prefixed: a page and a subpage or journal entry of the same
- * slug and password would otherwise sign identical tokens, and a visitor could
- * copy one cookie's value into the other's name. `page:` cannot be a slug —
- * isValidSlug() rejects the colon.
+ * Domain-separated key for HMAC signing. Every gate type carries its own
+ * explicit type prefix separated by `\0`, so a subpage, album, journal entry,
+ * content page, and site gate can never produce colliding tokens even with
+ * identical slugs and passwords.
  */
 function tokenKey(key: string, type: ProtectedType): string {
-  if (type === 'site') return SITE_TOKEN_KEY;
-  if (type === 'page') return `page:${key}`;
-  return key;
+  if (type === 'site') return `site\0${SITE_TOKEN_KEY}`;
+  const normalized = type === 'subpage' ? normalizeSlug(key) : key;
+  return `${type}\0${normalized}`;
 }
 
 const TYPE_LABELS: Record<ProtectedType, string> = {
@@ -82,7 +82,7 @@ function hmac(data: string): string {
  * token simply ignores.
  */
 function authToken(key: string, passwordSecret: string, expiresAt: number): string {
-  return `${expiresAt}.${hmac(`${key}:${passwordSecret}:${expiresAt}`)}`;
+  return `${expiresAt}.${hmac(`${key}\0${passwordSecret}\0${expiresAt}`)}`;
 }
 
 import nodeFs from 'fs';
@@ -177,6 +177,30 @@ export function isAlbumZoomReachable(
 }
 
 /**
+ * Whether this visitor may download originals from `albumId` (#475): there is
+ * an enabled, authenticated route to the album where `download: true` is opted
+ * in. Mirrors `isAlbumZoomReachable()` so a `download: true` on a locked or
+ * disabled subpage never enables downloads through an open route.
+ */
+export function isAlbumDownloadReachable(
+  albumId: string,
+  getCookie: (name: string) => string | undefined,
+): boolean {
+  if (!isAuthenticated(albumId, getCookie, 'album')) return false;
+
+  const config = getConfig();
+  if (config.standaloneAlbums?.includes(albumId) && resolveDownload(config, albumId)) return true;
+
+  return config.subpages.some(
+    (sp) =>
+      sp.enabled !== false &&
+      sp.albumIds.includes(albumId) &&
+      resolveDownload(config, albumId, sp) &&
+      isAuthenticated(sp.slug, getCookie, 'subpage'),
+  );
+}
+
+/**
  * The albums this visitor may see the photographs of: every album without a
  * password of its own, plus the ones already unlocked.
  *
@@ -238,23 +262,71 @@ export function isProtected(key: string, type: ProtectedType = 'subpage'): boole
   return !!findPassword(key, type);
 }
 
+/** Parse RFC 7239 `Forwarded` header `proto=` values in chain order. */
+function forwardedProtos(header: string): string[] {
+  const protos: string[] = [];
+  for (const entry of header.split(',')) {
+    const match = /(?:^|;)\s*proto="?([a-z]+)"?/i.exec(entry);
+    if (match) protos.push(match[1].toLowerCase());
+  }
+  return protos;
+}
+
+/** True for loopback / private LAN addresses where local HTTP access is expected. */
+function isLocalHttpHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return (
+    h === 'localhost' ||
+    h === '::1' ||
+    h.startsWith('127.') ||
+    h.startsWith('10.') ||
+    h.startsWith('192.168.') ||
+    /^172\.(?:1[6-9]|2\d|3[0-1])\./.test(h)
+  );
+}
+
 /**
  * Whether the visitor reached us over HTTPS — decides the `Secure` cookie flag.
  *
- * This used to be `NODE_ENV === 'production'`, which is always true in the
- * Docker image. A browser silently drops a `Secure` cookie set over plain HTTP,
- * so a deployment at `http://host:7211` accepted the password and then answered
- * every following request with 401 (#664).
- *
- * `X-Forwarded-Proto` is trusted without `TRUSTED_PROXY_HOPS`: a visitor who
- * forges it only changes the flag on their own cookie, in their own browser.
- * A proxy that omits it costs an HTTPS site the flag, which the HSTS header on
- * every page makes close to moot — the browser never asks over HTTP again.
+ * When `TRUSTED_PROXY_HOPS > 0`, reads `X-Forwarded-Proto` (or RFC 7239
+ * `Forwarded`) from the *right* at the configured hop index, mirroring
+ * `getClientIp()` so a client-supplied leftmost entry cannot strip or forge
+ * the scheme behind multi-hop proxies. Falls back to `config.siteUrl` (`https://`)
+ * for non-LAN hosts when a proxy strips forwarding headers altogether.
  */
 export function isHttpsRequest(request: Request): boolean {
-  const forwarded = request.headers.get('x-forwarded-proto');
-  if (forwarded) return forwarded.split(',')[0].trim().toLowerCase() === 'https';
-  return new URL(request.url).protocol === 'https:';
+  const hops = env.TRUSTED_PROXY_HOPS;
+  const xfp = request.headers.get('x-forwarded-proto');
+  if (xfp) {
+    const chain = xfp
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (chain.length > 0) {
+      const idx = hops > 0 ? Math.max(0, chain.length - hops) : 0;
+      return chain[idx] === 'https';
+    }
+  }
+  const forwarded = request.headers.get('forwarded');
+  if (forwarded) {
+    const chain = forwardedProtos(forwarded);
+    if (chain.length > 0) {
+      const idx = hops > 0 ? Math.max(0, chain.length - hops) : 0;
+      return chain[idx] === 'https';
+    }
+  }
+  try {
+    const url = new URL(request.url);
+    if (url.protocol === 'https:') return true;
+    const hostHeader = (request.headers.get('host') ?? url.hostname).split(':')[0];
+    if (!isLocalHttpHost(hostHeader)) {
+      const siteUrl = getConfigOrNull?.()?.siteUrl;
+      if (siteUrl?.startsWith('https://')) return true;
+    }
+  } catch {
+    // Unparsable synthetic request URL.
+  }
+  return false;
 }
 
 /**
@@ -406,6 +478,12 @@ function readCookieHeader(header: string, name: string): string | undefined {
   return undefined;
 }
 
+/** Build a cookie-getter closure from a standard `Request`'s `Cookie:` header. */
+export function requestCookieGetter(request: Request): (name: string) => string | undefined {
+  const header = request.headers.get('cookie') ?? '';
+  return (name: string) => readCookieHeader(header, name);
+}
+
 /**
  * Route-handler guard. Returns a 401 to send back, or null to carry on.
  *
@@ -414,8 +492,7 @@ function readCookieHeader(header: string, name: string): string | undefined {
  * photo to anyone holding an asset URL.
  */
 export function siteLockResponse(request: Request): Response | null {
-  const header = request.headers.get('cookie') ?? '';
-  if (isSiteUnlocked((name) => readCookieHeader(header, name))) return null;
+  if (isSiteUnlocked(requestCookieGetter(request))) return null;
 
   return Response.json(
     { error: 'Site is password-protected' },
@@ -445,7 +522,7 @@ function proofSignature(
   passwordHash: string,
   expiresAt: number,
 ): string {
-  return hmac(`proof:${sessionId}:${reviewer}:${passwordHash}:${expiresAt}`);
+  return hmac(`proof\0${sessionId}\0${reviewer}\0${passwordHash}\0${expiresAt}`);
 }
 
 type ProofAuthSession = Pick<

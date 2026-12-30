@@ -47,6 +47,7 @@ import { immich, ImmichUnavailableError } from '@/lib/immich';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { isAlbumZoomReachable, siteLockResponse } from '@/lib/auth';
 import { isPublishedAsset } from '@/lib/publishedAssets';
+import { __resetMediaStreamsForTests } from '@/lib/mediaStreamGuard';
 
 const mocked = <T>(fn: T) => fn as unknown as ReturnType<typeof vi.fn>;
 
@@ -91,6 +92,7 @@ function avifFile() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  __resetMediaStreamsForTests();
   mocked(getConfig).mockReturnValue({ albums: ['album'] });
   mocked(immich.getAlbum).mockResolvedValue(ALBUM);
 });
@@ -173,7 +175,12 @@ describe('the JPEG original', () => {
 
     const res = await zoom();
     expect(res.status).toBe(200);
-    expect(immich.streamAsset).toHaveBeenCalledWith('jpeg', 'original');
+    expect(immich.streamAsset).toHaveBeenCalledWith(
+      'jpeg',
+      'original',
+      false,
+      expect.any(AbortSignal),
+    );
     expect(immich.streamFullsize).not.toHaveBeenCalled();
     expect(res.headers.get('content-type')).toBe('image/jpeg');
     expect(res.headers.get('content-disposition')).toBe('inline');
@@ -227,7 +234,7 @@ describe('a HEIC (not browser-displayable)', () => {
     mocked(immich.streamFullsize).mockResolvedValue(upstream(file, 'image/jpeg'));
     const res = await zoom('tok-heic');
     expect(res.status).toBe(200);
-    expect(immich.streamFullsize).toHaveBeenCalledWith('heic', false);
+    expect(immich.streamFullsize).toHaveBeenCalledWith('heic', false, expect.any(AbortSignal));
     expect(immich.streamAsset).not.toHaveBeenCalled();
     const body = new Uint8Array(await res.arrayBuffer());
     expect(parseTiff(exifOf(body)!).gps).toBeNull();
@@ -262,7 +269,7 @@ describe('a photo edited in Immich (#831)', () => {
       mocked(immich.streamFullsize).mockResolvedValue(upstream(file, 'image/jpeg'));
       const res = await zoom(`tok-${id}`);
       expect(res.status).toBe(200);
-      expect(immich.streamFullsize).toHaveBeenCalledWith(id, true);
+      expect(immich.streamFullsize).toHaveBeenCalledWith(id, true, expect.any(AbortSignal));
       expect(immich.streamAsset).not.toHaveBeenCalled();
       const body = new Uint8Array(await res.arrayBuffer());
       expect(parseTiff(exifOf(body)!).gps).toBeNull();

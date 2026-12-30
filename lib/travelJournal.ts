@@ -11,7 +11,7 @@
  */
 
 import type { JournalBlock, JournalFrontmatter, ParsedJournal } from './journal';
-import { collectAssetIds } from './journal';
+import { collectAssetIds, renderInlineMarkdown, sanitizeHtml } from './journal';
 import {
   composePhotoRhythm,
   DEFAULT_AUTO_COMPOSE_LABELS,
@@ -1073,13 +1073,13 @@ function buildTravelFactsBlock(
       places.length <= 4
         ? places.join(' · ')
         : `${places.slice(0, 3).join(' · ')} +${places.length - 3}`;
-    items.push({ label: labels.places, value: placeValue });
+    items.push({ label: labels.places, value: sanitizeHtml(placeValue) });
   }
   if (stats.distanceKm >= 5) {
     items.push({ label: labels.distance, value: `${stats.distanceKm} km` });
   }
   if (stats.cameras.length > 0) {
-    items.push({ label: labels.gear, value: stats.cameras.slice(0, 2).join(', ') });
+    items.push({ label: labels.gear, value: sanitizeHtml(stats.cameras.slice(0, 2).join(', ')) });
   }
   if (selectedAssets.length > 0) {
     items.push({ label: labels.photos, value: String(selectedAssets.length) });
@@ -1132,7 +1132,7 @@ export function composeTravelJournal(params: ComposeTravelJournalParams): Parsed
   const blocks: JournalBlock[] = [];
 
   if (params.intro?.trim()) {
-    blocks.push({ type: 'paragraph', html: params.intro.trim() });
+    blocks.push({ type: 'paragraph', html: renderInlineMarkdown(params.intro.trim()) });
   }
 
   if (params.includeFacts && sortedSelected.length > 0) {
@@ -1146,10 +1146,11 @@ export function composeTravelJournal(params: ComposeTravelJournalParams): Parsed
   const mapBlock: JournalBlock | null = canShowMap
     ? (() => {
         const places = collectPlaces(sortedSelected);
-        const caption =
+        const rawCaption =
           places.length >= 2
             ? `${places[0]} → ${places[places.length - 1]}`
             : places[0] || undefined;
+        const caption = rawCaption ? sanitizeHtml(rawCaption) : undefined;
         return {
           type: 'map' as const,
           ...(caption ? { caption } : {}),
@@ -1174,16 +1175,17 @@ export function composeTravelJournal(params: ComposeTravelJournalParams): Parsed
       blocks.push({ type: 'heading', level: 2, text: stop.title.trim() });
     }
     if (stop.note.trim()) {
-      blocks.push({ type: 'paragraph', html: stop.note.trim() });
+      blocks.push({ type: 'paragraph', html: renderInlineMarkdown(stop.note.trim()) });
     }
 
     const hero = stop.heroAssetId ? stopSelected.find((a) => a.id === stop.heroAssetId) : undefined;
     const rest = hero ? stopSelected.filter((a) => a.id !== hero.id) : stopSelected;
 
     if (hero) {
-      const heroCaption = params.useDescriptionsAsCaptions
+      const rawHeroCaption = params.useDescriptionsAsCaptions
         ? hero.description?.trim() || undefined
         : undefined;
+      const heroCaption = rawHeroCaption ? sanitizeHtml(rawHeroCaption) : undefined;
       blocks.push({
         type: 'photo',
         assetId: hero.id,

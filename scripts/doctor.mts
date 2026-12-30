@@ -383,7 +383,7 @@ export function reportWritable(unwritable: UnwritablePath[], uid: number | null)
       'Checked as the user running this command, not as the user the app runs as. The paths ' +
       `belong to uid ${owners}, which can write them; the Docker image runs the app as uid 1001. ` +
       `This only matters if the app itself runs as uid ${uid}. To check as the app: ` +
-      `docker compose exec folio npm run doctor. Paths: ${labels}`,
+      `docker compose exec -u nextjs lightbox npm run doctor. Paths: ${labels}`,
   };
 }
 
