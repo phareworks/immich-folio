@@ -667,6 +667,9 @@ export function streamArchive(
       // archive to the next one.
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
+      // Disable reverse-proxy response buffering so chunked ZIPs stream straight
+      // to the client instead of piling up in nginx proxy buffers / temp files.
+      'X-Accel-Buffering': 'no',
     },
   });
 }

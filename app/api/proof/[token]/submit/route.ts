@@ -28,6 +28,10 @@ export async function POST(
   const access = await resolveProofAccess(request, token, 'proof-submit', SUBMIT_RPM);
   if ('error' in access) return access.error;
 
+  if (access.session.mode === 'collect') {
+    return proofError(403, 'Not available for collection links');
+  }
+
   try {
     const { session, firstSubmit } = await submitSelection(token);
     if (firstSubmit) {

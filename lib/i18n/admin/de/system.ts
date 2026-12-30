@@ -33,6 +33,23 @@ export const system: AdminDictionary['system'] = {
       shortcutNeedsEdit: 'Nur in einer Kundenauswahl (/proof/<token>).',
       shortcutComment: 'Nur in einer Kundenauswahl (/proof/<token>).',
     },
+    proofingTitle: 'Proofing- & Sammelalbum-Links',
+    proofingIntro:
+      'Private Links unter Besucher › Proofing decken zwei unterschiedliche Anwendungsfälle ab — wähle den Modus direkt beim Erstellen:',
+    proofingModes: {
+      selectionTitle: 'Fotobuch / Auswahl',
+      selectionDesc:
+        'Teile ein bestehendes Album für Kundenauswahl oder gemeinsames Fotobuch-Kuratieren. Benannte Reviewer stimmen getrennt ab, vergleichen gemeinsame Favoriten, markieren Bearbeitungen, schreiben Notizen und exportieren Lightroom- oder JSON-Listen.',
+      collectTitle: 'Event / Gäste-Uploads',
+      collectDesc:
+        'Mach ein einzelnes geteiltes Immich-Album zum aufgeräumten Sammelalbum für Urlaub, Hochzeit oder Feier. Gäste geben ihren Namen ein, laden Fotos und Videos hoch, stöbern nach Etappen oder Person und laden Originale herunter.',
+    },
+    proofingSetupTitle: 'Einrichtung für Gäste-Uploads',
+    proofingSetupSteps: [
+      'Erstelle in Immich einen Shared Link für das Zielalbum mit aktivierter Option „Upload erlauben“.',
+      'Aktiviere in Immich Folio unter Einstellungen › Allgemein die Gäste-Uploads (oder setze PROOFING_ALLOW_GUEST_UPLOADS=true).',
+      'Wähle unter Besucher › Proofing den Modus Event / Gäste-Uploads — erkannte Upload-Alben erscheinen als 1-Klick-Chips. Teile den Link oder den ?upload=1-Direktlink.',
+    ],
     diagnostics: 'Diagnose',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */
     diagnosticsIntro:

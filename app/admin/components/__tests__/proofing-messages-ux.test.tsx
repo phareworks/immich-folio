@@ -118,6 +118,134 @@ describe('ProofingView AlbumPicker & session editing', () => {
       ).toBe(true),
     );
   });
+
+  it('uses searchable AlbumPicker for extra albums and supports single-link collect creation', async () => {
+    const calls: { url: string; method: string; body?: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        const body = init?.body ? JSON.parse(init.body as string) : undefined;
+        calls.push({ url, method, body });
+
+        if (url === '/api/admin/albums') {
+          return new Response(
+            JSON.stringify({
+              albums: [
+                {
+                  id: '11111111-1111-4111-8111-111111111111',
+                  albumName: 'Main Shoot',
+                  description: '',
+                  thumbnailAssetId: null,
+                  assetCount: 20,
+                  isConfigured: false,
+                },
+                {
+                  id: '22222222-2222-4222-8222-222222222222',
+                  albumName: 'Guests Inbox',
+                  description: '',
+                  thumbnailAssetId: null,
+                  assetCount: 5,
+                  isConfigured: false,
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url === '/api/admin/proofing' && method === 'GET') {
+          return new Response(
+            JSON.stringify({
+              webhookConfigured: true,
+              guestUploadsEnabled: true,
+              uploadSharedAlbums: [
+                {
+                  shareId: 'share-dk',
+                  albumId: '22222222-2222-4222-8222-222222222222',
+                  albumName: 'DK 2026 Silvester',
+                  expiresAt: null,
+                },
+              ],
+              sessions: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url === '/api/admin/proofing/resolve-share' && method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              albumId: '22222222-2222-4222-8222-222222222222',
+              albumName: 'DK 2026 Silvester',
+              shareKey: 'SilvesterKey12345',
+            }),
+            { status: 200 },
+          );
+        }
+        if (url === '/api/admin/proofing' && method === 'POST') {
+          return new Response(JSON.stringify({ session: { id: 'sess-new' } }), { status: 201 });
+        }
+        return new Response(JSON.stringify({}), { status: 200 });
+      }),
+    );
+
+    render(
+      <NotificationProvider>
+        <ConfirmProvider>
+          <ProofingView />
+        </ConfirmProvider>
+      </NotificationProvider>,
+    );
+
+    // Verify no native mega-<select> exists inside contributor albums editor.
+    const extraBtn = await screen.findByRole('button', {
+      name: /Or merge an existing Immich album/i,
+    });
+    expect(document.getElementById('proof-create-contrib-select')?.tagName).toBe('BUTTON');
+    fireEvent.click(extraBtn);
+    expect(await screen.findByRole('dialog', { name: /Select Albums/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    // Switch to Event / guest uploads (collect mode) and pick the detected upload album in one click.
+    fireEvent.click(screen.getByRole('button', { name: 'Event / guest uploads' }));
+    const detectedBtn = await screen.findByRole('button', { name: 'DK 2026 Silvester' });
+    fireEvent.click(detectedBtn);
+
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.url === '/api/admin/proofing/resolve-share' &&
+            c.method === 'POST' &&
+            JSON.stringify(c.body) === JSON.stringify({ shareId: 'share-dk' }),
+        ),
+      ).toBe(true),
+    );
+    await waitFor(() =>
+      expect((document.getElementById('proof-client') as HTMLInputElement).value).toBe(
+        'DK 2026 Silvester',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+
+    await waitFor(() => {
+      const post = calls.find((c) => c.url === '/api/admin/proofing' && c.method === 'POST');
+      expect(post?.body).toMatchObject({
+        mode: 'collect',
+        albumId: '22222222-2222-4222-8222-222222222222',
+        clientName: 'DK 2026 Silvester',
+        download: 'album',
+        allowOpenGuests: true,
+        allowSubmit: false,
+        contributorAlbums: [
+          {
+            albumId: '22222222-2222-4222-8222-222222222222',
+            shareKey: 'SilvesterKey12345',
+          },
+        ],
+      });
+    });
+  });
 });
 
 describe('MessagesView unread filter, mark-all-read & copy-email', () => {

@@ -60,7 +60,7 @@ export const visitors = {
       album: 'Whole album as ZIP',
     },
     clusteringModes: {
-      auto: 'Auto (stages when ≥ 2 places or ≥ 80 photos)',
+      auto: 'Default (All photos first, Stages tab available)',
       always: 'Always show trip stages',
       off: 'Off (flat grid)',
     },
@@ -79,9 +79,22 @@ export const visitors = {
       reviewersPlaceholder: 'Anna, Ben',
       presetLabel: 'Session mode',
       presetSelection: 'Photobook / selection',
+      presetSelectionDesc:
+        'Pick favorites from an existing album — with optional multi-reviewer votes, consensus filters, retouch flags, notes, and Lightroom/JSON export.',
       presetEvent: 'Event / guest uploads',
+      presetEventDesc:
+        'One shared Immich album where guests upload photos and videos with their name, browse by place or contributor, and download originals — no voting or selection lock.',
       allowOpenGuests: 'Allow guests to enter their own name (no fixed list needed)',
       allowSubmit: 'Allow guests to submit and lock the selection',
+      collectShareLabel: 'Shared upload album link',
+      collectDetectedLabel: 'Detected Immich upload albums',
+      collectShareHint:
+        'Paste one Immich Shared Link with “Allow upload” enabled. Guests upload straight into this album — no separate selection album needed.',
+      collectChangeAlbum: 'Change',
+      collectTitleLabel: 'Event title',
+      collectTitlePlaceholder: 'e.g. New Year Trip 2026',
+      collectGuestUploadsDisabled:
+        'Guest uploads are turned off in Settings → General. Enable them there to create a shared upload link.',
       pin: 'Access PIN / password (optional)',
       pinPlaceholder: 'Min. 4 characters…',
       clustering: 'Trip clustering',
@@ -104,6 +117,10 @@ export const visitors = {
       copyInvite: 'Copy invite',
       openGuestsBadge: 'Open guests',
       noSubmitBadge: 'Open gathering',
+      collectModeBadge: 'Collection',
+      manage: 'Manage',
+      collectPhotoCount: (n: number | null) =>
+        n === null ? 'Photos' : `${n} ${n === 1 ? 'photo' : 'photos'}`,
       inviteSelectionText: (url: string) =>
         `You can pick your favourite photos together here:\n${url}\n\nChoose your name and tap the book icon on the photos you want — everything saves automatically.`,
       inviteEventText: (url: string, uploadUrl: string) =>

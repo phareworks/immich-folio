@@ -160,11 +160,12 @@ Theme presets, grid layouts, photo frames, hero styles and the Google search sni
 
 ## Proofing
 
-Private client links: pick a client name and any Immich album — published or
-not — and optionally an expiry date and download rights. Each card shows the
-link's state (open, submitted, expired), what the client picked, and the export
-buttons. See [Client Proofing Links](gallery-features.md#client-proofing-links)
-for how the client side works.
+Create and manage private links under **Visitors → Proofing** in either mode:
+
+- **Photobook / selection** — client handover or collaborative photo book curation with a searchable Immich album picker, optional named reviewers, consensus filters, retouch flags, notes, Lightroom/JSON exports, and optional extra or guest-upload inbox albums.
+- **Event / guest uploads** — a single shared Immich album (with **Allow upload** enabled) turned into a clean group collection for uploads, browsing, and original downloads. Existing upload-enabled Immich shared links are detected automatically as 1-click chips when **Guest uploads** is turned on in **Settings → General**.
+
+See [Client Proofing Links](gallery-features.md#client-proofing-links) for both workflows and the webhook payload. A quick reference comparing both modes and the guest-upload setup is also built into **System → Help** (`/admin/help`).
 
 ## Analytics
 

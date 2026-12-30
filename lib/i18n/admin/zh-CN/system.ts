@@ -19,6 +19,22 @@ export const system = {
       shortcutNeedsEdit: '仅在客户选片会话（/proof/<token>）内可用。',
       shortcutComment: '仅在客户选片会话（/proof/<token>）内可用。',
     },
+    proofingTitle: '选片与收集链接',
+    proofingIntro: '“访客 › 选片”中的私密链接支持两种不同场景——创建链接时选择对应模式即可：',
+    proofingModes: {
+      selectionTitle: '影集 / 选片',
+      selectionDesc:
+        '将现有相册分享给客户确认或多人共同挑选影集照片。每位审阅者独立投票，对比共同选择，标记修图、添加备注，并导出 Lightroom 或 JSON 列表。',
+      collectTitle: '活动 / 宾客上传',
+      collectDesc:
+        '将单个共享 Immich 相册变为适合旅行、婚礼或聚会的简洁集合相册。宾客填写姓名即可上传照片和视频，按行程阶段或上传者浏览并下载原图。',
+    },
+    proofingSetupTitle: '宾客上传设置步骤',
+    proofingSetupSteps: [
+      '在 Immich 中为目标相册创建共享链接，并开启“允许上传”。',
+      '在 Immich Folio 的“设置 › 常规”中启用宾客上传（或设置 PROOFING_ALLOW_GUEST_UPLOADS=true）。',
+      '在“访客 › 选片”中选择“活动 / 宾客上传”，系统会自动列出可用上传相册供一键选择。分享该链接或 ?upload=1 直达上传链接即可。',
+    ],
     diagnostics: '诊断',
     diagnosticsIntro:
       '检测容易被忽略的静默问题——如代理层数配置错误、已删除的相册 ID、明文密码、Immich 中未共享的相册等。可通过侧边栏的 {tab} 打开；菜单底部的状态徽章也会实时提示是否需要处理。',

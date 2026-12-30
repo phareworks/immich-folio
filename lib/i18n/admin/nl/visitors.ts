@@ -62,7 +62,7 @@ export const visitors: AdminDictionary['visitors'] = {
       album: 'Heel album als ZIP',
     },
     clusteringModes: {
-      auto: 'Auto (etappes bij ≥ 2 locaties of ≥ 80 foto’s)',
+      auto: 'Standaard (Alle foto’s eerst, tabblad Etappes beschikbaar)',
       always: 'Altijd reisetappes tonen',
       off: 'Uit (eenvoudig raster)',
     },
@@ -81,9 +81,22 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Sanne, Bram',
       presetLabel: 'Sessiemodus',
       presetSelection: 'Fotoboek / selectie',
+      presetSelectionDesc:
+        'Kies favorieten uit een bestaand album — met optionele stemmen van meerdere reviewers, consensusfilters, bewerkmarkeringen, notities en Lightroom/JSON-export.',
       presetEvent: 'Evenement / gastuploads',
+      presetEventDesc:
+        'Eén gedeeld Immich-album waarin gasten foto’s en video’s onder hun naam uploaden, filteren op plek of bijdrager en originelen downloaden — zonder stemmen of vergrendeling.',
       allowOpenGuests: 'Gasten mogen hun eigen naam invullen (geen vaste lijst)',
       allowSubmit: 'Gasten mogen de selectie indienen en vergrendelen',
+      collectShareLabel: 'Gedeelde upload-albumlink',
+      collectDetectedLabel: 'Gedetecteerde Immich-uploadalbums',
+      collectShareHint:
+        'Plak één gedeelde Immich-link met “Uploaden toestaan”. Gasten uploaden direct naar dit album zonder apart selectiealbum.',
+      collectChangeAlbum: 'Wijzigen',
+      collectTitleLabel: 'Titel van het event',
+      collectTitlePlaceholder: 'bijv. Oud & Nieuw 2026',
+      collectGuestUploadsDisabled:
+        'Gastuploads staan uit in Instellingen → Algemeen. Zet ze daar aan om een verzamelalbum te maken.',
       pin: 'Toegangscode / wachtwoord (optioneel)',
       pinPlaceholder: 'Min. 4 tekens…',
       clustering: 'Reisclustering',
@@ -112,6 +125,10 @@ export const visitors: AdminDictionary['visitors'] = {
         `Bekijk en deel de evenementfoto’s hier:\n${url}\n\nUpload direct je eigen foto’s:\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Kopiëren:',
+      collectModeBadge: 'Verzamelalbum',
+      manage: 'Beheren',
+      collectPhotoCount: (n: number | null) =>
+        n === null ? 'Foto’s' : `${n} ${n === 1 ? 'foto' : 'foto’s'}`,
       open: 'Openen',
       selection: 'Selectie',
       lightroomTitle:

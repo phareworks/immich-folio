@@ -64,7 +64,7 @@ export const visitors: AdminDictionary['visitors'] = {
       album: 'Álbum completo como ZIP',
     },
     clusteringModes: {
-      auto: 'Automático (etapas con ≥ 2 lugares o ≥ 80 fotos)',
+      auto: 'Predeterminado (Todas las fotos primero, pestaña Etapas disponible)',
       always: 'Mostrar siempre etapas del viaje',
       off: 'Desactivado (cuadrícula plana)',
     },
@@ -83,9 +83,22 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Ana, Pablo',
       presetLabel: 'Modo de sesión',
       presetSelection: 'Álbum / selección',
+      presetSelectionDesc:
+        'Elige favoritas de un álbum existente — con votos de varios revisores, filtros de consenso, marcas de retoque, notas y exportación para Lightroom/JSON.',
       presetEvent: 'Evento / fotos de invitados',
+      presetEventDesc:
+        'Un único álbum compartido de Immich donde los invitados suben fotos y vídeos con su nombre, exploran por lugar o autor y descargan originales — sin votación ni bloqueo.',
       allowOpenGuests: 'Permitir que los invitados escriban su nombre (sin lista fija)',
       allowSubmit: 'Permitir que los invitados envíen y bloqueen la selección',
+      collectShareLabel: 'Enlace del álbum compartido de subida',
+      collectDetectedLabel: 'Álbumes de subida de Immich detectados',
+      collectShareHint:
+        'Pega un enlace compartido de Immich con “Permitir subida”. Los invitados suben directamente a este álbum, sin necesidad de uno separado.',
+      collectChangeAlbum: 'Cambiar',
+      collectTitleLabel: 'Título del evento',
+      collectTitlePlaceholder: 'p. ej. Viaje de Año Nuevo 2026',
+      collectGuestUploadsDisabled:
+        'Las subidas de invitados están desactivadas en Ajustes → General. Actívalas allí para crear un álbum compartido.',
       pin: 'PIN / contraseña de acceso (opcional)',
       pinPlaceholder: 'Mín. 4 caracteres…',
       clustering: 'Agrupación por viaje',
@@ -118,6 +131,10 @@ export const visitors: AdminDictionary['visitors'] = {
         `Ved y compartid las fotos del evento aquí:\n${url}\n\nSubid vuestras propias fotos directamente:\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Copia:',
+      collectModeBadge: 'Colección',
+      manage: 'Gestionar',
+      collectPhotoCount: (n: number | null) =>
+        n === null ? 'Fotos' : `${n} ${n === 1 ? 'foto' : 'fotos'}`,
       open: 'Abrir',
       selection: 'Selección',
       lightroomTitle:

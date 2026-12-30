@@ -34,6 +34,23 @@ export const system: AdminDictionary['system'] = {
       shortcutNeedsEdit: 'Solo all’interno di una sessione di selezione cliente (/proof/<token>).',
       shortcutComment: 'Solo all’interno di una sessione di selezione cliente (/proof/<token>).',
     },
+    proofingTitle: 'Link di selezione e raccolta',
+    proofingIntro:
+      'I link privati in Visitatori › Selezione coprono due flussi distinti — scegli la modalità quando crei il link:',
+    proofingModes: {
+      selectionTitle: 'Fotolibro / selezione',
+      selectionDesc:
+        'Condividi un album esistente per la consegna al cliente o la selezione condivisa di un fotolibro. I revisori votano separatamente, confrontano le scelte comuni, segnalano i ritocchi, lasciano note ed esportano elenchi per Lightroom o JSON.',
+      collectTitle: 'Evento / foto ospiti',
+      collectDesc:
+        'Trasforma un singolo album Immich condiviso in una raccolta ordinata per viaggi, matrimoni o feste. Gli ospiti inseriscono il proprio nome, caricano foto e video, sfogliano per tappe o persona e scaricano gli originali.',
+    },
+    proofingSetupTitle: 'Configurazione caricamenti ospiti',
+    proofingSetupSteps: [
+      'In Immich, crea un link condiviso per l’album di destinazione con «Consenti caricamento» attivo.',
+      'In Immich Folio, attiva i caricamenti ospiti in Impostazioni › Generali (oppure imposta PROOFING_ALLOW_GUEST_UPLOADS=true).',
+      'In Visitatori › Selezione, scegli Evento / foto ospiti: gli album Immich rilevati appaiono come pulsanti a 1 clic. Condividi il link o il collegamento diretto ?upload=1.',
+    ],
     diagnostics: 'Diagnostica',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */
     diagnosticsIntro:

@@ -37,6 +37,23 @@ export const system: AdminDictionary['system'] = {
       shortcutNeedsEdit: 'Uniquement dans une session de sélection client (/proof/<token>).',
       shortcutComment: 'Uniquement dans une session de sélection client (/proof/<token>).',
     },
+    proofingTitle: 'Liens de sélection et de collecte',
+    proofingIntro:
+      'Les liens privés sous Visiteurs › Sélection couvrent deux usages distincts — choisissez le mode lors de la création :',
+    proofingModes: {
+      selectionTitle: 'Livre photo / sélection',
+      selectionDesc:
+        'Partagez un album existant pour une remise client ou un livre photo commun. Chaque participant vote séparément, compare les choix communs, signale les retouches, laisse des notes et exporte des listes Lightroom ou JSON.',
+      collectTitle: 'Événement / envois invités',
+      collectDesc:
+        'Transformez un unique album Immich partagé en galerie collective épurée pour un voyage, un mariage ou une fête. Les invités saisissent leur nom, envoient photos et vidéos, parcourent par étape ou personne et téléchargent les originaux.',
+    },
+    proofingSetupTitle: 'Configuration des envois invités',
+    proofingSetupSteps: [
+      'Dans Immich, créez un lien partagé pour l’album cible avec « Autoriser le téléversement » activé.',
+      'Dans Immich Folio, activez les envois invités dans Paramètres › Général (ou définissez PROOFING_ALLOW_GUEST_UPLOADS=true).',
+      'Sous Visiteurs › Sélection, choisissez Événement / envois invités : les albums Immich compatibles s’affichent en raccourcis 1 clic. Partagez le lien ou le lien direct ?upload=1.',
+    ],
     diagnostics: 'Diagnostics',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */
     diagnosticsIntro:

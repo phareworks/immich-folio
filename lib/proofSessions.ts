@@ -33,6 +33,9 @@ import { isUuid } from './uuid';
 /** What a session lets its client download as a ZIP of originals. */
 export type ProofDownload = 'none' | 'selection' | 'album';
 
+/** Purpose of a session: classic selection/proofing or pure event/collection (upload + browse + download). */
+export type ProofSessionMode = 'proofing' | 'collect';
+
 /** How a proofing gallery groups large albums into trip stages. */
 export type ProofClusteringMode = 'auto' | 'always' | 'off';
 
@@ -68,6 +71,8 @@ export interface ProofSession {
   token: string;
   /** Who the link is for, as the photographer wants to see it. */
   clientName: string;
+  /** Session purpose (`proofing` when omitted for backwards compatibility). */
+  mode?: ProofSessionMode;
   albumId: string;
   /** Optional contributor albums merged chronologically alongside `albumId`. */
   contributorAlbums?: ProofContributorAlbum[];
@@ -94,6 +99,8 @@ export interface ProofSession {
   allowSubmit?: boolean;
   /** Per-asset uploader attribution (assetId -> guest name) for shared inbox albums. */
   uploadedBy?: Record<string, string>;
+  /** Per-asset ISO upload timestamp (assetId -> ISO date) recorded on guest upload. */
+  uploadedAt?: Record<string, string>;
   /** Optional scrypt hash of a session PIN/password. */
   passwordHash?: string;
   /** Visual geo/time clustering mode for the proofing gallery. */
@@ -155,6 +162,11 @@ export function requiresProofGate(
   return isCollaborative(session) || Boolean(session.passwordHash);
 }
 
+/** Whether this session is a pure Event / Collection album (upload, browse, download). */
+export function isCollectMode(session: Pick<ProofSession, 'mode'>): boolean {
+  return session.mode === 'collect';
+}
+
 /** Whether guests are allowed to submit and lock the session. */
 export function isSubmitAllowed(session: Pick<ProofSession, 'allowSubmit'>): boolean {
   return session.allowSubmit !== false;
@@ -207,6 +219,7 @@ function normalizeContributorAlbums(
   primaryAlbumId: string,
   input?: ContributorAlbumInput[] | null,
   existing?: readonly ProofContributorAlbum[],
+  allowSamePrimary = false,
 ): ProofContributorAlbum[] | undefined {
   if (!input || input.length === 0) return undefined;
   const prevById = new Map((existing ?? []).map((entry) => [entry.albumId, entry]));
@@ -214,7 +227,13 @@ function normalizeContributorAlbums(
   const out: ProofContributorAlbum[] = [];
 
   for (const item of input) {
-    if (!item.albumId || item.albumId === primaryAlbumId || seen.has(item.albumId)) continue;
+    if (
+      !item.albumId ||
+      (!allowSamePrimary && item.albumId === primaryAlbumId) ||
+      seen.has(item.albumId)
+    ) {
+      continue;
+    }
     const label = item.label.trim().slice(0, 60);
     if (!label) continue;
     seen.add(item.albumId);
@@ -317,6 +336,7 @@ export const contributorAlbumInputSchema = z.object({
 /** Input the admin panel may send when creating or editing a session. */
 export const sessionInputSchema = z.object({
   clientName: z.string().trim().min(1).max(120),
+  mode: z.enum(['proofing', 'collect']).optional(),
   albumId: z.string().refine(isUuid, 'Not an Immich album ID'),
   expiresOn: z
     .string()
@@ -448,8 +468,18 @@ export class ProofError extends Error {
 
 export async function createSession(input: SessionInput): Promise<ProofSession> {
   const passwordHash = input.password ? await generateScryptHash(input.password) : undefined;
+  const isCollect = input.mode === 'collect';
   const reviewers = normalizeReviewers(input.reviewers);
-  const contributorAlbums = normalizeContributorAlbums(input.albumId, input.contributorAlbums);
+  const contributorAlbums = normalizeContributorAlbums(
+    input.albumId,
+    input.contributorAlbums,
+    undefined,
+    isCollect,
+  );
+  const allowOpenGuests = isCollect
+    ? input.allowOpenGuests !== false
+    : Boolean(input.allowOpenGuests);
+  const allowSubmit = isCollect ? false : input.allowSubmit;
 
   return mutate((store) => {
     if (store.sessions.length >= MAX_SESSIONS) {
@@ -459,6 +489,7 @@ export async function createSession(input: SessionInput): Promise<ProofSession> 
       id: crypto.randomBytes(8).toString('hex'),
       token: newToken(),
       clientName: input.clientName,
+      ...(isCollect ? { mode: 'collect' as const } : {}),
       albumId: input.albumId,
       createdAt: new Date().toISOString(),
       ...(input.expiresOn ? { expiresOn: input.expiresOn } : {}),
@@ -469,8 +500,8 @@ export async function createSession(input: SessionInput): Promise<ProofSession> 
       selection: [],
       ...(contributorAlbums ? { contributorAlbums } : {}),
       ...(reviewers ? { reviewers } : {}),
-      ...(input.allowOpenGuests ? { allowOpenGuests: true } : {}),
-      ...(input.allowSubmit === false ? { allowSubmit: false } : {}),
+      ...(allowOpenGuests ? { allowOpenGuests: true } : {}),
+      ...(allowSubmit === false ? { allowSubmit: false } : {}),
       ...(passwordHash ? { passwordHash } : {}),
       ...(input.clustering && input.clustering !== 'auto' ? { clustering: input.clustering } : {}),
     };
@@ -486,6 +517,10 @@ export async function updateSession(id: string, patch: SessionPatch): Promise<Pr
   return mutate((store) => {
     const session = store.sessions.find((s) => s.id === id);
     if (!session) throw new ProofError('not-found', 'No such proofing link.');
+
+    if (patch.mode === 'collect') session.mode = 'collect';
+    else if (patch.mode === 'proofing') delete session.mode;
+    const isCollect = session.mode === 'collect';
 
     if (patch.clientName !== undefined) session.clientName = patch.clientName;
     if (patch.download !== undefined) session.download = patch.download;
@@ -504,8 +539,13 @@ export async function updateSession(id: string, patch: SessionPatch): Promise<Pr
     }
     if (patch.allowOpenGuests === true) session.allowOpenGuests = true;
     else if (patch.allowOpenGuests === false) delete session.allowOpenGuests;
-    if (patch.allowSubmit === false) session.allowSubmit = false;
-    else if (patch.allowSubmit === true) delete session.allowSubmit;
+    if (isCollect && patch.allowSubmit === undefined) {
+      session.allowSubmit = false;
+    } else if (patch.allowSubmit === false) {
+      session.allowSubmit = false;
+    } else if (patch.allowSubmit === true) {
+      delete session.allowSubmit;
+    }
     if (patch.password === null) {
       delete session.passwordHash;
     } else if (passwordHash !== undefined) {
@@ -522,6 +562,7 @@ export async function updateSession(id: string, patch: SessionPatch): Promise<Pr
         session.albumId,
         patch.contributorAlbums,
         session.contributorAlbums,
+        isCollect,
       );
       if (normalized) session.contributorAlbums = normalized;
       else delete session.contributorAlbums;
@@ -788,19 +829,32 @@ export function buildClientProofSnapshot(
 export async function recordUploadedAsset(
   token: string,
   assetId: string,
-  uploaderName: string,
+  uploaderName = '',
 ): Promise<void> {
   const cleanName = uploaderName.trim().slice(0, 40);
-  if (!cleanName || !assetId) return;
+  if (!assetId) return;
   await mutate((store) => {
     const session = openSession(store, token);
     if (session.submittedAt) return;
-    const uploadedBy = { ...(session.uploadedBy ?? {}) };
-    // Never overwrite existing attribution (prevents duplicate re-uploads from hijacking credit).
-    if (!Object.hasOwn(uploadedBy, assetId) && Object.keys(uploadedBy).length < MAX_UPLOADED_BY) {
-      uploadedBy[assetId] = cleanName;
-      session.uploadedBy = uploadedBy;
-      session.updatedAt = new Date().toISOString();
+    let changed = false;
+    const now = new Date().toISOString();
+    const uploadedAt = { ...(session.uploadedAt ?? {}) };
+    if (!Object.hasOwn(uploadedAt, assetId) && Object.keys(uploadedAt).length < MAX_UPLOADED_BY) {
+      uploadedAt[assetId] = now;
+      session.uploadedAt = uploadedAt;
+      changed = true;
+    }
+    if (cleanName) {
+      const uploadedBy = { ...(session.uploadedBy ?? {}) };
+      // Never overwrite existing attribution (prevents duplicate re-uploads from hijacking credit).
+      if (!Object.hasOwn(uploadedBy, assetId) && Object.keys(uploadedBy).length < MAX_UPLOADED_BY) {
+        uploadedBy[assetId] = cleanName;
+        session.uploadedBy = uploadedBy;
+        changed = true;
+      }
+    }
+    if (changed) {
+      session.updatedAt = now;
       session.revision = (session.revision ?? 0) + 1;
     }
   });

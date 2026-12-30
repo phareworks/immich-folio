@@ -67,7 +67,7 @@ export const visitors: AdminDictionary['visitors'] = {
       album: 'Album complet en ZIP',
     },
     clusteringModes: {
-      auto: 'Auto (étapes dès ≥ 2 lieux ou ≥ 80 photos)',
+      auto: 'Par défaut (Toutes les photos d’abord, onglet Étapes disponible)',
       always: 'Toujours afficher les étapes',
       off: 'Désactivé (grille simple)',
     },
@@ -86,9 +86,22 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Camille, Louis',
       presetLabel: 'Mode de session',
       presetSelection: 'Livre photo / sélection',
+      presetSelectionDesc:
+        'Sélectionnez des favoris dans un album existant — votes multi-participants, filtres de consensus, drapeaux de retouche, notes et export Lightroom/JSON en option.',
       presetEvent: 'Événement / envois invités',
+      presetEventDesc:
+        'Un album Immich partagé où les invités déposent photos et vidéos sous leur nom, parcourent par lieu ou contributeur et téléchargent les originaux — sans vote ni verrouillage.',
       allowOpenGuests: 'Autoriser les invités à saisir leur nom (sans liste fixe)',
       allowSubmit: 'Autoriser les invités à soumettre et verrouiller la sélection',
+      collectShareLabel: 'Lien partagé de l’album de dépôt',
+      collectDetectedLabel: 'Albums Immich avec téléversement détectés',
+      collectShareHint:
+        'Collez un lien partagé Immich avec « Autoriser le téléversement ». Les invités envoient directement leurs photos dans cet album.',
+      collectChangeAlbum: 'Modifier',
+      collectTitleLabel: 'Titre de l’événement',
+      collectTitlePlaceholder: 'ex. Nouvel An 2026',
+      collectGuestUploadsDisabled:
+        'Les envois invités sont désactivés dans Paramètres → Général. Activez-les pour créer un album collectif.',
       pin: 'Code PIN / mot de passe (facultatif)',
       pinPlaceholder: 'Min. 4 caractères…',
       clustering: 'Regroupement par étape',
@@ -121,6 +134,10 @@ export const visitors: AdminDictionary['visitors'] = {
         `Consultez et partagez les photos de l’événement ici :\n${url}\n\nImportez vos propres photos directement :\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Copier :',
+      collectModeBadge: 'Collecte',
+      manage: 'Gérer',
+      collectPhotoCount: (n: number | null) =>
+        n === null ? 'Photos' : `${n} ${n === 1 ? 'photo' : 'photos'}`,
       open: 'Ouvrir',
       selection: 'Sélection',
       lightroomTitle:

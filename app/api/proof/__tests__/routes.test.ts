@@ -93,7 +93,7 @@ vi.mock('@/lib/zipArchive', () => ({
 
 import { PUT } from '../[token]/selection/route';
 import { POST } from '../[token]/submit/route';
-import { GET } from '../[token]/archive/route';
+import { GET, POST as archivePost } from '../[token]/archive/route';
 import { POST as authPost, DELETE as authDelete } from '../[token]/auth/route';
 import { PATCH as assetPatch } from '../[token]/asset/route';
 import { GET as stateGet } from '../[token]/state/route';
@@ -177,6 +177,16 @@ const archive = (token: string, scope = 'selection') =>
     ctx(token),
   );
 
+const archiveSelectionPost = (token: string, body: string, contentType = 'application/json') =>
+  archivePost(
+    new NextRequest(`https://folio.example/api/proof/${token}/archive`, {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body,
+    }),
+    ctx(token),
+  );
+
 describe('PUT selection', () => {
   it('saves the selection in album order', async () => {
     const s = await session();
@@ -212,6 +222,30 @@ describe('PUT selection', () => {
     const s = await session();
     mockLock.mockReturnValue(Response.json({ error: 'locked' }, { status: 401 }));
     expect((await put(s.token, ['tok-a1'])).status).toBe(401);
+  });
+
+  it('POST archive streams a custom subset on album-download links and rejects invalid tokens', async () => {
+    const selectionOnly = await session({ download: 'selection' });
+    expect(
+      (await archiveSelectionPost(selectionOnly.token, JSON.stringify({ assets: ['tok-a1'] })))
+        .status,
+    ).toBe(404);
+
+    const albumSession = await session({ download: 'album', downloadLimit: 2 });
+    const badRes = await archiveSelectionPost(
+      albumSession.token,
+      JSON.stringify({ assets: ['tok-a1', 'tok-elsewhere'] }),
+    );
+    expect(badRes.status).toBe(404);
+    expect((await getSessionById(albumSession.id))?.downloadsUsed).toBe(0);
+
+    const okForm = await archiveSelectionPost(
+      albumSession.token,
+      'assets=tok-a2&assets=tok-a1&assets=tok-a2',
+      'application/x-www-form-urlencoded',
+    );
+    expect(okForm.status).toBe(200);
+    expect((await getSessionById(albumSession.id))?.downloadsUsed).toBe(1);
   });
 });
 

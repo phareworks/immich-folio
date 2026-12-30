@@ -25,6 +25,7 @@ body:has(> #main-content) > .main {
   /* A flex item with auto side margins shrinks to its content; the width
      puts it back to full width, --max-width still caps it. */
   width: 100%;
+  min-width: 0;
 }
 
 body:has(> #main-content) > .footer {
@@ -84,4 +85,3 @@ body:has(> #main-content) > .footer {
   padding-right: 0;
   padding-bottom: 0;
 }
-

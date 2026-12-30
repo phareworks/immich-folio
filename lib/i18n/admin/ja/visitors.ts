@@ -54,7 +54,7 @@ export const visitors = {
       album: 'アルバム全体を ZIP で',
     },
     clusteringModes: {
-      auto: '自動（場所が2か所以上または写真80枚以上で区間表示）',
+      auto: 'デフォルト（すべての写真を最初に表示、区間タブも利用可能）',
       always: '常に旅の区間で表示',
       off: 'オフ（フラットグリッド）',
     },
@@ -73,9 +73,22 @@ export const visitors = {
       reviewersPlaceholder: '花子, 太郎',
       presetLabel: 'セッションモード',
       presetSelection: 'フォトブック / 選択',
+      presetSelectionDesc:
+        '既存のアルバムからお気に入りを選べます。複数人の投票、一致フィルター、レタッチ指定、メモ、Lightroom/JSON エクスポートに対応しています。',
       presetEvent: 'イベント / ゲスト投稿',
+      presetEventDesc:
+        '1つの共有 Immich アルバムにゲストが名前付きで写真・動画を投稿し、場所や投稿者で閲覧・原本ダウンロードできます（投票やロックなし）。',
       allowOpenGuests: 'ゲストが自由に名前を入力可能にする（固定リスト不要）',
       allowSubmit: 'ゲストが選択を送信してロック可能にする',
+      collectShareLabel: '共有アップロードアルバムのリンク',
+      collectDetectedLabel: '検出された Immich アップロードアルバム',
+      collectShareHint:
+        '「アップロードを許可」が有効な Immich 共有リンクを1つ貼り付けてください。ゲストはこのアルバムに直接アップロードできます。',
+      collectChangeAlbum: '変更',
+      collectTitleLabel: 'イベント名',
+      collectTitlePlaceholder: '例：年越し旅行 2026',
+      collectGuestUploadsDisabled:
+        'ゲストアップロードは設定 → 一般で無効になっています。有効にしてから作成してください。',
       pin: 'アクセス PIN / パスワード（任意）',
       pinPlaceholder: '4文字以上…',
       clustering: '旅の区間グループ化',
@@ -101,6 +114,9 @@ export const visitors = {
       inviteEventText: (url: string, uploadUrl: string) =>
         `イベントの写真はこちらから閲覧・共有できます:\n${url}\n\n自分の写真を直接アップロード:\n${uploadUrl}`,
       copyPrompt: 'コピー:',
+      collectModeBadge: '収集アルバム',
+      manage: '管理',
+      collectPhotoCount: (n: number | null) => (n === null ? '写真' : `写真 ${n}枚`),
       open: '開く',
       selection: '選択結果',
       lightroomTitle:

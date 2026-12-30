@@ -67,6 +67,64 @@
   }
 }
 
+.help-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.help-mode-card {
+  padding: 14px 16px;
+  border: 1px solid var(--admin-border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  background: var(--admin-bg-elevated, rgba(255, 255, 255, 0.03));
+}
+
+.help-mode-card-title {
+  margin: 0 0 6px;
+  color: var(--admin-text);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.help-mode-card-desc {
+  margin: 0;
+  color: var(--admin-text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.help-setup {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--admin-border-subtle, rgba(255, 255, 255, 0.06));
+}
+
+.help-setup-title {
+  margin: 0 0 8px;
+  color: var(--admin-text);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.help-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--admin-text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .help-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── Search Bar ────────────────────────────────────────────── */
 .builder-search-container {
   padding: 0.75rem 1.5rem;

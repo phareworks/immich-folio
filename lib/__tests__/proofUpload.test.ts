@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   isAllowedUploadFile,
+  listImmichUploadSharedAlbums,
   MAX_PROOF_UPLOAD_BYTES,
   parseImmichShareInput,
   ProofUploadError,
+  resolveImmichShareById,
   resolveImmichShareLink,
   uploadFileViaShareLink,
 } from '../proofUpload';
@@ -220,5 +222,122 @@ describe('resolveImmichShareLink & uploadFileViaShareLink', () => {
         fetchMock as unknown as typeof fetch,
       ),
     ).rejects.toMatchObject({ statusCode: 403 });
+  });
+});
+
+describe('listImmichUploadSharedAlbums & resolveImmichShareById', () => {
+  const ALBUM_A = '11111111-1111-4111-8111-111111111111';
+  const ALBUM_B = '22222222-2222-4222-8222-222222222222';
+  const ALBUM_C = '33333333-3333-4333-8333-333333333333';
+
+  it('returns only valid, unexpired, password-free upload-enabled album shares without raw keys', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify([
+            {
+              id: 'share-dk',
+              type: 'ALBUM',
+              allowUpload: true,
+              key: 'SecretKeyDK',
+              slug: null,
+              password: null,
+              expiresAt: null,
+              album: { id: ALBUM_A, albumName: 'DK 2026 Silvester Urlaub' },
+            },
+            {
+              id: 'share-ro',
+              type: 'ALBUM',
+              allowUpload: false,
+              key: 'ReadOnlyKey',
+              album: { id: ALBUM_B, albumName: 'Published Gallery' },
+            },
+            {
+              id: 'share-exp',
+              type: 'ALBUM',
+              allowUpload: true,
+              key: 'ExpiredKey',
+              expiresAt: '2020-01-01T00:00:00.000Z',
+              album: { id: ALBUM_C, albumName: 'Expired Upload' },
+            },
+            {
+              id: 'share-pw',
+              type: 'ALBUM',
+              allowUpload: true,
+              key: 'PwKey',
+              password: 'secret',
+              album: { id: ALBUM_C, albumName: 'Locked Upload' },
+            },
+            {
+              id: 'share-ind',
+              type: 'INDIVIDUAL',
+              allowUpload: true,
+              key: 'IndKey',
+            },
+          ]),
+          { status: 200 },
+        ),
+    );
+
+    const list = await listImmichUploadSharedAlbums(fetchMock as unknown as typeof fetch);
+    expect(list).toEqual([
+      {
+        shareId: 'share-dk',
+        albumId: ALBUM_A,
+        albumName: 'DK 2026 Silvester Urlaub',
+        expiresAt: null,
+      },
+    ]);
+    expect(JSON.stringify(list)).not.toContain('SecretKeyDK');
+  });
+
+  it('returns an empty array when Immich denies listing shared links', async () => {
+    const fetchMock = vi.fn(async () => new Response('Forbidden', { status: 403 }));
+    await expect(
+      listImmichUploadSharedAlbums(fetchMock as unknown as typeof fetch),
+    ).resolves.toEqual([]);
+  });
+
+  it('resolves a shareId into scoped key/slug credentials and rejects non-upload links', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify([
+            {
+              id: 'share-dk',
+              type: 'ALBUM',
+              allowUpload: true,
+              key: 'SecretKeyDK',
+              slug: 'dk-2026',
+              album: { id: ALBUM_A, albumName: 'DK 2026' },
+            },
+            {
+              id: 'share-ro',
+              type: 'ALBUM',
+              allowUpload: false,
+              key: 'ReadOnlyKey',
+              album: { id: ALBUM_B, albumName: 'Read Only' },
+            },
+          ]),
+          { status: 200 },
+        ),
+    );
+
+    await expect(
+      resolveImmichShareById('share-dk', fetchMock as unknown as typeof fetch),
+    ).resolves.toEqual({
+      albumId: ALBUM_A,
+      albumName: 'DK 2026',
+      allowUpload: true,
+      shareSlug: 'dk-2026',
+    });
+
+    await expect(
+      resolveImmichShareById('share-ro', fetchMock as unknown as typeof fetch),
+    ).rejects.toMatchObject({ statusCode: 400 });
+
+    await expect(
+      resolveImmichShareById('missing', fetchMock as unknown as typeof fetch),
+    ).rejects.toMatchObject({ statusCode: 404 });
   });
 });

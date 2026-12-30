@@ -8,6 +8,7 @@
  */
 
 import { getConfig } from './config';
+import { isDemoMode } from './demoData';
 import { safeDownloadName } from './downloadName';
 import { isUuid } from './uuid';
 
@@ -42,6 +43,14 @@ export interface ResolvedShareAlbum {
   allowUpload: boolean;
   shareKey?: string;
   shareSlug?: string;
+}
+
+/** Public-safe metadata for an upload-enabled Immich shared album detected via API key. */
+export interface ImmichUploadableSharedAlbum {
+  shareId: string;
+  albumId: string;
+  albumName: string;
+  expiresAt: string | null;
 }
 
 export interface ShareUploadResult {
@@ -196,6 +205,153 @@ export async function resolveImmichShareLink(
     albumName: data.album.albumName?.trim() || 'Shared Album',
     allowUpload: true,
     ...(cred.kind === 'key' ? { shareKey: cred.value } : { shareSlug: cred.value }),
+  };
+}
+
+interface ImmichSharedLinkListEntry {
+  id?: string;
+  type?: string;
+  key?: string;
+  slug?: string | null;
+  password?: string | null;
+  allowUpload?: boolean;
+  expiresAt?: string | null;
+  album?: {
+    id?: string;
+    albumName?: string;
+  } | null;
+}
+
+function isUnexpired(expiresAt: string | null | undefined, nowMs: number): boolean {
+  if (!expiresAt) return true;
+  const parsed = Date.parse(expiresAt);
+  return !Number.isFinite(parsed) || parsed > nowMs;
+}
+
+/**
+ * List Immich shared links pointing to an album with `allowUpload: true`
+ * (excluding expired or password-locked links). Returns `[]` silently when
+ * demo mode is active or the API key lacks `sharedLink.read` permission.
+ */
+export async function listImmichUploadSharedAlbums(
+  fetchFn: typeof fetch = fetch,
+): Promise<ImmichUploadableSharedAlbum[]> {
+  if (isDemoMode()) return [];
+  const { apiUrl, apiKey } = getConfig().immich;
+  if (!apiUrl || !apiKey) return [];
+
+  let res: Response;
+  try {
+    res = await fetchFn(`${apiUrl}/shared-links`, {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'x-api-key': apiKey },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return [];
+  }
+  if (!res.ok) return [];
+
+  const data = (await res.json().catch(() => null)) as unknown;
+  if (!Array.isArray(data)) return [];
+
+  const nowMs = Date.now();
+  const seenAlbums = new Set<string>();
+  const out: ImmichUploadableSharedAlbum[] = [];
+
+  for (const raw of data as ImmichSharedLinkListEntry[]) {
+    if (
+      raw?.type !== 'ALBUM' ||
+      raw.allowUpload !== true ||
+      typeof raw.id !== 'string' ||
+      !raw.id.trim() ||
+      !raw.album?.id ||
+      !isUuid(raw.album.id) ||
+      Boolean(raw.password) ||
+      !isUnexpired(raw.expiresAt, nowMs) ||
+      !(raw.key || raw.slug) ||
+      seenAlbums.has(raw.album.id)
+    ) {
+      continue;
+    }
+    seenAlbums.add(raw.album.id);
+    out.push({
+      shareId: raw.id,
+      albumId: raw.album.id,
+      albumName: raw.album.albumName?.trim() || 'Shared Album',
+      expiresAt: raw.expiresAt ?? null,
+    });
+  }
+
+  return out.sort((a, b) => a.albumName.localeCompare(b.albumName));
+}
+
+/**
+ * Resolve one Immich upload-enabled shared album by its Immich shared-link ID,
+ * returning the scoped `key`/`slug` credential for server-side storage only.
+ */
+export async function resolveImmichShareById(
+  shareId: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<ResolvedShareAlbum> {
+  if (isDemoMode()) {
+    throw new ProofUploadError(400, 'Immich shared links are unavailable in demo mode.');
+  }
+  const { apiUrl, apiKey } = getConfig().immich;
+  if (!apiUrl || !apiKey) {
+    throw new ProofUploadError(503, 'Immich API credentials are not configured.');
+  }
+
+  let res: Response;
+  try {
+    res = await fetchFn(`${apiUrl}/shared-links`, {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'x-api-key': apiKey },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    throw new ProofUploadError(
+      502,
+      `Could not reach Immich to list shared links: ${(err as Error).message}`,
+    );
+  }
+  if (!res.ok) {
+    throw new ProofUploadError(502, `Immich returned HTTP ${res.status} for shared links.`);
+  }
+
+  const data = (await res.json().catch(() => null)) as unknown;
+  const entry = Array.isArray(data)
+    ? (data as ImmichSharedLinkListEntry[]).find((item) => item?.id === shareId)
+    : undefined;
+  if (!entry) {
+    throw new ProofUploadError(404, 'That Immich shared link no longer exists.');
+  }
+  if (entry.type !== 'ALBUM' || !entry.album?.id || !isUuid(entry.album.id)) {
+    throw new ProofUploadError(400, 'Shared link must point to a specific Immich album.');
+  }
+  if (entry.allowUpload !== true) {
+    throw new ProofUploadError(
+      400,
+      'Uploads are disabled on that Immich shared link. Enable "Allow upload" in Immich first.',
+    );
+  }
+  if (entry.password) {
+    throw new ProofUploadError(400, 'Password-protected shared links cannot be used for uploads.');
+  }
+  if (!isUnexpired(entry.expiresAt, Date.now())) {
+    throw new ProofUploadError(400, 'That Immich shared link has expired.');
+  }
+  const shareSlug = typeof entry.slug === 'string' && entry.slug.trim() ? entry.slug.trim() : '';
+  const shareKey = typeof entry.key === 'string' && entry.key.trim() ? entry.key.trim() : '';
+  if (!shareSlug && !shareKey) {
+    throw new ProofUploadError(400, 'That Immich shared link has no usable key or slug.');
+  }
+
+  return {
+    albumId: entry.album.id,
+    albumName: entry.album.albumName?.trim() || 'Shared Album',
+    allowUpload: true,
+    ...(shareSlug ? { shareSlug } : { shareKey }),
   };
 }
 

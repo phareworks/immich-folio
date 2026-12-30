@@ -51,7 +51,8 @@ Everything Immich Folio does, grouped by what you are doing. The [README](../REA
 - **Page on/off toggle** — take a page offline without deleting it
 - **External navigation links** _(experimental)_ — point the header at a shop, a blog, or a social profile
 - **Client proofing** — clients favorite photos and export the selection; picks stay in the visitor's browser and the URL, with nothing stored server-side (proofing links, below, do save them)
-- **Client proofing links** — a private link per client and album, picks saved server-side, a submit that locks the selection and pings you via webhook, expiry dates, download limits, and a Lightroom-ready export of the chosen file names ([guide](gallery-features.md#client-proofing-links))
+- **Client & photobook proofing links** — a private link per client or group, picks saved server-side, optional multi-reviewer votes with consensus filters, retouch flags, notes, trip stage clustering, expiry dates, download limits, and Lightroom/JSON exports ([guide](gallery-features.md#client-proofing-links))
+- **Event & group collection links** — turn a single upload-enabled Immich shared album into a clean group gallery for trips, weddings, or parties, with auto-detected upload links, `?upload=1` QR deep links, per-photo uploader badges, mobile auto-retry uploads, and single-photo or ZIP downloads ([guide](gallery-features.md#event--group-collection-mode-guest-uploads))
 - **Originals delivery** — per-album opt-in lets visitors download a whole album or their proofing selection as a ZIP of the originals, with GPS coordinates removed from JPEG, HEIC, AVIF, MP4 and MOV files
 - **Lightbox watermark** — configurable overlay on fullscreen images
 - **Eight interface languages** — English, German, French, Spanish, Italian, Dutch, Japanese and Simplified Chinese for both the visitor gallery and the admin panel

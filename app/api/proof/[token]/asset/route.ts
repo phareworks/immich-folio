@@ -59,6 +59,10 @@ export async function PATCH(
   const access = await resolveProofAccess(request, token, 'proof-asset', ASSET_PATCH_RPM);
   if ('error' in access) return access.error;
 
+  if (access.session.mode === 'collect') {
+    return proofError(403, 'Not available for collection links');
+  }
+
   const raw = await readJsonCapped(request, MAX_BODY_BYTES);
   const parsed = patchSchema.safeParse(raw);
   if (!parsed.success) {

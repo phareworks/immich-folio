@@ -207,6 +207,7 @@ const TRANSLATIONS: [string, AdminDictionary, string[]][] = [
       'visitors.messages.title',
       'visitors.proofing.create.client',
       'visitors.proofing.create.album',
+      'visitors.proofing.card.collectPhotoCount',
       'system.help.diagnostics',
       'system.help.diagnosticsTab',
       'system.backups.tabs.journal',

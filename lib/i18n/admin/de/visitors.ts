@@ -63,7 +63,7 @@ export const visitors: AdminDictionary['visitors'] = {
       album: 'Ganzes Album als ZIP',
     },
     clusteringModes: {
-      auto: 'Auto (Etappen ab ≥ 2 Orten oder ≥ 80 Fotos)',
+      auto: 'Standard (Alle Fotos zuerst, Tab „Etappen“ verfügbar)',
       always: 'Immer Reise-Etappen anzeigen',
       off: 'Aus (einfaches Raster)',
     },
@@ -82,9 +82,22 @@ export const visitors: AdminDictionary['visitors'] = {
       reviewersPlaceholder: 'Lena, Jonas',
       presetLabel: 'Modus',
       presetSelection: 'Fotobuch / Auswahl',
+      presetSelectionDesc:
+        'Favoriten aus einem bestehenden Album wählen — optional mit mehreren Reviewern, Konsens-Filtern, Bearbeiten-Flags, Notizen sowie Lightroom-/JSON-Export.',
       presetEvent: 'Event / Gäste-Uploads',
+      presetEventDesc:
+        'Ein gemeinsames Immich-Album, in das Gäste Fotos & Videos mit ihrem Namen hochladen, nach Ort oder Person stöbern und Originale laden — ohne Abstimmung oder Sperre.',
       allowOpenGuests: 'Gäste dürfen eigenen Namen eingeben (ohne feste Liste)',
       allowSubmit: 'Gäste dürfen die Auswahl absenden und sperren',
+      collectShareLabel: 'Geteilter Upload-Album-Link',
+      collectDetectedLabel: 'Erkannte Immich-Upload-Alben',
+      collectShareHint:
+        'Einen Immich-Shared-Link mit „Allow upload“ einfügen. Gäste laden direkt in dieses Album hoch — kein zweites Auswahl-Album nötig.',
+      collectChangeAlbum: 'Ändern',
+      collectTitleLabel: 'Event-Titel',
+      collectTitlePlaceholder: 'z. B. Silvester-Urlaub 2026',
+      collectGuestUploadsDisabled:
+        'Gast-Uploads sind in Einstellungen → Allgemein deaktiviert. Bitte dort aktivieren, um ein Sammelalbum anzulegen.',
       pin: 'Zugangs-PIN / Passwort (optional)',
       pinPlaceholder: 'Mind. 4 Zeichen…',
       clustering: 'Reise-Clustering',
@@ -113,6 +126,10 @@ export const visitors: AdminDictionary['visitors'] = {
         `Hier findet ihr alle Fotos vom Event:\n${url}\n\nEigene Fotos direkt hochladen:\n${uploadUrl}`,
       /** Label of the browser prompt shown when the clipboard is unavailable. */
       copyPrompt: 'Kopieren:',
+      collectModeBadge: 'Sammelalbum',
+      manage: 'Verwalten',
+      collectPhotoCount: (n: number | null) =>
+        n === null ? 'Fotos' : `${n} ${n === 1 ? 'Foto' : 'Fotos'}`,
       open: 'Öffnen',
       selection: 'Auswahl',
       lightroomTitle:

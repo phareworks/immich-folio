@@ -31,6 +31,9 @@ export async function PUT(
   const access = await resolveProofAccess(request, token, 'proof-save', SELECTION_RPM);
   if ('error' in access) return access.error;
 
+  if (access.session.mode === 'collect') {
+    return proofError(403, 'Not available for collection links');
+  }
   if (isCollaborative(access.session)) {
     return proofError(403, 'Collaborative sessions use per-asset voting');
   }

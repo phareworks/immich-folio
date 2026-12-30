@@ -33,6 +33,23 @@ export const system: AdminDictionary['system'] = {
       shortcutNeedsEdit: 'Alleen binnen een klantselectie (/proof/<token>).',
       shortcutComment: 'Alleen binnen een klantselectie (/proof/<token>).',
     },
+    proofingTitle: 'Selectie- en verzamel-links',
+    proofingIntro:
+      'Privélinks onder Bezoekers › Selectie bieden twee verschillende werkwijzen — kies de modus bij het aanmaken:',
+    proofingModes: {
+      selectionTitle: 'Fotoboek / selectie',
+      selectionDesc:
+        'Deel een bestaand album voor klantoplevering of gezamenlijke fotoboekselectie. Reviewers stemmen afzonderlijk, vergelijken gedeelde favorieten, markeren bewerkingen, schrijven notities en exporteren lijsten voor Lightroom of JSON.',
+      collectTitle: 'Evenement / gastuploads',
+      collectDesc:
+        'Maak van één gedeeld Immich-album een overzichtelijke groepsgalerij voor reizen, bruiloften of feesten. Gasten vullen hun naam in, uploaden foto’s en video’s, bladeren per etappe of persoon en downloaden originelen.',
+    },
+    proofingSetupTitle: 'Gastuploads instellen',
+    proofingSetupSteps: [
+      'Maak in Immich een gedeelde link aan voor het doelalbum met “Uploaden toestaan” ingeschakeld.',
+      'Schakel in Immich Folio gastuploads in onder Instellingen › Algemeen (of zet PROOFING_ALLOW_GUEST_UPLOADS=true).',
+      'Kies onder Bezoekers › Selectie voor Evenement / gastuploads — gedetecteerde Immich-uploadalbums verschijnen als 1-klikchips. Deel de link of de directe ?upload=1-link.',
+    ],
     diagnostics: 'Diagnose',
     /** `{tab}` is the sidebar entry's name (`diagnosticsTab`), shown bold. */
     diagnosticsIntro:
