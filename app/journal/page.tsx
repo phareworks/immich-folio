@@ -42,7 +42,7 @@ interface EnrichedJournalEntry extends JournalEntrySummary {
 
 export default async function JournalIndexPage() {
   const t = getServerDictionary();
-  const isAuthedAdmin = await isAdminAuthenticated();
+  const isAuthedAdmin = await isAdminAuthenticated({ allowProxyHeader: false });
   const allEntries = await listJournalEntriesForRequest();
 
   // Non-admins only see published entries, and only a password-protected one

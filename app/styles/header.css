@@ -144,3 +144,13 @@
     display: contents;
   }
 }
+
+@media (max-width: 640px) {
+  /* `.header__wordmark` is hidden on phones across every preset, and
+     `.theme-toggle` already owns `margin-left: auto`. Removing auto left
+     margin here pins the menu button cleanly to the left edge instead of
+     centering it between the left edge and the theme toggle. */
+  .header__menu-btn {
+    margin: -4px 0 -4px -12px;
+  }
+}

@@ -9,11 +9,8 @@ on:
     # at release time.
     branches: [main, dev]
 
-# Neither job writes anything back to the repository: they check out the
-# code, build it and report through the run itself. Read is all they need,
-# and declaring it here covers every job rather than each one separately.
-permissions:
-  contents: read
+# Deny all permissions at workflow level; each job grants only what it needs.
+permissions: {}
 
 # Cancel in-progress runs for the same PR / branch
 concurrency:
@@ -25,22 +22,28 @@ jobs:
     name: Type-check & Test
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           # The formatting step diffs against the PR's base, which needs the
           # base branch's history — the default shallow clone has none of it.
           fetch-depth: 0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: TypeScript – type check
         run: npx tsc --noEmit
@@ -78,7 +81,7 @@ jobs:
 
           # --list-different prints only the offenders and exits non-zero when
           # there are any; `|| true` keeps that from ending the step.
-          unformatted=$(echo "$files" | xargs -d '\n' npx prettier --list-different || true)
+          unformatted=$(echo "$files" | xargs -r -d '\n' npx prettier --list-different -- || true)
 
           if [ -z "$unformatted" ]; then
             echo "All changed files match Prettier's style."
@@ -108,12 +111,16 @@ jobs:
     name: Admin panel smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -140,7 +147,7 @@ jobs:
           E2E_START: '1'
           IMMICH_API_URL: http://localhost:2283
           IMMICH_API_KEY: placeholder-key-for-ci
-          AUTH_SECRET: placeholder-secret-for-ci-builds-must-be-32-chars-long
+          AUTH_SECRET: e2e-admin-smoke-runtime-secret-0123456789abcdef0123456789abcdef
           ADMIN_PASSWORD: e2e-admin-password
 
       - name: Demo gallery E2E test
@@ -152,7 +159,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: playwright-report
           path: playwright-report/

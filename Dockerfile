@@ -1,15 +1,11 @@
-FROM node:22-alpine AS base
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS base
 
 # ── Dependencies ──────────────────────────────────
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-# The postinstall script (npm ci runs it) exists only in the checkout, which
-# lands here with the later COPY . . — copy it first or every image build
-# exits 127 in npm ci.
-COPY scripts/copy-maplibre-worker.mjs ./scripts/
 RUN npm config set fetch-retry-maxtimeout 120000 && npm config set fetch-retry-mintimeout 20000
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --ignore-scripts
 
 # ── Build ─────────────────────────────────────────
 FROM base AS builder
@@ -17,7 +13,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY scripts/copy-maplibre-worker.mjs ./scripts/
 RUN npm config set fetch-retry-maxtimeout 120000 && npm config set fetch-retry-mintimeout 20000
-RUN npm ci --verbose
+RUN npm ci --ignore-scripts --verbose
+RUN node scripts/copy-maplibre-worker.mjs
 COPY . .
 
 # Dummy env vars for build — pages are force-dynamic so these are
@@ -25,7 +22,7 @@ COPY . .
 # env.ts which parses and validates environment variables on import.
 ENV IMMICH_API_URL="http://localhost:2283"
 ENV IMMICH_API_KEY="build-placeholder"
-ENV AUTH_SECRET="build-placeholder"
+ENV AUTH_SECRET="placeholder-secret-for-ci-builds-must-be-32-chars-long"
 
 RUN npm run build
 
@@ -60,8 +57,10 @@ COPY --from=builder /app/public ./public
 RUN mkdir -p content/journal
 COPY --from=builder /app/content/*.example ./content/
 COPY --from=builder /app/content/journal/*.example ./content/journal/
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# Keep application code and static assets owned by root:root (read-only for
+# the nextjs runtime user); only /app/content is writable by nextjs:nodejs.
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
 COPY --chmod=755 docker-entrypoint.sh ./docker-entrypoint.sh
 
 # `npm run doctor` — the config doctor for the terminal (#521). It is the tool
@@ -75,6 +74,7 @@ COPY --chmod=755 docker-entrypoint.sh ./docker-entrypoint.sh
 COPY --from=builder /app/scripts/doctor.mjs ./scripts/doctor.mjs
 COPY --from=builder /app/scripts/doctor.mts ./scripts/doctor.mts
 COPY --from=builder /app/lib/admin/doctor.ts ./lib/admin/doctor.ts
+COPY --from=builder /app/lib/admin/proxyHeader.ts ./lib/admin/proxyHeader.ts
 COPY --from=builder /app/lib/i18n/admin/en/doctor.ts ./lib/i18n/admin/en/doctor.ts
 COPY --from=builder /app/lib/config/settingValues.ts ./lib/config/settingValues.ts
 COPY --from=builder /app/lib/config/schema.ts ./lib/config/schema.ts

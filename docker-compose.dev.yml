@@ -1,12 +1,12 @@
 # Dev mode: hot reload, source mounted, DevToolbar visible
 services:
   lightbox:
-    image: node:20-alpine
+    image: node:22-alpine
     container_name: immich-folio-dev
     working_dir: /app
     command: sh -c "npm install && npm run dev -- --hostname 0.0.0.0 --port 7211"
     ports:
-      - '7211:7211'
+      - '${BIND_ADDRESS:-127.0.0.1}:7211:7211'
     env_file:
       - .env.local
     environment:

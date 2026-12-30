@@ -122,6 +122,7 @@ export function isKnownMissing(
   const config = getConfigOrNull();
   if (!config) return false;
 
+  if (pathname === '/about') return !config.aboutEnabled;
   if (pathname === '/contact') return !config.contact.enabled;
   if (pathname === '/impressum') return !config.legal.enabled;
   if (pathname === '/privacy') return !privacyAvailable(config, contentDir);
@@ -156,6 +157,39 @@ export function isKnownMissing(
   return false;
 }
 
+function buildCsp(request: NextRequest): { requestHeaders: Headers; cspDirectives: string } {
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const isDev = process.env.NODE_ENV === 'development';
+  const cdn = cdnOrigin();
+  const mapTiles = getConfigOrNull()?.mapTiles;
+  const mapTileOrigin = getMapTileLayerOptions(mapTiles).cspOrigin;
+  const isGlobe = resolveRenderer(mapTiles) === 'globe';
+
+  const cspDirectives = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    `img-src 'self' data: blob: ${mapTileOrigin}${cdn ? ` ${cdn}` : ''}`,
+    ...(cdn ? [`media-src 'self' ${cdn}`] : []),
+    `connect-src 'self'${isGlobe ? ` ${mapTileOrigin}` : ''}`,
+    ...(isGlobe ? ["worker-src 'self' blob:"] : []),
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  // Layouts cannot read the request URL; the root layout needs the pathname
+  // to keep /admin reachable while the app is in setup mode.
+  requestHeaders.set('x-pathname', request.nextUrl.pathname);
+  requestHeaders.set('Content-Security-Policy', cspDirectives);
+
+  return { requestHeaders, cspDirectives };
+}
+
 export function proxy(request: NextRequest) {
   /*
    * Runs before the prefetch shortcut below, and must keep doing so: a
@@ -163,7 +197,14 @@ export function proxy(request: NextRequest) {
    * that skipped them could be walked straight past with one request header.
    */
   const gated = siteGate(request);
-  if (gated) return gated;
+  if (gated) {
+    const { requestHeaders, cspDirectives } = buildCsp(request);
+    const response = NextResponse.rewrite(new URL(GATE_PATH, request.url), {
+      request: { headers: requestHeaders },
+    });
+    response.headers.set('Content-Security-Policy', cspDirectives);
+    return response;
+  }
 
   /*
    * Prefetches used to be excluded by the matcher itself. They are filtered
@@ -176,54 +217,13 @@ export function proxy(request: NextRequest) {
     request.headers.get('next-router-prefetch') !== null ||
     request.headers.get('purpose') === 'prefetch'
   ) {
-    return NextResponse.next();
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete('x-nonce');
+    requestHeaders.set('x-pathname', request.nextUrl.pathname);
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-
-  const isDev = process.env.NODE_ENV === 'development';
-
-  // CDN mode (lib/cdn.ts) serves photos and videos from another origin. Media
-  // has no directive of its own otherwise and falls back to default-src.
-  const cdn = cdnOrigin();
-  // Read once: the globe renderer widens connect-src and adds worker-src. The
-  // directives are built below from these two values, so a repeated
-  // connect-src — which browsers ignore after the first occurrence — cannot
-  // happen again (#945).
-  const mapTiles = getConfigOrNull()?.mapTiles;
-  const mapTileOrigin = getMapTileLayerOptions(mapTiles).cspOrigin;
-  const isGlobe = resolveRenderer(mapTiles) === 'globe';
-
-  // Define CSP directives
-  const cspDirectives = [
-    "default-src 'self'",
-    // No 'unsafe-inline' fallback: CSP3 browsers ignore it next to a nonce, but
-    // CSP2-only browsers ignore 'strict-dynamic' and would honour it — making
-    // the fallback strictly worse than having none. There are no inline
-    // <script> tags in the app; Next.js nonces the ones it injects itself.
-    // In development mode, Next.js / React dev tools require 'unsafe-eval' for Fast Refresh
-    // and stack trace reconstruction. Omitted in production.
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self'",
-    `img-src 'self' data: blob: ${mapTileOrigin}${cdn ? ` ${cdn}` : ''}`,
-    ...(cdn ? [`media-src 'self' ${cdn}`] : []),
-    // The MapLibre globe (#945) fetches tiles via fetch()/XHR rather than
-    // <img>, so the tile origin joins connect-src only when it is selected;
-    // the flat Leaflet renderer loads tiles as images and needs 'self' alone.
-    `connect-src 'self'${isGlobe ? ` ${mapTileOrigin}` : ''}`,
-    ...(isGlobe ? ["worker-src 'self' blob:"] : []),
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join('; ');
-
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set('x-nonce', nonce);
-  // Layouts cannot read the request URL; the root layout needs the pathname
-  // to keep /admin reachable while the app is in setup mode.
-  requestHeaders.set('x-pathname', request.nextUrl.pathname);
-  requestHeaders.set('Content-Security-Policy', cspDirectives);
+  const { requestHeaders, cspDirectives } = buildCsp(request);
 
   // The page itself still renders and calls notFound(); the 404 only lets the
   // status say so before streaming starts. See isKnownMissing().

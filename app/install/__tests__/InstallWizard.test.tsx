@@ -273,4 +273,42 @@ describe('InstallWizard UX polish (upfront notices, thumbnails, select-all & adm
     const adminLink = screen.getByRole('link', { name: 'Open admin panel' });
     expect(adminLink.getAttribute('href')).toBe('/admin');
   });
+
+  it('allows completing install without a password when reverse-proxy admin auth is enabled', async () => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url === '/api/install/albums') {
+        return { ok: true, json: async () => ({ albums: [] }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({ success: true, galleryWritten: true, settingsWritten: true }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <InstallWizard
+        initialApiUrl="https://photos.example.com"
+        hasConfiguredCredentials
+        hasProxyAdminAuth
+        setupToken="setup-token"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection & continue' }));
+    await screen.findByText(/No albums found/);
+    fireEvent.click(screen.getByRole('button', { name: /Skip — continue/ }));
+
+    expect(await screen.findByText(/Reverse-proxy admin authentication is enabled/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review install' }));
+    expect(screen.getByText('Enabled (via ADMIN_AUTH_HEADER proxy auth)')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    await screen.findByText('Install complete');
+    const adminLink = screen.getByRole('link', { name: 'Open admin panel' });
+    expect(adminLink.getAttribute('href')).toBe('/admin');
+
+    const installCall = fetchMock.mock.calls.find(([url]) => url === '/api/install');
+    expect(JSON.parse(installCall![1]!.body as string)).not.toHaveProperty('adminPassword');
+  });
 });

@@ -16,10 +16,13 @@
 
 import { Suspense, cache } from 'react';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { immich, type ImmichAsset } from '@/lib/immich';
+import { resolveEssayFile } from '@/lib/essaySource';
 import { ogImageUrl, ogPhotoImageUrl } from '@/lib/ogImage';
 import { encodeAssetId, decodeAssetId } from '@/lib/tokens';
+import { assetCaption } from '@/lib/urls';
 import { getConfig, normalizeSlug } from '@/lib/config';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { getServerDictionary } from '@/lib/i18n/server';
@@ -28,7 +31,7 @@ import { displayTitle } from './displayTitle';
 import { createPageContext } from './pageContext';
 import { PathSkeleton } from './PathSkeleton';
 import { resolvePath } from './resolvePath';
-import { routeExists } from './routeExists';
+import { isLocked, routeExists } from './routeExists';
 import { renderAdminDiagnostic, renderLockedGate } from './renderers/shared';
 import { renderSubpageAlbum } from './renderers/renderSubpageAlbum';
 import { renderStory } from './renderers/renderStory';
@@ -125,10 +128,19 @@ export async function generateMetadata({ params, searchParams }: PathPageProps):
           ? `${title} — ${t.common.albums(target.albums.length)}`
           : undefined);
       if (photoAssetId && target.albums.length === 1) {
-        const storyAlbum = await immich.getAlbumBySlug(target.albums[0].slug, target.slug);
-        if (storyAlbum) {
-          photoAsset = storyAlbum.assets.find((a) => a.id === photoAssetId);
-          if (!description) subtitle = photoCount(storyAlbum.assets);
+        const cookieStore = await cookies();
+        const essayLocked =
+          Boolean(target.subpage.essayFile) &&
+          resolveEssayFile(target.subpage.essayFile!, {
+            isAdmin: await isAdminAuthenticated({ allowProxyHeader: false }),
+            getCookie: (name) => cookieStore.get(name)?.value,
+          }).status === 'locked';
+        if (!essayLocked && !(await isLocked(target.albums[0].id, 'album'))) {
+          const storyAlbum = await immich.getAlbumBySlug(target.albums[0].slug, target.slug);
+          if (storyAlbum) {
+            photoAsset = storyAlbum.assets.find((a) => a.id === photoAssetId);
+            if (!description) subtitle = photoCount(storyAlbum.assets);
+          }
         }
       }
       hidden = isHiddenSubpage(target.slug);
@@ -153,7 +165,7 @@ export async function generateMetadata({ params, searchParams }: PathPageProps):
   // but the description prefers the photo's own caption, and the image is
   // a signed 1200×630 social card featuring the photo itself.
   const ogDescription =
-    photoAsset?.exifInfo?.description?.trim() ||
+    (photoAsset ? assetCaption(photoAsset, config.exif.caption) : undefined) ||
     description ||
     (subtitle ? `${title} — ${subtitle}` : undefined);
   const ogImage = photoAsset
@@ -218,7 +230,8 @@ async function PathContent({ params, searchParams }: PathPageProps) {
   // be used to force-refresh (or, before the immich.ts fix alongside this,
   // to empty) the shared cache from an unauthenticated request.
   const forceFresh =
-    (sParams.fresh === '1' || sParams.preview === 'true') && (await isAdminAuthenticated());
+    (sParams.fresh === '1' || sParams.preview === 'true') &&
+    (await isAdminAuthenticated({ allowProxyHeader: false }));
 
   const config = getConfig();
   const ctx = createPageContext(config);
@@ -229,12 +242,12 @@ async function PathContent({ params, searchParams }: PathPageProps) {
 
   switch (target.kind) {
     case 'not-found':
-      if (target.diagnostic && (await isAdminAuthenticated())) {
+      if (target.diagnostic && (await isAdminAuthenticated({ allowProxyHeader: false }))) {
         return renderAdminDiagnostic(target.diagnostic, config);
       }
       notFound();
     case 'locked':
-      return renderLockedGate(target.key, target.lockType, target.title);
+      return renderLockedGate(target.key, target.lockType);
     case 'content-page':
       if (target.content === 'not-found') notFound();
       return target.content;

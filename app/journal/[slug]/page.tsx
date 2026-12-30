@@ -9,7 +9,7 @@ import { isAuthenticated, isAuthenticatedWithPassword } from '@/lib/auth';
 import { journalNeighbours } from '@/lib/journalNav';
 import { getConfig } from '@/lib/config';
 import { normalizeSlug } from '@/lib/config/schema';
-import { imageUrl } from '@/lib/urls';
+import { assetCaption, imageUrl } from '@/lib/urls';
 import { decodeAssetId, encodeAssetId } from '@/lib/tokens';
 import { ogPhotoImageUrl } from '@/lib/ogImage';
 import { immich } from '@/lib/immich';
@@ -47,7 +47,7 @@ export async function generateMetadata({
   // draft/password gate below — without this check a draft's or a locked
   // entry's real title, subtitle and cover image reached the <head> of a
   // 200 response no authentication was ever asked for (GHSA-fvgv-97g3-wjr7).
-  const isAuthedAdmin = await isAdminAuthenticated();
+  const isAuthedAdmin = await isAdminAuthenticated({ allowProxyHeader: false });
   // A draft is a 404 for everyone but an admin; describe it as one.
   if (frontmatter.draft && !isAuthedAdmin) return { title: t.journal.notFound, robots: null };
   const cookieStore = await cookies();
@@ -78,8 +78,11 @@ export async function generateMetadata({
 
   if (validSharedPhotoId) {
     const sharedAsset = await immich.getAssetInfo(validSharedPhotoId).catch(() => null);
-    if (sharedAsset?.exifInfo?.description?.trim()) {
-      description = sharedAsset.exifInfo.description.trim();
+    const sharedCaption = sharedAsset
+      ? assetCaption(sharedAsset, getConfig().exif.caption)
+      : undefined;
+    if (sharedCaption) {
+      description = sharedCaption;
     }
     const siteTitle = getConfig().siteTitle;
     return {
@@ -149,7 +152,7 @@ export default async function JournalDetailPage({ params }: JournalDetailPagePro
   }
 
   const { frontmatter, blocks: authoredBlocks } = entry.parsed;
-  const isAuthedAdmin = await isAdminAuthenticated();
+  const isAuthedAdmin = await isAdminAuthenticated({ allowProxyHeader: false });
 
   // If draft, only visible to authenticated admin
   if (frontmatter.draft && !isAuthedAdmin) {
@@ -236,6 +239,7 @@ export default async function JournalDetailPage({ params }: JournalDetailPagePro
     slug,
     allowMap: true,
     coverAssetId: frontmatter.coverAssetId,
+    privateMedia: Boolean(frontmatter.draft || frontmatter.password),
   });
 
   const essayForClient: ParsedJournal = {

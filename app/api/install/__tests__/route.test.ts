@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/install', () => ({
+  MIN_ADMIN_PASSWORD_LENGTH: 8,
+  withInstallLock: async <T>(fn: () => Promise<T>) => fn(),
   isInstalled: () => mocks.installed,
   validateSetupToken: (token: string | null) => mocks.validToken && token === 'valid-tok',
   resolveInstallConnection: (apiUrl: string, apiKey: string) => ({
@@ -154,5 +156,16 @@ describe('POST /api/install', () => {
     expect(invalidateConfigCache).toHaveBeenCalledOnce();
     expect(immich.invalidateAll).toHaveBeenCalledOnce();
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
+  it('completes install without requiring adminPassword (e.g. when using proxy auth)', async () => {
+    const res = await call({
+      apiUrl: 'https://immich.example',
+      apiKey: 'secret-key',
+      siteTitle: 'Studio',
+      albums: [],
+    });
+    expect(res.status).toBe(200);
+    expect(completeInstall).toHaveBeenCalledWith(expect.objectContaining({ adminPassword: '' }));
   });
 });

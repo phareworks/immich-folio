@@ -159,10 +159,30 @@ const GATED: { name: string; call: () => Promise<Response> }[] = [
       ),
   },
   {
+    name: 'POST /api/proof/[token]/archive',
+    call: async () =>
+      (await import('../proof/[token]/archive/route')).POST(
+        new NextRequest('http://localhost/api/proof/tok/archive', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ assets: ['tok-a1'] }),
+        }) as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
     name: 'GET /api/proof/[token]/status',
     call: async () =>
       (await import('../proof/[token]/status/route')).GET(
         request('/api/proof/tok/status') as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
+    name: 'GET /api/proof/[token]/assets-version',
+    call: async () =>
+      (await import('../proof/[token]/assets-version/route')).GET(
+        request('/api/proof/tok/assets-version') as never,
         { params: Promise.resolve({ token: 'tok' }) } as never,
       ),
   },
@@ -194,6 +214,14 @@ const GATED: { name: string; call: () => Promise<Response> }[] = [
           body: '{}',
         }) as never,
         { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
+    name: 'GET /api/proof/[token]/download/[id]',
+    call: async () =>
+      (await import('../proof/[token]/download/[id]/route')).GET(
+        request('/api/proof/tok/download/asset') as never,
+        { params: Promise.resolve({ token: 'tok', id: 'asset' }) } as never,
       ),
   },
   {

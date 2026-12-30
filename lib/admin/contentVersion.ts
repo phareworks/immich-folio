@@ -123,18 +123,25 @@ export function conflictResponse(currentVersion: string): NextResponse {
 }
 
 /**
- * Run content writes one at a time within this process.
+ * Run content writes one at a time across every route bundle in this process.
  *
  * The version check and the write it guards must not interleave with another
  * save, or two tabs saving in the same instant would both pass the check. A
- * single queue for all content files is enough — admin saves are rare and
- * short — and it also serialises a rename's write-then-delete. Like the rate
- * limiter it is per process; Folio runs as one.
+ * single process-wide queue on globalThis serialises all content files across
+ * Next.js route chunks — admin saves are rare and short — and it also
+ * serialises a rename's write-then-delete.
  */
-let queue: Promise<unknown> = Promise.resolve();
+const CONTENT_QUEUE_KEY = Symbol.for('immich-folio.content-write-queue.v1');
+type ContentQueueState = { queue: Promise<unknown> };
+
+function contentQueueState(): ContentQueueState {
+  const g = globalThis as Record<symbol, ContentQueueState | undefined>;
+  return (g[CONTENT_QUEUE_KEY] ??= { queue: Promise.resolve() });
+}
 
 export function serializeContentWrite<T>(fn: () => Promise<T>): Promise<T> {
-  const run = queue.then(fn, fn);
-  queue = run.catch(() => {});
+  const state = contentQueueState();
+  const run = state.queue.then(fn, fn);
+  state.queue = run.catch(() => {});
   return run;
 }

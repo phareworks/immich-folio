@@ -11,8 +11,10 @@ import { NextRequest } from 'next/server';
 vi.mock('@/lib/admin/auth', () => ({
   verifyAdminPassword: vi.fn(async () => true),
   createAdminToken: vi.fn(() => 'session-token'),
+  revokeAdminToken: vi.fn(),
   isAdminAuthenticated: vi.fn(async () => true),
   isAdminEnabled: vi.fn(() => true),
+  isAdminPasswordEnabled: vi.fn(() => true),
   COOKIE_NAME: 'folio_admin_session',
   SESSION_DURATION_MS: 24 * 60 * 60 * 1000,
   MAX_PASSWORD_LENGTH: 1024,

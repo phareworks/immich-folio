@@ -310,6 +310,20 @@ describe('store', () => {
     await recordUploadedAsset(created.token, 'asset-w1', '  Lisa & Tom  ');
     const afterUpload = (await getSessionById(created.id))!;
     expect(afterUpload.uploadedBy?.['asset-w1']).toBe('Lisa & Tom');
+    const firstUploadedAt = afterUpload.uploadedAt?.['asset-w1'];
+    expect(typeof firstUploadedAt).toBe('string');
+    expect(Number.isNaN(Date.parse(firstUploadedAt!))).toBe(false);
+
+    // Re-recording the same asset keeps the original upload timestamp
+    await recordUploadedAsset(created.token, 'asset-w1', 'Lisa & Tom');
+    const afterSecond = (await getSessionById(created.id))!;
+    expect(afterSecond.uploadedAt?.['asset-w1']).toBe(firstUploadedAt);
+
+    // Recording without an uploader name still stores uploadedAt
+    await recordUploadedAsset(created.token, 'asset-w2');
+    const afterAnon = (await getSessionById(created.id))!;
+    expect(typeof afterAnon.uploadedAt?.['asset-w2']).toBe('string');
+    expect(afterAnon.uploadedBy?.['asset-w2']).toBeUndefined();
 
     const reenabled = await updateSession(created.id, {
       allowSubmit: true,
@@ -318,5 +332,45 @@ describe('store', () => {
     expect(reenabled.allowSubmit).toBeUndefined();
     expect(reenabled.allowOpenGuests).toBeUndefined();
     expect(isSubmitAllowed(reenabled)).toBe(true);
+  });
+
+  it('allows same-album upload target in collect mode and keeps classic proofing restricted', async () => {
+    const albumId = '11111111-1111-4111-8111-111111111111';
+    const collect = await createSession(
+      input({
+        clientName: 'DK 2026',
+        mode: 'collect',
+        albumId,
+        download: 'album',
+        contributorAlbums: [{ albumId, label: 'DK 2026', shareKey: 'CollectKey12345' }],
+      }),
+    );
+
+    expect(collect.mode).toBe('collect');
+    expect(collect.allowOpenGuests).toBe(true);
+    expect(isSubmitAllowed(collect)).toBe(false);
+    expect(collect.contributorAlbums).toHaveLength(1);
+    expect(collect.contributorAlbums?.[0].albumId).toBe(albumId);
+    expect(collect.contributorAlbums?.[0].shareKey).toBe('CollectKey12345');
+
+    const proofing = await createSession(
+      input({
+        clientName: 'Classic',
+        mode: 'proofing',
+        albumId,
+        contributorAlbums: [{ albumId, label: 'Classic', shareKey: 'ClassicKey12345' }],
+      }),
+    );
+    expect(proofing.mode).toBeUndefined();
+    expect(proofing.contributorAlbums).toBeUndefined();
+
+    // Switching an existing proofing session to collect permits linking its own album.
+    const converted = await updateSession(proofing.id, {
+      mode: 'collect',
+      contributorAlbums: [{ albumId, label: 'Classic', shareKey: 'ClassicKey12345' }],
+    });
+    expect(converted.mode).toBe('collect');
+    expect(isSubmitAllowed(converted)).toBe(false);
+    expect(converted.contributorAlbums?.[0].albumId).toBe(albumId);
   });
 });

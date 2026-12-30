@@ -150,13 +150,56 @@ come back later, from another device too. **Submit selection** locks it and
 notifies you. Until then, you can watch the picks come in under
 **Admin → Proofing**. **Reopen for changes** unlocks a submitted selection.
 
-**Collaborative proofing & contributor albums.**
+### Choosing a Mode
+
+<p align="center">
+  <img src="assets/proofing-modes.png" width="100%" alt="Comparison of the three private link modes: Client Proofing, Photobook Proofing, and Event / Collection Mode" />
+</p>
+
+| Mode                                                 | Best for                                              | Reviewers & access                                 | What visitors see                                                                                                                                   | Exports & downloads                                              |
+| :--------------------------------------------------- | :---------------------------------------------------- | :------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| **Client handover** (`proofing`, 1 reviewer)         | Delivering a shoot for final picks                    | Private link, optional expiry & PIN                | Hearts, progress bar, **Submit selection** lock                                                                                                     | Lightroom filenames, CSV, TXT, GPS-scrubbed ZIP                  |
+| **Photobook / selection** (`proofing`, 2+ reviewers) | Joint curation with a partner, family, or client team | Named reviewer list (or open guests), optional PIN | **In photo book** votes, **Both agreed** / **All agreed** consensus, **Needs editing** flags, notes, onboarding guide, trip stages & day accordions | Photobook JSON, Needs Editing JSON/Lightroom list, CSV, TXT, ZIP |
+| **Event / collection** (`collect`)                   | Trips, weddings, birthdays, group albums              | Open free-text guest name, no lock                 | Clean gallery with **Add your photos**, uploader badges (`↑ Name`), source & stage filters — zero voting or photobook clutter                       | Single-photo download & whole-album ZIP                          |
+
+### Collaborative Photobook Proofing
 
 - **Named reviewers & access PIN** — assign two or more reviewer names to a link (with an optional access PIN) so each person signs in with their own identity, votes independently on **In photo book** picks, and sees **Both agreed** / **All agreed** consensus. Use **My picks**, **Suggested for you**, and **Popular (2+)** filters to compare selections effortlessly.
-- **Event / wedding open-guest mode** — enable `allowOpenGuests` so 20+ guests can join with their own free-text name (no fixed reviewer list required), keep `allowSubmit: false` during an open gathering so nobody locks the gallery early, and share a ready-made invite message or `?upload=1` deep link (ideal for QR codes on table cards). Every uploaded photo records the guest's name in `uploadedBy` even when everyone uploads into a single shared Immich inbox album.
 - **Trip stage & day clustering** — large trips can be grouped into location stages with day-by-day accordions and sticky jump pills (with an **All photos** toggle and media/source filters).
 - **Retouch flags & notes** — mark photos as **Needs editing**, leave per-photo comments, and filter by status or contributor source.
-- **Contributor albums & guest uploads** — merge extra read-only Immich albums into a session, or attach Immich shared-link albums with upload permission so guests can upload directly into separate inbox albums without modifying the main album. Guest uploads are **off by default** and enabled via `proofing.allowGuestUploads: true` (Admin → Settings → General → **Guest uploads**) or `PROOFING_ALLOW_GUEST_UPLOADS=true` (which takes precedence).
+- **Extra & guest upload albums** — merge extra read-only Immich albums into a session, or attach Immich shared-link albums with upload permission so guests can upload directly into separate inbox albums without modifying the main album.
+
+<p align="center">
+  <img src="screenshots/proofing-photobook.png" width="100%" alt="Collaborative photobook proofing view with reviewer votes, Both agreed consensus, retouch flags, notes, and onboarding guide" />
+</p>
+<p align="center"><em>Collaborative photobook proofing — separate reviewer votes, consensus badges, source filters, retouch flags, and the built-in onboarding guide.</em></p>
+
+### Event & Group Collection Mode (Guest Uploads)
+
+<p align="center">
+  <img src="assets/workflow-collect-album.png" width="100%" alt="Event and group collection workflow: create an Immich upload share link, pick Event / guest uploads in Admin → Proofing, share ?upload=1 with guests, browse and download originals" />
+</p>
+
+Use **Event / guest uploads** (`mode: 'collect'`) when you want one shared album where everyone drops their photos and videos, browses them by place or contributor, and saves originals — without setting up a second selection album or showing voting controls.
+
+**Three-step setup:**
+
+1. In **Immich**, open the target album and create a **Shared Link** with **Allow upload** enabled.
+2. In **Immich Folio**, enable **Guest uploads** under **Settings → General** (`proofing.allowGuestUploads: true`), or set `PROOFING_ALLOW_GUEST_UPLOADS=true` (which takes precedence). Guest uploads are **off by default**.
+3. Under **Admin → Proofing → New client link**, choose **Event / guest uploads**. Upload-enabled Immich shared albums are detected automatically and offered as **1-click chips** (or paste any Immich shared link URL/key). Share the generated link — or append `?upload=1` for a direct-to-upload QR code on table cards or group chats.
+
+<p align="center">
+  <img src="screenshots/proofing-collect.png" width="100%" alt="Event and collection mode gallery showing Add your photos, Download all photos (.zip), contributor filter pills, and per-photo uploader badges" />
+</p>
+<p align="center"><em>Event / collection mode — clean group gallery with uploader attribution, contributor filtering, single-photo downloads, and whole-album ZIP.</em></p>
+
+- **Uploader attribution & duplicate protection** — every photo uploaded through the link records the guest's name in `uploadedBy`, even when everyone uploads into a single shared Immich album. Re-uploading the same photo is safely deduplicated and surfaced in the mobile-friendly upload drawer with automatic retries on transient network errors (`Load failed`, `502`/`503`/`504`) and a thumbnail strip of recent uploads.
+- **Downloads & invite copy** — when downloads are set to **Whole album as ZIP**, guests get both a one-click single-photo download inside the lightbox and the album ZIP button. **Copy invite** generates a ready-to-send message including both the gallery link and the `?upload=1` upload shortcut.
+
+<p align="center">
+  <img src="screenshots/admin-proofing-modes.png" width="100%" alt="Admin → Proofing showing the Photobook / selection and Event / guest uploads mode switcher with inline descriptions and active session cards" />
+</p>
+<p align="center"><em>Admin → Proofing — pick between Photobook / selection and Event / guest uploads with inline guidance and manage both session types side by side.</em></p>
 
 **Export.** Each link offers:
 

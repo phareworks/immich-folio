@@ -136,4 +136,22 @@ describe('AdminDashboard reload failure reporting', () => {
     expect(screen.queryByRole('link', { name: 'Open Diagnostics →' })).toBeNull();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('shows proxy identity instead of a sign-out button when authenticated via proxy', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ messages: [] }), { status: 200 })),
+    );
+
+    render(
+      <NotificationProvider>
+        <AdminDashboard authMethod="proxy" proxyUser="alice@example.com" onLogout={() => {}}>
+          <div>Panel</div>
+        </AdminDashboard>
+      </NotificationProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    expect(screen.getByText('alice@example.com')).toBeTruthy();
+  });
 });

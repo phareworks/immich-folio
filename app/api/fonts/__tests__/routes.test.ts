@@ -8,7 +8,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/config', () => ({
-  getConfig: () => ({ rateLimitRpm: 1500 }),
+  getConfig: () => ({
+    rateLimitRpm: 1500,
+    theme: { fonts: { heading: 'Inter', body: 'Inter', caption: 'Inter' } },
+  }),
 }));
 
 vi.mock('@/lib/rate-limit', () => ({
@@ -45,6 +48,12 @@ describe('/api/fonts/*', () => {
     const bad = await getCss(new NextRequest('http://localhost/api/fonts/css?family=bad!'));
     expect(bad.status).toBe(400);
     expect(bad.headers.get('Cache-Control')).toBe('no-store');
+
+    const unconfigured = await getCss(
+      new NextRequest('http://localhost/api/fonts/css?family=Comic%20Neue'),
+    );
+    expect(unconfigured.status).toBe(400);
+    expect(unconfigured.headers.get('Cache-Control')).toBe('no-store');
 
     mocks.googleCss = null;
     const fallback = await getCss(new NextRequest('http://localhost/api/fonts/css?family=Inter'));

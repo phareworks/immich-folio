@@ -154,6 +154,8 @@ const TAG_GPS_IFD = 0x8825;
 const TAG_EXIF_IFD = 0x8769;
 const TAG_INTEROP_IFD = 0xa005;
 const TAG_XMP = 0x02bc;
+const TAG_IPTC = 0x83bb;
+const TAG_PHOTOSHOP_IRB = 0x8649;
 
 /**
  * Remove GPS from the TIFF structure in `b[start, end)` (an EXIF block,
@@ -261,6 +263,18 @@ function scrubTiff(b: Uint8Array, start: number, end: number): boolean {
         if (!value) return false;
         const from = start + value.off;
         if (!scrubXmpLocation(b, from, from + value.size)) zero(b, from, from + value.size);
+      }
+      if (tag === TAG_IPTC) {
+        const value = valueOf(entry);
+        if (!value) return false;
+        const from = start + value.off;
+        scrubIim(b, from, from + value.size);
+      }
+      if (tag === TAG_PHOTOSHOP_IRB) {
+        const value = valueOf(entry);
+        if (!value) return false;
+        const from = start + value.off;
+        scrubPhotoshop(b, from, from + value.size);
       }
       i++;
     }
@@ -890,13 +904,17 @@ function metaEdits(b: Uint8Array, meta: Box): Edit[] {
 type HeifPlan = { status: 'more' } | { status: 'fail' } | { status: 'plan'; edits: Edit[] };
 
 /**
- * Find the top-level `meta` box and plan the edits for its items. Needs the
- * whole `meta` box in `b`; asks for more until it is there.
+ * Walk top-level boxes, planning edits for every `meta` box AND any `moov`
+ * box (HEIF image sequences `msf1`/`avis`). Once at least one metadata box has
+ * been planned and a subsequent `mdat` extends past `HEAD_CAP`, stops early so
+ * multi-MB image payloads are streamed rather than buffered.
  */
 function planHeif(b: Uint8Array, eof: boolean): HeifPlan {
+  const edits: Edit[] = [];
+  let sawMetadata = false;
   let pos = 0;
   for (let guard = 0; guard < 100_000; guard++) {
-    if (pos + 8 > b.length) return eof ? { status: 'plan', edits: [] } : { status: 'more' };
+    if (pos + 8 > b.length) return eof ? { status: 'plan', edits } : { status: 'more' };
     let size = u32be(b, pos);
     const type = fourcc(b, pos + 4);
     let header = 8;
@@ -905,19 +923,42 @@ function planHeif(b: Uint8Array, eof: boolean): HeifPlan {
       size = readUint(b, pos + 8, 8, b.length);
       header = 16;
     } else if (size === 0) {
-      if (type !== 'meta') return { status: 'plan', edits: [] }; // last box, no meta
+      if (type !== 'meta' && type !== 'moov') return { status: 'plan', edits };
       if (!eof) return { status: 'more' };
       size = b.length - pos;
     }
     if (size < header) return { status: 'fail' };
+    if (type === 'mdat' && sawMetadata && pos + size > HEAD_CAP) {
+      // Pre-`mdat` metadata is already planned and the media payload extends
+      // beyond the head cap: start streaming now instead of buffering `mdat`.
+      return { status: 'plan', edits };
+    }
     if (type === 'meta') {
       if (pos + size > b.length) return eof ? { status: 'fail' } : { status: 'more' };
       try {
-        const edits = metaEdits(b, { type, start: pos, content: pos + header, end: pos + size });
-        return { status: 'plan', edits };
+        edits.push(...metaEdits(b, { type, start: pos, content: pos + header, end: pos + size }));
+        sawMetadata = true;
       } catch {
         return { status: 'fail' };
       }
+    } else if (type === 'moov') {
+      if (pos + size > b.length) return eof ? { status: 'fail' } : { status: 'more' };
+      const boxStart = pos;
+      const boxEnd = pos + size;
+      // Check immediately for un-scrubbable timed GPS tracks inside sequence moov.
+      const probe = new Mp4LocationScrubber(boxStart);
+      probe.advance(b.slice(boxStart, boxEnd), boxStart, true);
+      if (probe.timedMetadataTracks.size > 0) return { status: 'fail' };
+      edits.push({
+        start: boxStart,
+        end: boxEnd,
+        zeroOnly: false,
+        apply(buf, s, e) {
+          const scrubber = new Mp4LocationScrubber(boxStart);
+          scrubber.advance(buf.subarray(s, e), boxStart, true);
+        },
+      });
+      sawMetadata = true;
     }
     pos += size;
   }
@@ -1009,6 +1050,7 @@ function scrubbedStream(
   pending: Pending,
   scrubber: Scrubber,
   initialEof: boolean,
+  checkFatal?: () => string | null,
 ): ReadableStream<Uint8Array> {
   let base = 0;
   let eof = initialEof;
@@ -1018,6 +1060,12 @@ function scrubbedStream(
         for (;;) {
           const view = pending.view();
           let safe = scrubber.advance(view, base, eof);
+          const fatal = checkFatal?.();
+          if (fatal) {
+            await reader.cancel().catch(() => {});
+            controller.error(new Error(fatal));
+            return;
+          }
           if (eof) safe = base + view.length;
           safe = Math.min(safe, base + view.length);
           if (safe > base) {
@@ -1161,13 +1209,20 @@ class JpegScrubber implements Scrubber {
   }
 }
 
-/** HEIF/AVIF: the planned item edits, plus top-level `uuid` boxes as they pass. */
+/** HEIF/AVIF: the planned item edits, plus top-level `uuid`/`moov` boxes as they pass. */
 class HeifScrubber implements Scrubber {
   private nextBox = 0;
   private edits: Edit[];
+  private plannedRanges: Array<{ start: number; end: number }>;
+  fatalReason: string | null = null;
 
   constructor(edits: Edit[]) {
     this.edits = [...edits].sort((a, b) => a.start - b.start);
+    this.plannedRanges = this.edits.map((e) => ({ start: e.start, end: e.end }));
+  }
+
+  private hasPlanned(start: number): boolean {
+    return this.plannedRanges.some((r) => start >= r.start && start < r.end);
   }
 
   private insert(edit: Edit): void {
@@ -1180,8 +1235,8 @@ class HeifScrubber implements Scrubber {
     const end = base + buf.length;
     let safe = end;
 
-    // Top-level boxes: a C2PA manifest or an XMP packet can sit in a `uuid`
-    // box anywhere in the file, usually after `mdat`.
+    // Top-level boxes: a C2PA manifest, an XMP packet (`uuid`), or a trailing
+    // sequence `moov` can sit anywhere in the file, including after `mdat`.
     while (this.nextBox < end) {
       const rel = this.nextBox - base;
       const avail = buf.length - rel;
@@ -1216,6 +1271,24 @@ class HeifScrubber implements Scrubber {
               ? xmpEdit(contentStart, boxEnd)
               : zeroEdit(contentStart, boxEnd),
           );
+        }
+      } else if (type === 'moov' && !this.hasPlanned(this.nextBox)) {
+        const boxStart = this.nextBox;
+        if (boxEnd - boxStart <= MAX_ITEM_BYTES) {
+          this.insert({
+            start: boxStart,
+            end: boxEnd,
+            zeroOnly: false,
+            apply: (b, s, e) => {
+              const scrubber = new Mp4LocationScrubber(boxStart);
+              scrubber.advance(b.subarray(s, e), boxStart, true);
+              if (scrubber.timedMetadataTracks.size > 0) {
+                this.fatalReason = `timed GPS metadata track (${[...scrubber.timedMetadataTracks].join(', ')}) cannot be scrubbed`;
+              }
+            },
+          });
+        } else {
+          this.fatalReason = 'HEIF sequence moov box exceeds cap';
         }
       }
       this.nextBox = boxEnd;
@@ -1521,11 +1594,58 @@ export async function scrubLocationStream(
     await reader.cancel().catch(() => {});
     return { ok: false, reason };
   };
-  const videoResult = (): LocationScrubResult => ({
-    ok: true,
-    format: 'video',
-    stream: scrubbedStream(reader, pending, new Mp4LocationScrubber(0), eof),
-  });
+  const videoResult = async (): Promise<LocationScrubResult> => {
+    // Inspect pre-`mdat` top-level boxes (e.g. fast-start `moov`) before
+    // returning `{ ok: true }` so videos carrying timed GPS metadata tracks
+    // (`gpmd`/`camm`/`rtmd`) are refused cleanly before a single byte goes out.
+    const scrubber = new Mp4LocationScrubber(0);
+    let scanPos = 0;
+    for (let guard = 0; guard < 128; guard++) {
+      await fill(scanPos + 8);
+      const view = pending.view();
+      if (scanPos + 8 > view.length) break;
+      let boxSize = u32be(view, scanPos);
+      let headerSize = 8;
+      if (boxSize === 1) {
+        await fill(scanPos + 16);
+        const v2 = pending.view();
+        if (scanPos + 16 > v2.length) break;
+        boxSize = u32be(v2, scanPos + 8) * 2 ** 32 + u32be(v2, scanPos + 12);
+        headerSize = 16;
+      } else if (boxSize === 0) {
+        break;
+      }
+      const boxType = fourcc(pending.view(), scanPos + 4);
+      if (boxSize < headerSize || boxType === 'mdat') break;
+      const boxEnd = scanPos + boxSize;
+      if (boxEnd > HEAD_CAP) break;
+      if (boxType === 'moov') {
+        await fill(boxEnd);
+        const loaded = pending.view();
+        if (loaded.length >= boxEnd) {
+          const probe = new Mp4LocationScrubber(scanPos);
+          probe.advance(loaded.slice(scanPos, boxEnd), scanPos, true);
+          if (probe.timedMetadataTracks.size > 0) {
+            return refuse(
+              `timed GPS metadata track (${[...probe.timedMetadataTracks].join(', ')}) cannot be scrubbed`,
+            );
+          }
+        }
+        break;
+      }
+      scanPos = boxEnd;
+    }
+
+    return {
+      ok: true,
+      format: 'video',
+      stream: scrubbedStream(reader, pending, scrubber, eof, () =>
+        scrubber.timedMetadataTracks.size > 0
+          ? `timed GPS metadata track (${[...scrubber.timedMetadataTracks].join(', ')}) cannot be scrubbed`
+          : null,
+      ),
+    };
+  };
 
   // Eight bytes tell JPEG (FF D8 FF) from ISOBMFF (`ftyp` at 4). Asking for
   // more would stall a short first chunk of a passthrough file.
@@ -1567,10 +1687,17 @@ export async function scrubLocationStream(
         b = pending.view();
         const plan = planHeif(b, eof);
         if (plan.status === 'plan') {
+          const heifScrubber = new HeifScrubber(plan.edits);
           return {
             ok: true,
             format: 'heif',
-            stream: scrubbedStream(reader, pending, new HeifScrubber(plan.edits), eof),
+            stream: scrubbedStream(
+              reader,
+              pending,
+              heifScrubber,
+              eof,
+              () => heifScrubber.fatalReason,
+            ),
           };
         }
         if (plan.status === 'fail') return refuse('HEIF metadata could not be parsed');
@@ -1578,12 +1705,12 @@ export async function scrubLocationStream(
         await fill(pending.length + 1);
       }
     }
-    if (brands.some(isVideoBrand)) return videoResult();
+    if (brands.some(isVideoBrand)) return await videoResult();
   }
 
   // QuickTime files from before `ftyp` existed start with one of these.
   if (b.length >= 8 && LEGACY_QUICKTIME_BOXES.includes(fourcc(b, 4))) {
-    return videoResult();
+    return await videoResult();
   }
 
   // PNG: 8-byte signature followed by a 13-byte IHDR chunk (8 + 4 + 4 + 13 + 4 = 33 bytes).

@@ -24,7 +24,7 @@ export type Access = 'open' | 'draft' | 'locked';
 
 async function accessFor(page: PageRecord): Promise<Access> {
   const { draft, password } = page.parsed.frontmatter;
-  if (draft && !(await isAdminAuthenticated())) return 'draft';
+  if (draft && !(await isAdminAuthenticated({ allowProxyHeader: false }))) return 'draft';
   if (password) {
     const cookieStore = await cookies();
     if (!isAuthenticated(page.slug, (name) => cookieStore.get(name)?.value, 'page')) {
@@ -92,7 +92,9 @@ export async function renderContentPage(
   if (access === 'draft') return 'not-found';
   const { frontmatter, blocks } = page.parsed;
   if (access === 'locked') {
-    return <PasswordGate slug={slug} title={frontmatter.title || slug} type="page" />;
+    return (
+      <PasswordGate slug={slug} title={getServerDictionary().password.protectedPage} type="page" />
+    );
   }
 
   // No map block in v1 (#722): it is dropped before any of its photos are
@@ -101,6 +103,7 @@ export async function renderContentPage(
     logTag: 'page',
     slug,
     allowMap: false,
+    privateMedia: Boolean(frontmatter.draft || frontmatter.password),
   });
 
   return (

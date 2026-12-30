@@ -7,7 +7,7 @@
  */
 
 import type { JournalBlock, JournalFrontmatter, MapItem, MapPin, ParsedJournal } from './journal';
-import { collectAssetIds, isValidCoordinate } from './journal';
+import { collectAssetIds, isValidCoordinate, sanitizeHtml } from './journal';
 import type { LocationPrecision } from './mapPrecision';
 
 export interface AdminAssetMeta {
@@ -185,14 +185,23 @@ export function pickBestCoverAsset(
 export function composePhotoRhythm(
   assets: readonly AdminAssetMeta[],
   style: RhythmStyle = 'editorial',
-  options?: { useDescriptionsAsCaptions?: boolean },
+  options?: {
+    useDescriptionsAsCaptions?: boolean;
+    /** Pre-sanitized HTML captions keyed by asset id (used when shuffling existing blocks). */
+    existingCaptionsById?: ReadonlyMap<string, string>;
+  },
 ): JournalBlock[] {
   if (assets.length === 0) return [];
 
   const captionFor = (asset: AdminAssetMeta): string | undefined => {
+    if (options?.existingCaptionsById?.has(asset.id)) {
+      return options.existingCaptionsById.get(asset.id);
+    }
     if (!options?.useDescriptionsAsCaptions) return undefined;
     const desc = asset.description?.trim();
-    return desc || undefined;
+    // Raw Immich EXIF descriptions cross straight into EssayView's
+    // dangerouslySetInnerHTML; escape HTML entities before storing.
+    return desc ? sanitizeHtml(desc) : undefined;
   };
 
   if (assets.length === 1) {
@@ -488,10 +497,10 @@ export function buildAutoFacts(
     });
   }
   if (places.length > 0) {
-    rows.push({ label: l.places, value: places.slice(0, 5).join(' → ') });
+    rows.push({ label: l.places, value: sanitizeHtml(places.slice(0, 5).join(' → ')) });
   }
   if (topGear.length > 0) {
-    rows.push({ label: l.gear, value: topGear.join(', ') });
+    rows.push({ label: l.gear, value: sanitizeHtml(topGear.join(', ')) });
   }
   if (distinctGeoCount >= 2 && totalKm >= 1) {
     rows.push({ label: l.distance, value: `~${Math.round(totalKm)} km` });
@@ -579,7 +588,8 @@ export function composeJournalFromAssets(
     }
     if (options.autoRhythm === false) {
       for (const a of cluster.assets) {
-        const cap = useCaptions ? a.description?.trim() || undefined : undefined;
+        const rawCap = useCaptions ? a.description?.trim() || undefined : undefined;
+        const cap = rawCap ? sanitizeHtml(rawCap) : undefined;
         blocks.push({
           type: 'photo',
           assetId: a.id,
@@ -606,12 +616,13 @@ export function composeJournalFromAssets(
       const p = placeName(a);
       if (p && !places.includes(p)) places.push(p);
     }
-    const mapCaption =
+    const rawMapCaption =
       places.length >= 2
         ? `${places[0]} → ${places[places.length - 1]}`
         : places.length === 1
           ? places[0]
           : undefined;
+    const mapCaption = rawMapCaption ? sanitizeHtml(rawMapCaption) : undefined;
     blocks.push({
       type: 'map',
       ...(mapCaption ? { caption: mapCaption } : {}),
@@ -651,12 +662,14 @@ export function shuffleStoryPhotoRhythm(
         fileCreatedAt: '',
         isFavorite: false,
       };
-      const existingCaption = captionsById.get(id);
-      return existingCaption ? { ...base, description: existingCaption } : base;
+      // Never inject raw Immich EXIF descriptions into uncaptioned photos on
+      // shuffle; preserve only the pre-sanitized block captions explicitly set.
+      return { ...base, description: undefined };
     });
     out.push(
       ...composePhotoRhythm(runMeta, style, {
-        useDescriptionsAsCaptions: captionsById.size > 0,
+        useDescriptionsAsCaptions: false,
+        existingCaptionsById: captionsById,
       }),
     );
     runIds = [];

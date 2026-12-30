@@ -118,6 +118,16 @@ describe('proxy', () => {
     );
   });
 
+  it('sets a Content-Security-Policy and nonce on the /gate rewrite', () => {
+    mockUnlocked.mockReturnValue(false);
+    const response = run('/secret-album');
+    const nonce = response.headers.get('x-middleware-request-x-nonce');
+    const csp = response.headers.get('Content-Security-Policy');
+    expect(nonce).toBeTruthy();
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain(`'nonce-${nonce}'`);
+  });
+
   it('adds unsafe-eval to script-src in development mode for React dev tools and Fast Refresh', () => {
     const envObj = process.env as Record<string, string | undefined>;
     const origEnv = envObj.NODE_ENV;

@@ -2,10 +2,12 @@
 
 import { useRef, useState } from 'react';
 import { useDictionary } from '@/components/I18nProvider';
+import type { ProofSessionMode } from '@/lib/proofSessions';
 
 interface ProofReviewerGateProps {
   token: string;
   clientName: string;
+  mode?: ProofSessionMode;
   reviewers: string[];
   hasPassword: boolean;
   allowOpenGuests?: boolean;
@@ -26,11 +28,13 @@ function initials(name: string): string {
 export function ProofReviewerGate({
   token,
   clientName,
+  mode = 'proofing',
   reviewers,
   hasPassword,
   allowOpenGuests = false,
   hasUploads = false,
 }: ProofReviewerGateProps) {
+  const isCollect = mode === 'collect';
   const t = useDictionary();
   const p = t.proofSession;
   const [selectedReviewer, setSelectedReviewer] = useState(
@@ -92,19 +96,32 @@ export function ProofReviewerGate({
       <div className="proof-gate__card">
         <div className="proof-gate__visual" aria-hidden="true" />
         <div className="proof-gate__content">
-          <h1 className="proof-gate__title">{p.greeting(clientName)}</h1>
+          <h1 className="proof-gate__title">
+            {isCollect ? p.collectGreeting(clientName) : p.greeting(clientName)}
+          </h1>
           <p className="proof-gate__subtitle">
             {reviewers.length > 0
               ? p.gateReviewerSubtitle
               : allowOpenGuests
-                ? p.gateOpenGuestSubtitle
+                ? isCollect
+                  ? p.collectGateSubtitle
+                  : p.gateOpenGuestSubtitle
                 : p.gatePinSubtitle}
           </p>
 
           <ul className="proof-gate__hints">
-            <li>{p.gateHintOwnVotes}</li>
-            <li>{p.gateHintAutoSave}</li>
-            {hasUploads && <li>{p.gateHintUploads}</li>}
+            {isCollect ? (
+              <>
+                {hasUploads && <li>{p.collectGateHintUpload}</li>}
+                <li>{p.collectGateHintBrowse}</li>
+              </>
+            ) : (
+              <>
+                <li>{p.gateHintOwnVotes}</li>
+                <li>{p.gateHintAutoSave}</li>
+                {hasUploads && <li>{p.gateHintUploads}</li>}
+              </>
+            )}
           </ul>
 
           <form className="proof-gate__form" onSubmit={handleSubmit}>

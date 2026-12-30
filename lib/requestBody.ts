@@ -26,7 +26,7 @@ export async function readBytesCapped(request: NextRequest, limit: number): Prom
       if (done) break;
       bytes += value.byteLength;
       if (bytes > limit) {
-        await reader.cancel();
+        await reader.cancel().catch(() => {});
         return null;
       }
       chunks.push(value);
@@ -43,17 +43,37 @@ export async function readBodyCapped(request: NextRequest, limit: number): Promi
   return bytes === null ? null : new TextDecoder().decode(bytes);
 }
 
+export type CappedJsonResult =
+  { ok: true; data: unknown } | { ok: false; reason: 'too-large' | 'invalid' };
+
+/**
+ * Read a JSON body of at most `limit` bytes, distinguishing an oversized body
+ * (413) from an empty or malformed JSON payload (400). Caps both declared
+ * Content-Length and chunked transfer-encoded streams.
+ */
+export async function readJsonBodyCapped(
+  request: NextRequest,
+  limit: number,
+): Promise<CappedJsonResult> {
+  const declared = Number(request.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > limit) {
+    return { ok: false, reason: 'too-large' };
+  }
+  try {
+    const text = await readBodyCapped(request, limit);
+    if (text === null) return { ok: false, reason: 'too-large' };
+    if (!text) return { ok: false, reason: 'invalid' };
+    return { ok: true, data: JSON.parse(text) };
+  } catch {
+    return { ok: false, reason: 'invalid' };
+  }
+}
+
 /**
  * Read a JSON body of at most `limit` bytes. Null for an oversized, empty or
  * unparseable body — the caller answers 400 either way.
  */
 export async function readJsonCapped(request: NextRequest, limit: number): Promise<unknown> {
-  const declared = Number(request.headers.get('content-length') ?? '');
-  if (Number.isFinite(declared) && declared > limit) return null;
-  try {
-    const text = await readBodyCapped(request, limit);
-    return text ? JSON.parse(text) : null;
-  } catch {
-    return null;
-  }
+  const result = await readJsonBodyCapped(request, limit);
+  return result.ok ? result.data : null;
 }

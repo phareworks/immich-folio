@@ -11,13 +11,14 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { immich, ImmichUnavailableError } from '@/lib/immich';
-import { isPublishedAsset } from '@/lib/publishedAssets';
+import { checkAssetAccess } from '@/lib/publishedAssets';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { decodeAssetId } from '@/lib/tokens';
 import { getConfig } from '@/lib/config';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 import { siteLockResponse } from '@/lib/auth';
 import { scrubLocationStream } from '@/lib/locationScrub';
+import { acquireMediaStreamSlot, guardMediaStream } from '@/lib/mediaStreamGuard';
 import {
   parseContentRange,
   patchStream,
@@ -115,21 +116,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: 'Invalid token' }, { status: 400 });
   }
 
-  // Only what the site currently shows (GHSA-gfh4-6275-9gqv): a token stays
-  // decodable forever, so an unpublished album or a revoked proofing link
-  // would otherwise keep serving. Signed-in admins pass for previews.
-  const published = await isPublishedAsset(assetId);
-  if (!published && !(await isAdminAuthenticated())) {
+  // Only what the site currently shows (GHSA-gfh4-6275-9gqv): verify object-level
+  // password gates per request; signed-in admins pass with private, no-store.
+  const getCookie = (name: string) => request.cookies.get(name)?.value;
+  const access = await checkAssetAccess(assetId, getCookie);
+  if (!access.allowed && !(await isAdminAuthenticated({ allowProxyHeader: false }))) {
     return NextResponse.json(
       { error: 'Not found' },
       { status: 404, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
-  const isPrivate = Boolean(config.sitePassword) || !published;
+  const isPrivate = Boolean(config.sitePassword) || !access.isPublic;
   const cacheHeaders: Record<string, string> = isPrivate
     ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
     : { 'Cache-Control': 'public, max-age=31536000, immutable' };
+
+  const releaseSlot = acquireMediaStreamSlot(ip);
+  if (!releaseSlot) {
+    return NextResponse.json(
+      { error: 'Too many concurrent media requests' },
+      { status: 429, headers: { 'Retry-After': '2', 'Cache-Control': 'no-store' } },
+    );
+  }
 
   // Forward Range header from browser (needed for <video> seeking)
   const rangeHeader = request.headers.get('range');
@@ -138,6 +147,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     result = await immich.streamVideo(assetId, rangeHeader);
   } catch (error) {
+    releaseSlot();
     // Same reasoning as the image route: an outage mid-playback must not be
     // cached as a permanently missing video.
     if (error instanceof ImmichUnavailableError) {
@@ -151,12 +161,27 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   if (!result) {
+    releaseSlot();
     console.error(`[Video API] ❌ Asset not found in Immich: ${assetId}`);
     return NextResponse.json(
       { error: 'Asset not found' },
       { status: 404, headers: { 'Cache-Control': 'no-store' } },
     );
   }
+
+  /**
+   * Refuse non-MP4 passthrough videos (e.g. WebM/MKV/AVI) when Immich reports
+   * GPS coordinates, matching /api/download fail-closed behaviour (F-21).
+   */
+  const nonMp4HasGps = async (): Promise<boolean> => {
+    if (typeof immich.getAssetInfo !== 'function') return false;
+    try {
+      const info = await immich.getAssetInfo(assetId);
+      return info?.exifInfo?.latitude != null || info?.exifInfo?.longitude != null;
+    } catch {
+      return true;
+    }
+  };
 
   let contentType = result.contentType.toLowerCase();
   if (!contentType.startsWith('video/') && !contentType.startsWith('audio/')) {
@@ -183,13 +208,26 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     try {
       const scrubbed = await scrubLocationStream(result.stream as ReadableStream<Uint8Array>);
       if (!scrubbed.ok) {
+        releaseSlot();
         return NextResponse.json(
           { error: 'Upstream video response could not be scrubbed' },
           { status: 502, headers: { 'Cache-Control': 'no-store' } },
         );
       }
-      return new NextResponse(scrubbed.stream, { status: 200, headers: baseHeaders });
+      if (scrubbed.format === 'passthrough' && (await nonMp4HasGps())) {
+        await scrubbed.stream.cancel().catch(() => {});
+        releaseSlot();
+        return NextResponse.json(
+          { error: 'Not found' },
+          { status: 404, headers: { 'Cache-Control': 'no-store' } },
+        );
+      }
+      return new NextResponse(
+        guardMediaStream(scrubbed.stream, releaseSlot, { signal: request.signal }),
+        { status: 200, headers: baseHeaders },
+      );
     } catch {
+      releaseSlot();
       return NextResponse.json(
         { error: 'Upstream video response could not be scrubbed' },
         { status: 502, headers: { 'Cache-Control': 'no-store' } },
@@ -212,6 +250,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!served) {
     if (result.status === 200) return serveStreamFallback();
     await result.stream.cancel().catch(() => {});
+    releaseSlot();
     return NextResponse.json(
       { error: 'Invalid upstream range response' },
       { status: 502, headers: { 'Cache-Control': 'no-store' } },
@@ -224,6 +263,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error) {
     if (error instanceof ImmichUnavailableError) {
       await result.stream.cancel().catch(() => {});
+      releaseSlot();
       console.error(`[Video API] Immich unavailable for ${assetId}:`, error.message);
       return NextResponse.json(
         { error: 'Immich is currently unavailable' },
@@ -233,6 +273,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (error instanceof UpstreamRangeError) {
       if (result.status === 200) return serveStreamFallback();
       await result.stream.cancel().catch(() => {});
+      releaseSlot();
       return NextResponse.json(
         { error: 'Upstream range request failed' },
         { status: 502, headers: { 'Cache-Control': 'no-store' } },
@@ -246,6 +287,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
   if (!planned.ok) {
     await result.stream.cancel().catch(() => {});
+    releaseSlot();
     console.warn(
       `[Video API] Refused video ${assetId}: its location metadata could not be located (${planned.reason}).`,
     );
@@ -254,7 +296,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       { status: 404, headers: { 'Cache-Control': 'no-store' } },
     );
   }
-  const body = patchStream(result.stream, served.start, planned.plan.patches);
+  if (planned.plan.isMp4 === false && (await nonMp4HasGps())) {
+    await result.stream.cancel().catch(() => {});
+    releaseSlot();
+    console.warn(`[Video API] Refused non-MP4 video ${assetId}: asset reports GPS coordinates.`);
+    return NextResponse.json(
+      { error: 'Not found' },
+      { status: 404, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+  const body = guardMediaStream(
+    patchStream(result.stream, served.start, planned.plan.patches),
+    releaseSlot,
+    { signal: request.signal },
+  );
 
   return new NextResponse(body, {
     status: result.status,

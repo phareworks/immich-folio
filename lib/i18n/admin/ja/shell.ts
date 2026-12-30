@@ -8,6 +8,9 @@ export const shell = {
     disabledTitle: '管理パネル',
     disabledBody: '管理パネルは無効です。環境変数に {env} を設定して有効化してください。',
     sessionExpired: 'セッションの有効期限が切れました。もう一度ログインしてください。',
+    proxyUnauthorizedTitle: '管理者アクセスが必要です',
+    proxyUnauthorizedBody:
+      '認証はリバースプロキシによって管理されています。プロキシ経由でサインインしてページを再読み込みしてください。',
   },
 
   login: {
@@ -58,6 +61,8 @@ export const shell = {
     reloadSuccess: '設定を再読み込みし、キャッシュを消去しました。',
     reloadNetworkError: 'サーバーに接続できなかったため再読み込みできませんでした。',
     signOut: 'ログアウト',
+    proxyAuth: 'プロキシ認証',
+    proxyAuthTitle: 'リバースプロキシによって認証されています',
   },
 
   status: {

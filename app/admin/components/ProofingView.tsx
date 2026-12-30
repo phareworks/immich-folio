@@ -16,6 +16,7 @@ import { useAdminFetch } from './useAdminFetch';
 import AdminLoadState from './AdminLoadState';
 import { useConfirm } from './ConfirmDialog';
 import type { AdminProofPick, AdminProofSession } from '@/lib/admin/proofing-view';
+import type { ImmichUploadableSharedAlbum } from '@/lib/proofUpload';
 import { rich, useAdminDictionary } from './AdminI18n';
 import AlbumPicker from './AlbumPicker';
 import { buildPublicLink } from '@/lib/admin/publicLink';
@@ -24,6 +25,7 @@ type AlbumOption = Parameters<typeof AlbumPicker>[0]['albums'][number];
 
 type Download = AdminProofSession['download'];
 type Clustering = AdminProofSession['clustering'];
+type SessionMode = AdminProofSession['mode'];
 
 interface DraftContributorAlbum {
   albumId: string;
@@ -51,7 +53,9 @@ function ContributorAlbumsEditor({
   idPrefix,
   primaryAlbumId,
   albums,
+  uploadSharedAlbums,
   guestUploadsEnabled,
+  allowSamePrimary = false,
   forceOpen = false,
   value,
   onChange,
@@ -59,29 +63,41 @@ function ContributorAlbumsEditor({
   idPrefix: string;
   primaryAlbumId: string;
   albums: AlbumOption[] | undefined;
+  uploadSharedAlbums: ImmichUploadableSharedAlbum[];
   guestUploadsEnabled: boolean;
+  allowSamePrimary?: boolean;
   forceOpen?: boolean;
   value: DraftContributorAlbum[];
   onChange: (next: DraftContributorAlbum[]) => void;
 }) {
   const dict = useAdminDictionary();
   const c = dict.visitors.proofing.card;
+  const createText = dict.visitors.proofing.create;
   const [labelInput, setLabelInput] = useState('');
   const [shareInput, setShareInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [extraPickerOpen, setExtraPickerOpen] = useState(false);
 
   const attachedIds = useMemo(
-    () => new Set([primaryAlbumId, ...value.map((v) => v.albumId)].filter(Boolean)),
-    [primaryAlbumId, value],
+    () =>
+      new Set(
+        [...(allowSamePrimary ? [] : [primaryAlbumId]), ...value.map((v) => v.albumId)].filter(
+          Boolean,
+        ),
+      ),
+    [allowSamePrimary, primaryAlbumId, value],
   );
   const availableAlbums = useMemo(
     () => (albums ?? []).filter((a) => !attachedIds.has(a.id)),
     [albums, attachedIds],
   );
+  const availableUploadShares = useMemo(
+    () => uploadSharedAlbums.filter((item) => !attachedIds.has(item.albumId)),
+    [uploadSharedAlbums, attachedIds],
+  );
 
-  const verifyAndAddShare = async () => {
-    if (!shareInput.trim()) return;
+  const resolveAndAppendShare = async (payload: { shareId: string } | { shareInput: string }) => {
     setChecking(true);
     setErrMsg(null);
     try {
@@ -93,10 +109,10 @@ function ContributorAlbumsEditor({
       }>('/api/admin/proofing/resolve-share', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shareInput: shareInput.trim() }),
+        body: JSON.stringify(payload),
       });
 
-      if (resolved.albumId === primaryAlbumId) {
+      if (!allowSamePrimary && resolved.albumId === primaryAlbumId) {
         setErrMsg(c.contributorSameAlbumError);
         return;
       }
@@ -112,7 +128,7 @@ function ContributorAlbumsEditor({
       };
       const filtered = value.filter((item) => item.albumId !== resolved.albumId);
       onChange([...filtered, nextEntry]);
-      setShareInput('');
+      if ('shareInput' in payload) setShareInput('');
       setLabelInput('');
     } catch (err) {
       setErrMsg((err as Error).message);
@@ -121,20 +137,33 @@ function ContributorAlbumsEditor({
     }
   };
 
-  const addSelectedReadOnlyAlbum = (chosenId: string) => {
-    const chosen = availableAlbums.find((a) => a.id === chosenId);
-    if (!chosen) return;
-    const label = (labelInput.trim() || chosen.albumName).slice(0, 60);
-    onChange([
-      ...value,
-      {
+  const verifyAndAddShare = async () => {
+    if (!shareInput.trim()) return;
+    await resolveAndAppendShare({ shareInput: shareInput.trim() });
+  };
+
+  const addSelectedReadOnlyAlbums = (chosenIds: string[]) => {
+    const customLabel = labelInput.trim();
+    const added: DraftContributorAlbum[] = [];
+    for (const chosenId of chosenIds) {
+      const chosen = availableAlbums.find((a) => a.id === chosenId);
+      if (!chosen) continue;
+      const label = (chosenIds.length === 1 && customLabel ? customLabel : chosen.albumName).slice(
+        0,
+        60,
+      );
+      added.push({
         albumId: chosen.id,
         albumName: chosen.albumName,
         label,
         canUpload: false,
-      },
-    ]);
-    setLabelInput('');
+      });
+    }
+    if (added.length > 0) {
+      onChange([...value, ...added]);
+      setLabelInput('');
+    }
+    setExtraPickerOpen(false);
   };
 
   return (
@@ -180,6 +209,27 @@ function ContributorAlbumsEditor({
             </ul>
           )}
 
+          {guestUploadsEnabled && availableUploadShares.length > 0 && (
+            <div className="proofing-detected-shares">
+              <span className="proofing-detected-shares__label">
+                {createText.collectDetectedLabel}
+              </span>
+              <div className="proofing-detected-shares__list">
+                {availableUploadShares.map((item) => (
+                  <button
+                    key={item.shareId}
+                    type="button"
+                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                    disabled={checking}
+                    onClick={() => void resolveAndAppendShare({ shareId: item.shareId })}
+                  >
+                    <Icons.IconUpload size={13} /> {item.albumName}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {guestUploadsEnabled && (
             <div className="proofing-contributor-add">
               <input
@@ -211,23 +261,9 @@ function ContributorAlbumsEditor({
             </div>
           )}
 
-          {availableAlbums.length > 0 &&
-            (guestUploadsEnabled ? (
-              <select
-                id={`${idPrefix}-contrib-select`}
-                value=""
-                aria-label={c.contributorExtraAlbumSelect}
-                onChange={(e) => addSelectedReadOnlyAlbum(e.target.value)}
-              >
-                <option value="">{c.contributorExtraAlbumSelect}</option>
-                {availableAlbums.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.albumName} ({a.assetCount})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <div className="proofing-contributor-readonly-add">
+          {availableAlbums.length > 0 && (
+            <div className="proofing-contributor-picker-row">
+              {!guestUploadsEnabled && (
                 <input
                   id={`${idPrefix}-contrib-label`}
                   value={labelInput}
@@ -236,21 +272,25 @@ function ContributorAlbumsEditor({
                   maxLength={60}
                   aria-label={c.contributorLabelPlaceholder}
                 />
-                <select
-                  id={`${idPrefix}-contrib-select`}
-                  value=""
-                  aria-label={c.contributorExtraAlbumSelect}
-                  onChange={(e) => addSelectedReadOnlyAlbum(e.target.value)}
-                >
-                  <option value="">{c.contributorExtraAlbumSelect}</option>
-                  {availableAlbums.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.albumName} ({a.assetCount})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
+              )}
+              <button
+                id={`${idPrefix}-contrib-select`}
+                type="button"
+                className="proofing-album-trigger"
+                onClick={() => setExtraPickerOpen(true)}
+              >
+                {c.contributorExtraAlbumSelect}
+              </button>
+              {extraPickerOpen && albums && (
+                <AlbumPicker
+                  albums={albums}
+                  usedAlbumIds={attachedIds}
+                  onSelectMany={addSelectedReadOnlyAlbums}
+                  onClose={() => setExtraPickerOpen(false)}
+                />
+              )}
+            </div>
+          )}
 
           {errMsg && (
             <p className="admin-error" role="alert" style={{ margin: '0.25rem 0 0' }}>
@@ -287,12 +327,14 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 function CreateForm({
   albums,
+  uploadSharedAlbums,
   guestUploadsEnabled,
   albumsError,
   onRetryAlbums,
   onCreated,
 }: {
   albums: AlbumOption[] | undefined;
+  uploadSharedAlbums: ImmichUploadableSharedAlbum[];
   guestUploadsEnabled: boolean;
   albumsError: string | null;
   onRetryAlbums: () => void;
@@ -301,9 +343,14 @@ function CreateForm({
   const dict = useAdminDictionary();
   const p = dict.visitors.proofing;
   const t = p.create;
+  const [mode, setMode] = useState<SessionMode>('proofing');
   const [clientName, setClientName] = useState('');
   const [albumId, setAlbumId] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [collectShareInput, setCollectShareInput] = useState('');
+  const [collectShareChecking, setCollectShareChecking] = useState(false);
+  const [collectShareError, setCollectShareError] = useState<string | null>(null);
+  const [collectTarget, setCollectTarget] = useState<DraftContributorAlbum | null>(null);
   const [expiresOn, setExpiresOn] = useState('');
   const [download, setDownload] = useState<Download>('none');
   const [limit, setLimit] = useState('');
@@ -316,35 +363,86 @@ function CreateForm({
   const [contributors, setContributors] = useState<DraftContributorAlbum[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isCollect = mode === 'collect';
   const selectedAlbum = useMemo(() => albums?.find((a) => a.id === albumId), [albums, albumId]);
+
+  const resolveCollectShare = async (payload: { shareId: string } | { shareInput: string }) => {
+    setCollectShareChecking(true);
+    setCollectShareError(null);
+    try {
+      const resolved = await api<{
+        albumId: string;
+        albumName: string;
+        shareKey?: string;
+        shareSlug?: string;
+      }>('/api/admin/proofing/resolve-share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const target: DraftContributorAlbum = {
+        albumId: resolved.albumId,
+        albumName: resolved.albumName,
+        label: (clientName.trim() || resolved.albumName).slice(0, 60),
+        canUpload: true,
+        ...(resolved.shareKey ? { shareKey: resolved.shareKey } : {}),
+        ...(resolved.shareSlug ? { shareSlug: resolved.shareSlug } : {}),
+      };
+      setCollectTarget(target);
+      setAlbumId(resolved.albumId);
+      if (!clientName.trim()) setClientName(resolved.albumName.slice(0, 120));
+      if ('shareInput' in payload) setCollectShareInput('');
+    } catch (err) {
+      setCollectShareError((err as Error).message);
+    } finally {
+      setCollectShareChecking(false);
+    }
+  };
+
+  const verifyCollectShare = async () => {
+    if (!collectShareInput.trim()) return;
+    await resolveCollectShare({ shareInput: collectShareInput.trim() });
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const reviewers = parseReviewersInput(reviewersText);
+    const reviewers = isCollect ? [] : parseReviewersInput(reviewersText);
+    const allContributors =
+      isCollect && collectTarget
+        ? [
+            { ...collectTarget, label: (clientName.trim() || collectTarget.label).slice(0, 60) },
+            ...contributors.filter((c) => c.albumId !== collectTarget.albumId),
+          ]
+        : contributors;
     try {
       await api('/api/admin/proofing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clientName,
-          albumId,
+          mode,
+          albumId: isCollect ? (collectTarget?.albumId ?? albumId) : albumId,
           expiresOn: expiresOn || null,
-          download,
+          download: isCollect && download === 'selection' ? 'album' : download,
           downloadLimit: download !== 'none' && limit ? Number(limit) : null,
           ...(reviewers.length > 0 ? { reviewers } : {}),
           ...(allowOpenGuests ? { allowOpenGuests: true } : {}),
-          ...(allowSubmit === false ? { allowSubmit: false } : {}),
+          ...(isCollect || allowSubmit === false ? { allowSubmit: false } : {}),
           ...(password.trim() ? { password: password.trim() } : {}),
           ...(clustering !== 'auto' ? { clustering } : {}),
-          ...(contributors.length > 0
-            ? { contributorAlbums: toContributorPayload(contributors) }
+          ...(allContributors.length > 0
+            ? { contributorAlbums: toContributorPayload(allContributors) }
             : {}),
         }),
       });
+      setMode('proofing');
       setClientName('');
       setAlbumId('');
+      setCollectTarget(null);
+      setCollectShareInput('');
+      setCollectShareError(null);
       setExpiresOn('');
       setDownload('none');
       setLimit('');
@@ -373,71 +471,181 @@ function CreateForm({
       <div className="proofing-presets" role="group" aria-label={t.presetLabel}>
         <button
           type="button"
-          className={`admin-btn admin-btn-sm ${!allowOpenGuests && allowSubmit ? 'admin-btn-primary' : 'admin-btn-ghost'}`}
-          aria-pressed={!allowOpenGuests && allowSubmit}
+          className={`admin-btn admin-btn-sm ${!isCollect ? 'admin-btn-primary' : 'admin-btn-ghost'}`}
+          aria-pressed={!isCollect}
           onClick={() => {
+            setMode('proofing');
             setAllowOpenGuests(false);
             setAllowSubmit(true);
+            setDownload('none');
+            setCollectTarget(null);
+            setCollectShareError(null);
+            setContributorsOpenHint(false);
           }}
         >
           {t.presetSelection}
         </button>
         <button
           type="button"
-          className={`admin-btn admin-btn-sm ${allowOpenGuests && !allowSubmit ? 'admin-btn-primary' : 'admin-btn-ghost'}`}
-          aria-pressed={allowOpenGuests && !allowSubmit}
+          className={`admin-btn admin-btn-sm ${isCollect ? 'admin-btn-primary' : 'admin-btn-ghost'}`}
+          aria-pressed={isCollect}
           onClick={() => {
+            setMode('collect');
             setAllowOpenGuests(true);
             setAllowSubmit(false);
-            setContributorsOpenHint(true);
+            setDownload('album');
+            setAlbumId(collectTarget?.albumId ?? '');
+            setContributorsOpenHint(false);
           }}
         >
           {t.presetEvent}
         </button>
       </div>
-      <div className="proofing-create-primary">
-        <div className="admin-field">
-          <label htmlFor="proof-client">{t.client}</label>
-          <input
-            id="proof-client"
-            value={clientName}
-            onChange={(e) => setClientName(e.target.value)}
-            placeholder={t.clientPlaceholder}
-            maxLength={120}
-            required
-          />
-        </div>
-        <div className="admin-field">
-          <span id="proof-album-label" className="admin-field-label">
-            {t.album}
-          </span>
-          <button
-            id="proof-album"
-            type="button"
-            className="proofing-album-trigger"
-            aria-labelledby="proof-album-label proof-album"
-            disabled={!albums}
-            onClick={() => setPickerOpen(true)}
-          >
-            {selectedAlbum
-              ? `${selectedAlbum.albumName} (${selectedAlbum.assetCount})`
-              : albums
-                ? t.chooseAlbum
-                : t.loadingAlbums}
-          </button>
-          {pickerOpen && albums && (
-            <AlbumPicker
-              albums={albums}
-              usedAlbumIds={new Set()}
-              onSelect={(id) => {
-                setAlbumId(id);
-                setPickerOpen(false);
-              }}
-              onClose={() => setPickerOpen(false)}
-            />
+      <p className="proofing-preset-desc">
+        {isCollect ? t.presetEventDesc : t.presetSelectionDesc}
+      </p>
+      {isCollect ? (
+        <div className="proofing-collect-primary">
+          {!guestUploadsEnabled && (
+            <p className="admin-error" role="alert" style={{ margin: 0 }}>
+              {t.collectGuestUploadsDisabled}
+            </p>
           )}
+          <div className="admin-field">
+            <label htmlFor="proof-collect-share">{t.collectShareLabel}</label>
+            {collectTarget ? (
+              <div className="proofing-contributor-item">
+                <span className="proofing-contributor-label">
+                  {collectTarget.albumName ?? collectTarget.albumId}
+                </span>
+                <span className="proofing-badge proofing-badge--submitted">
+                  {p.card.contributorUploadBadge}
+                </span>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-ghost admin-btn-sm"
+                  onClick={() => {
+                    setCollectTarget(null);
+                    setAlbumId('');
+                  }}
+                >
+                  {t.collectChangeAlbum}
+                </button>
+              </div>
+            ) : (
+              <>
+                {guestUploadsEnabled && uploadSharedAlbums.length > 0 && (
+                  <div className="proofing-detected-shares">
+                    <span className="proofing-detected-shares__label">
+                      {t.collectDetectedLabel}
+                    </span>
+                    <div className="proofing-detected-shares__list">
+                      {uploadSharedAlbums.map((item) => (
+                        <button
+                          key={item.shareId}
+                          type="button"
+                          className="admin-btn admin-btn-ghost admin-btn-sm"
+                          disabled={collectShareChecking}
+                          onClick={() => void resolveCollectShare({ shareId: item.shareId })}
+                        >
+                          <Icons.IconUpload size={13} /> {item.albumName}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="proofing-collect-share-row">
+                  <input
+                    id="proof-collect-share"
+                    value={collectShareInput}
+                    disabled={!guestUploadsEnabled || collectShareChecking}
+                    onChange={(e) => {
+                      setCollectShareInput(e.target.value);
+                      if (collectShareError) setCollectShareError(null);
+                    }}
+                    placeholder={p.card.contributorSharePlaceholder}
+                  />
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                    disabled={
+                      !guestUploadsEnabled || collectShareChecking || !collectShareInput.trim()
+                    }
+                    onClick={() => void verifyCollectShare()}
+                  >
+                    {collectShareChecking
+                      ? p.card.contributorVerifying
+                      : p.card.contributorVerifyAdd}
+                  </button>
+                </div>
+              </>
+            )}
+            <p className="analytics-subtitle" style={{ margin: 0 }}>
+              {t.collectShareHint}
+            </p>
+            {collectShareError && (
+              <p className="admin-error" role="alert" style={{ margin: 0 }}>
+                {collectShareError}
+              </p>
+            )}
+          </div>
+          <div className="admin-field">
+            <label htmlFor="proof-client">{t.collectTitleLabel}</label>
+            <input
+              id="proof-client"
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              placeholder={t.collectTitlePlaceholder}
+              maxLength={120}
+              required
+            />
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="proofing-create-primary">
+          <div className="admin-field">
+            <label htmlFor="proof-client">{t.client}</label>
+            <input
+              id="proof-client"
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              placeholder={t.clientPlaceholder}
+              maxLength={120}
+              required
+            />
+          </div>
+          <div className="admin-field">
+            <span id="proof-album-label" className="admin-field-label">
+              {t.album}
+            </span>
+            <button
+              id="proof-album"
+              type="button"
+              className="proofing-album-trigger"
+              aria-labelledby="proof-album-label proof-album"
+              disabled={!albums}
+              onClick={() => setPickerOpen(true)}
+            >
+              {selectedAlbum
+                ? `${selectedAlbum.albumName} (${selectedAlbum.assetCount})`
+                : albums
+                  ? t.chooseAlbum
+                  : t.loadingAlbums}
+            </button>
+            {pickerOpen && albums && (
+              <AlbumPicker
+                albums={albums}
+                usedAlbumIds={new Set()}
+                onSelect={(id) => {
+                  setAlbumId(id);
+                  setPickerOpen(false);
+                }}
+                onClose={() => setPickerOpen(false)}
+              />
+            )}
+          </div>
+        </div>
+      )}
       <div className="proofing-create-grid">
         <div className="admin-field">
           <label htmlFor="proof-expires">{t.validUntil}</label>
@@ -452,10 +660,10 @@ function CreateForm({
           <label htmlFor="proof-download">{t.downloads}</label>
           <select
             id="proof-download"
-            value={download}
+            value={isCollect && download === 'selection' ? 'album' : download}
             onChange={(e) => setDownload(e.target.value as Download)}
           >
-            {DOWNLOADS.map((key) => (
+            {(isCollect ? (['none', 'album'] as Download[]) : DOWNLOADS).map((key) => (
               <option key={key} value={key}>
                 {p.downloads[key]}
               </option>
@@ -476,15 +684,17 @@ function CreateForm({
             />
           </div>
         )}
-        <div className="admin-field">
-          <label htmlFor="proof-reviewers">{t.reviewers}</label>
-          <input
-            id="proof-reviewers"
-            value={reviewersText}
-            onChange={(e) => setReviewersText(e.target.value)}
-            placeholder={t.reviewersPlaceholder}
-          />
-        </div>
+        {!isCollect && (
+          <div className="admin-field">
+            <label htmlFor="proof-reviewers">{t.reviewers}</label>
+            <input
+              id="proof-reviewers"
+              value={reviewersText}
+              onChange={(e) => setReviewersText(e.target.value)}
+              placeholder={t.reviewersPlaceholder}
+            />
+          </div>
+        )}
         <div className="admin-field">
           <label htmlFor="proof-password">{t.pin}</label>
           <input
@@ -521,24 +731,29 @@ function CreateForm({
           />
           {t.allowOpenGuests}
         </label>
-        <label className="proofing-checkbox-label">
-          <input
-            type="checkbox"
-            checked={allowSubmit}
-            onChange={(e) => setAllowSubmit(e.target.checked)}
-          />
-          {t.allowSubmit}
-        </label>
+        {!isCollect && (
+          <label className="proofing-checkbox-label">
+            <input
+              type="checkbox"
+              checked={allowSubmit}
+              onChange={(e) => setAllowSubmit(e.target.checked)}
+            />
+            {t.allowSubmit}
+          </label>
+        )}
       </div>
-      <ContributorAlbumsEditor
-        idPrefix="proof-create"
-        primaryAlbumId={albumId}
-        albums={albums}
-        guestUploadsEnabled={guestUploadsEnabled}
-        forceOpen={contributorsOpenHint}
-        value={contributors}
-        onChange={setContributors}
-      />
+      {!isCollect && (
+        <ContributorAlbumsEditor
+          idPrefix="proof-create"
+          primaryAlbumId={albumId}
+          albums={albums}
+          uploadSharedAlbums={uploadSharedAlbums}
+          guestUploadsEnabled={guestUploadsEnabled}
+          forceOpen={contributorsOpenHint}
+          value={contributors}
+          onChange={setContributors}
+        />
+      )}
       <AdminLoadState loading={false} error={albumsError} onRetry={onRetryAlbums} />
       {error && (
         <p id="proof-create-error" className="admin-error" role="alert">
@@ -549,7 +764,7 @@ function CreateForm({
         <button
           type="submit"
           className="admin-btn admin-btn-primary"
-          disabled={busy || !clientName.trim() || !albumId}
+          disabled={busy || !clientName.trim() || !(isCollect ? collectTarget?.albumId : albumId)}
         >
           <Icons.IconLink size={14} /> {busy ? t.creating : t.submit}
         </button>
@@ -562,6 +777,7 @@ function SessionCard({
   session,
   siteUrl,
   albums,
+  uploadSharedAlbums,
   guestUploadsEnabled,
   expanded,
   onToggle,
@@ -570,6 +786,7 @@ function SessionCard({
   session: AdminProofSession;
   siteUrl?: string | null;
   albums: AlbumOption[] | undefined;
+  uploadSharedAlbums: ImmichUploadableSharedAlbum[];
   guestUploadsEnabled: boolean;
   expanded: boolean;
   onToggle: () => void;
@@ -595,6 +812,7 @@ function SessionCard({
   >('all');
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [editMode, setEditMode] = useState<SessionMode>(session.mode ?? 'proofing');
   const [editExpires, setEditExpires] = useState(session.expiresOn ?? '');
   const [editDownload, setEditDownload] = useState<Download>(session.download);
   const [editLimit, setEditLimit] = useState(
@@ -645,6 +863,7 @@ function SessionCard({
   };
 
   const openEdit = () => {
+    setEditMode(session.mode ?? 'proofing');
     setEditExpires(session.expiresOn ?? '');
     setEditDownload(session.download);
     setEditLimit(session.downloadLimit != null ? String(session.downloadLimit) : '');
@@ -668,9 +887,11 @@ function SessionCard({
     const openGuestsChanged = editAllowOpenGuests !== Boolean(session.allowOpenGuests);
     const allowSubmitChanged = editAllowSubmit !== (session.allowSubmit !== false);
     const clusteringChanged = editClustering !== (session.clustering ?? 'auto');
+    const modeChanged = editMode !== (session.mode ?? 'proofing');
     const ok = await patch({
+      ...(modeChanged ? { mode: editMode } : {}),
       expiresOn: editExpires || null,
-      download: editDownload,
+      download: editMode === 'collect' && editDownload === 'selection' ? 'album' : editDownload,
       downloadLimit: editDownload !== 'none' && editLimit ? Number(editLimit) : null,
       ...(reviewersChanged
         ? { reviewers: parsedReviewers.length > 0 ? parsedReviewers : null }
@@ -732,14 +953,19 @@ function SessionCard({
     session.download === 'none'
       ? p.downloads.none
       : `${p.downloads[session.download]} · ${t.downloadsUsed(session.downloadsUsed, session.downloadLimit)}`;
+  const isCollect = session.mode === 'collect';
   const contributorsCount = (session.contributorAlbums ?? []).length;
   const summary = [
     session.albumName ?? t.albumMissing,
-    ...(contributorsCount > 0 ? [t.contributorsSummary(contributorsCount)] : []),
-    t.selected(session.selected, session.albumAssetCount),
-    ...(reviewersList.length >= 2 && agreedCount > 0 ? [t.agreedSummary(agreedCount)] : []),
-    ...(needsEditCount > 0 ? [t.needsEditSummary(needsEditCount)] : []),
-    ...(commentCount > 0 ? [t.commentsSummary(commentCount)] : []),
+    ...(contributorsCount > 0 && !isCollect ? [t.contributorsSummary(contributorsCount)] : []),
+    isCollect
+      ? t.collectPhotoCount(session.albumAssetCount)
+      : t.selected(session.selected, session.albumAssetCount),
+    ...(!isCollect && reviewersList.length >= 2 && agreedCount > 0
+      ? [t.agreedSummary(agreedCount)]
+      : []),
+    ...(!isCollect && needsEditCount > 0 ? [t.needsEditSummary(needsEditCount)] : []),
+    ...(!isCollect && commentCount > 0 ? [t.commentsSummary(commentCount)] : []),
     t.created(formatDate(session.createdAt, dict.dateLocale)),
     ...(session.expiresOn ? [t.validUntil(formatDate(session.expiresOn, dict.dateLocale))] : []),
   ].join(' · ');
@@ -769,8 +995,11 @@ function SessionCard({
             <span className={`proofing-badge proofing-badge--${session.state}`}>
               {p.states[session.state]}
             </span>
+            {isCollect && (
+              <span className="proofing-badge proofing-badge--submitted">{t.collectModeBadge}</span>
+            )}
             {session.allowOpenGuests && <span className="proofing-badge">{t.openGuestsBadge}</span>}
-            {session.allowSubmit === false && (
+            {!isCollect && session.allowSubmit === false && (
               <span className="proofing-badge">{t.noSubmitBadge}</span>
             )}
           </h3>
@@ -820,7 +1049,7 @@ function SessionCard({
             aria-expanded={expanded}
           >
             {expanded ? <Icons.IconChevronUp size={14} /> : <Icons.IconChevronDown size={14} />}{' '}
-            {t.selection}
+            {isCollect ? t.manage : t.selection}
           </button>
         </div>
       </div>
@@ -857,60 +1086,64 @@ function SessionCard({
       {expanded && (
         <div className="proofing-card-body">
           <div className="proofing-card-actions">
-            <button
-              type="button"
-              className="admin-btn admin-btn-primary admin-btn-sm"
-              onClick={() => copyLightroom('selection')}
-              disabled={session.selected === 0}
-              title={t.lightroomTitle}
-            >
-              {copied === 'lightroom' ? (
-                <Icons.IconCheck size={14} />
-              ) : (
-                <Icons.IconCopy size={14} />
-              )}{' '}
-              {copied === 'lightroom' ? t.copied : t.copyLightroom}
-            </button>
-            <a
-              className="admin-btn admin-btn-ghost admin-btn-sm"
-              href={`/api/admin/proofing/${session.id}/export?format=json&scope=selection`}
-            >
-              <Icons.IconFileText size={14} /> {t.exportPhotobookJson}
-            </a>
-            {needsEditCount > 0 && (
+            {!isCollect && (
               <>
                 <button
                   type="button"
-                  className="admin-btn admin-btn-ghost admin-btn-sm"
-                  onClick={() => copyLightroom('needs-edit')}
+                  className="admin-btn admin-btn-primary admin-btn-sm"
+                  onClick={() => copyLightroom('selection')}
+                  disabled={session.selected === 0}
+                  title={t.lightroomTitle}
                 >
-                  {copied === 'needs-edit' ? (
+                  {copied === 'lightroom' ? (
                     <Icons.IconCheck size={14} />
                   ) : (
-                    <Icons.IconPencil size={14} />
+                    <Icons.IconCopy size={14} />
                   )}{' '}
-                  {copied === 'needs-edit' ? t.copied : t.copyNeedsEditLightroom}
+                  {copied === 'lightroom' ? t.copied : t.copyLightroom}
                 </button>
                 <a
                   className="admin-btn admin-btn-ghost admin-btn-sm"
-                  href={`/api/admin/proofing/${session.id}/export?format=json&scope=needs-edit`}
+                  href={`/api/admin/proofing/${session.id}/export?format=json&scope=selection`}
                 >
-                  <Icons.IconFileText size={14} /> {t.exportNeedsEditJson}
+                  <Icons.IconFileText size={14} /> {t.exportPhotobookJson}
+                </a>
+                {needsEditCount > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-ghost admin-btn-sm"
+                      onClick={() => copyLightroom('needs-edit')}
+                    >
+                      {copied === 'needs-edit' ? (
+                        <Icons.IconCheck size={14} />
+                      ) : (
+                        <Icons.IconPencil size={14} />
+                      )}{' '}
+                      {copied === 'needs-edit' ? t.copied : t.copyNeedsEditLightroom}
+                    </button>
+                    <a
+                      className="admin-btn admin-btn-ghost admin-btn-sm"
+                      href={`/api/admin/proofing/${session.id}/export?format=json&scope=needs-edit`}
+                    >
+                      <Icons.IconFileText size={14} /> {t.exportNeedsEditJson}
+                    </a>
+                  </>
+                )}
+                <a
+                  className="admin-btn admin-btn-ghost admin-btn-sm"
+                  href={`/api/admin/proofing/${session.id}/export?format=csv`}
+                >
+                  <Icons.IconFileText size={14} /> CSV
+                </a>
+                <a
+                  className="admin-btn admin-btn-ghost admin-btn-sm"
+                  href={`/api/admin/proofing/${session.id}/export?format=txt`}
+                >
+                  <Icons.IconFileText size={14} /> TXT
                 </a>
               </>
             )}
-            <a
-              className="admin-btn admin-btn-ghost admin-btn-sm"
-              href={`/api/admin/proofing/${session.id}/export?format=csv`}
-            >
-              <Icons.IconFileText size={14} /> CSV
-            </a>
-            <a
-              className="admin-btn admin-btn-ghost admin-btn-sm"
-              href={`/api/admin/proofing/${session.id}/export?format=txt`}
-            >
-              <Icons.IconFileText size={14} /> TXT
-            </a>
             {session.submittedAt && (
               <button
                 type="button"
@@ -948,6 +1181,28 @@ function SessionCard({
 
           {editing && (
             <form className="proofing-edit-form" onSubmit={saveEdit}>
+              <div className="proofing-presets" role="group" aria-label={p.create.presetLabel}>
+                <button
+                  type="button"
+                  className={`admin-btn admin-btn-sm ${editMode === 'proofing' ? 'admin-btn-primary' : 'admin-btn-ghost'}`}
+                  aria-pressed={editMode === 'proofing'}
+                  onClick={() => setEditMode('proofing')}
+                >
+                  {p.create.presetSelection}
+                </button>
+                <button
+                  type="button"
+                  className={`admin-btn admin-btn-sm ${editMode === 'collect' ? 'admin-btn-primary' : 'admin-btn-ghost'}`}
+                  aria-pressed={editMode === 'collect'}
+                  onClick={() => {
+                    setEditMode('collect');
+                    if (editDownload === 'selection') setEditDownload('album');
+                    setEditAllowSubmit(false);
+                  }}
+                >
+                  {p.create.presetEvent}
+                </button>
+              </div>
               <div className="proofing-create-grid">
                 <div className="admin-field">
                   <label htmlFor={`proof-edit-expires-${session.id}`}>{p.create.validUntil}</label>
@@ -1061,7 +1316,9 @@ function SessionCard({
                 idPrefix={`proof-edit-${session.id}`}
                 primaryAlbumId={session.albumId}
                 albums={albums}
+                uploadSharedAlbums={uploadSharedAlbums}
                 guestUploadsEnabled={guestUploadsEnabled}
+                allowSamePrimary={editMode === 'collect'}
                 value={editContributors}
                 onChange={(next) => {
                   setEditContributors(next);
@@ -1088,86 +1345,87 @@ function SessionCard({
             </form>
           )}
 
-          {picksLoad.error ? (
-            <AdminLoadState loading={false} error={picksLoad.error} onRetry={picksLoad.reload} />
-          ) : visiblePicks === null || picks === null ? (
-            <div className="admin-spinner" />
-          ) : picks.length === 0 ? (
-            <p className="analytics-empty">{t.noPicks}</p>
-          ) : (
-            <>
-              {(needsEditCount > 0 || commentCount > 0 || reviewersList.length >= 2) && (
-                <div className="proofing-pick-filter" role="group" aria-label={t.filterLabel}>
-                  {(
-                    [
-                      ['all', t.filterAll],
-                      ['selected', t.filterSelected],
-                      ...(reviewersList.length >= 2 ? [['agreed', t.filterAgreed] as const] : []),
-                      ['needs-edit', t.filterNeedsEdit],
-                      ['commented', t.filterCommented],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={pickFilter === key}
-                      className={`admin-btn admin-btn-sm ${
-                        pickFilter === key ? 'admin-btn-primary' : 'admin-btn-ghost'
-                      }`}
-                      onClick={() => setPickFilter(key)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {visiblePicks.length === 0 ? (
-                <p className="analytics-empty" role="status">
-                  {t.filterEmpty}
-                </p>
-              ) : (
-                <ul className="proofing-picks">
-                  {visiblePicks.map((pick) => (
-                    <li key={pick.assetId} className="proofing-pick">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- admin thumbnails, served by our own proxy */}
-                      <img src={pick.thumbUrl} alt="" loading="lazy" />
-                      <span className="proofing-pick-name" title={pick.fileName}>
-                        #{pick.position} · {pick.fileName}
-                      </span>
-                      {(pick.agreed || pick.needsEdit || (pick.comments?.length ?? 0) > 0) && (
-                        <div className="proofing-pick-meta">
-                          {pick.agreed && (
-                            <span className="proofing-pick-tag proofing-pick-tag--agreed">
-                              {pick.bookVotes.length}/{reviewersList.length}
-                            </span>
-                          )}
-                          {pick.needsEdit && (
-                            <span className="proofing-pick-tag proofing-pick-tag--edit">
-                              {t.filterNeedsEdit}
-                            </span>
-                          )}
-                          {(pick.comments?.length ?? 0) > 0 && (
-                            <details className="proofing-pick-notes">
-                              <summary className="proofing-pick-tag proofing-pick-notes__summary">
-                                {pick.comments.length} {t.noteBadge}
-                              </summary>
-                              <ul className="proofing-pick-notes__list">
-                                {pick.comments.map((c, idx) => (
-                                  <li key={idx}>
-                                    <strong>{c.author}:</strong> {c.text}
-                                  </li>
-                                ))}
-                              </ul>
-                            </details>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
+          {!isCollect &&
+            (picksLoad.error ? (
+              <AdminLoadState loading={false} error={picksLoad.error} onRetry={picksLoad.reload} />
+            ) : visiblePicks === null || picks === null ? (
+              <div className="admin-spinner" />
+            ) : picks.length === 0 ? (
+              <p className="analytics-empty">{t.noPicks}</p>
+            ) : (
+              <>
+                {(needsEditCount > 0 || commentCount > 0 || reviewersList.length >= 2) && (
+                  <div className="proofing-pick-filter" role="group" aria-label={t.filterLabel}>
+                    {(
+                      [
+                        ['all', t.filterAll],
+                        ['selected', t.filterSelected],
+                        ...(reviewersList.length >= 2 ? [['agreed', t.filterAgreed] as const] : []),
+                        ['needs-edit', t.filterNeedsEdit],
+                        ['commented', t.filterCommented],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={pickFilter === key}
+                        className={`admin-btn admin-btn-sm ${
+                          pickFilter === key ? 'admin-btn-primary' : 'admin-btn-ghost'
+                        }`}
+                        onClick={() => setPickFilter(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {visiblePicks.length === 0 ? (
+                  <p className="analytics-empty" role="status">
+                    {t.filterEmpty}
+                  </p>
+                ) : (
+                  <ul className="proofing-picks">
+                    {visiblePicks.map((pick) => (
+                      <li key={pick.assetId} className="proofing-pick">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- admin thumbnails, served by our own proxy */}
+                        <img src={pick.thumbUrl} alt="" loading="lazy" />
+                        <span className="proofing-pick-name" title={pick.fileName}>
+                          #{pick.position} · {pick.fileName}
+                        </span>
+                        {(pick.agreed || pick.needsEdit || (pick.comments?.length ?? 0) > 0) && (
+                          <div className="proofing-pick-meta">
+                            {pick.agreed && (
+                              <span className="proofing-pick-tag proofing-pick-tag--agreed">
+                                {pick.bookVotes.length}/{reviewersList.length}
+                              </span>
+                            )}
+                            {pick.needsEdit && (
+                              <span className="proofing-pick-tag proofing-pick-tag--edit">
+                                {t.filterNeedsEdit}
+                              </span>
+                            )}
+                            {(pick.comments?.length ?? 0) > 0 && (
+                              <details className="proofing-pick-notes">
+                                <summary className="proofing-pick-tag proofing-pick-notes__summary">
+                                  {pick.comments.length} {t.noteBadge}
+                                </summary>
+                                <ul className="proofing-pick-notes__list">
+                                  {pick.comments.map((c, idx) => (
+                                    <li key={idx}>
+                                      <strong>{c.author}:</strong> {c.text}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ))}
         </div>
       )}
     </div>
@@ -1181,6 +1439,7 @@ export default function ProofingView() {
     sessions: AdminProofSession[];
     webhookConfigured: boolean;
     guestUploadsEnabled?: boolean;
+    uploadSharedAlbums?: ImmichUploadableSharedAlbum[];
     siteUrl?: string | null;
   }>('/api/admin/proofing');
   const albumsLoad = useAdminFetch<{ albums: AlbumOption[] }>('/api/admin/albums');
@@ -1194,6 +1453,7 @@ export default function ProofingView() {
   const sessions = list.data?.sessions ?? null;
   const webhookConfigured = list.data?.webhookConfigured ?? true;
   const guestUploadsEnabled = list.data?.guestUploadsEnabled === true;
+  const uploadSharedAlbums = list.data?.uploadSharedAlbums ?? [];
   const siteUrl = list.data?.siteUrl ?? null;
   const load = list.reload;
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -1226,6 +1486,7 @@ export default function ProofingView() {
 
       <CreateForm
         albums={albums}
+        uploadSharedAlbums={uploadSharedAlbums}
         guestUploadsEnabled={guestUploadsEnabled}
         albumsError={albumsLoad.error}
         onRetryAlbums={albumsLoad.reload}
@@ -1254,6 +1515,7 @@ export default function ProofingView() {
             session={session}
             siteUrl={siteUrl}
             albums={albums}
+            uploadSharedAlbums={uploadSharedAlbums}
             guestUploadsEnabled={guestUploadsEnabled}
             expanded={expanded === session.id}
             onToggle={() => setExpanded((cur) => (cur === session.id ? null : session.id))}

@@ -48,9 +48,11 @@ export const GET = withAdmin(async () => {
         'x-api-key': config.immich.apiKey,
         Accept: 'application/json',
       },
+      signal: AbortSignal.timeout(config.immichTimeoutMs ?? 15_000),
     });
 
     if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
       return NextResponse.json({ error: `Immich API returned ${res.status}` }, { status: 502 });
     }
 

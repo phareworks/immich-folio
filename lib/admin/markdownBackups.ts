@@ -68,21 +68,32 @@ export async function snapshotMarkdownFile(
   await fs.copyFile(filePath, backupPath);
 }
 
-/** Keep the newest `maxBackups` save backups of one entry; deleted/pre-restore stay. */
+/**
+ * Keep the newest `maxBackups` save backups AND the newest `maxBackups`
+ * pre-restore snapshots of one entry (counted separately so saves never push
+ * out a restore undo snapshot); deleted snapshots stay untouched.
+ */
 export async function pruneMarkdownBackups(
   backupDir: string,
   filename: string,
   maxBackups = MAX_MARKDOWN_BACKUPS,
 ): Promise<void> {
   const targetFilename = filename.normalize('NFC');
-  const backups = (await fs.readdir(backupDir))
-    .filter((f) => {
-      const match = MARKDOWN_BACKUP_NAME.exec(f.normalize('NFC'));
-      return match !== null && `${match[1]}.md` === targetFilename && match[2] === undefined;
-    })
-    .sort();
-  for (const old of backups.slice(0, Math.max(0, backups.length - maxBackups))) {
-    await fs.unlink(path.join(backupDir, old)).catch(() => {});
+  const entries = await fs.readdir(backupDir);
+  const saveBackups: string[] = [];
+  const preRestoreBackups: string[] = [];
+
+  for (const f of entries) {
+    const match = MARKDOWN_BACKUP_NAME.exec(f.normalize('NFC'));
+    if (match === null || `${match[1]}.md` !== targetFilename) continue;
+    if (match[2] === undefined) saveBackups.push(f);
+    else if (match[2] === 'pre-restore') preRestoreBackups.push(f);
+  }
+
+  for (const group of [saveBackups.sort(), preRestoreBackups.sort()]) {
+    for (const old of group.slice(0, Math.max(0, group.length - maxBackups))) {
+      await fs.unlink(path.join(backupDir, old)).catch(() => {});
+    }
   }
 }
 

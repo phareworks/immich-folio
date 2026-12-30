@@ -176,4 +176,55 @@ describe('POST /api/analytics/track', () => {
     expect(body.trackingDisabled).toBe(true);
     expect(atomicWrite).not.toHaveBeenCalled();
   });
+
+  it('normalizes non-slash and Object.prototype path keys to "/" without corrupting counts', async () => {
+    for (const badPath of ['toString', 'constructor', '__proto__', 'valueOf', 'relative/path']) {
+      const res = await post({ path: badPath });
+      expect(res.status).toBe(200);
+      const data = savedData();
+      const [dateKey] = Object.keys(data.days);
+      expect(data.days[dateKey].pages).toEqual({ '/': 1 });
+      expect(typeof data.days[dateKey].pages['/']).toBe('number');
+    }
+  });
+
+  it('rejects chunked payloads exceeding 4 KiB with 413 without writing to disk', async () => {
+    const hugeChunk = new TextEncoder().encode(JSON.stringify({ path: '/' + 'x'.repeat(5000) }));
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(hugeChunk);
+        controller.close();
+      },
+    });
+    const res = await POST(
+      new Request('http://localhost/api/analytics/track', {
+        method: 'POST',
+        body: stream,
+        duplex: 'half',
+      } as RequestInit) as never,
+    );
+    expect(res.status).toBe(413);
+    expect(atomicWrite).not.toHaveBeenCalled();
+  });
+
+  it('prunes daily buckets beyond the 365-day retention window and writes compact JSON', async () => {
+    const days: Record<
+      string,
+      { pageviews: number; pages: Record<string, number>; devices: Record<string, number> }
+    > = {};
+    for (let i = 0; i < 370; i++) {
+      const d = new Date(Date.UTC(2024, 0, 1 + i)).toISOString().split('T')[0];
+      days[d] = { pageviews: 1, pages: { '/': 1 }, devices: { desktop: 1 } };
+    }
+    fixtureAnalytics = { summary: { totalViews: 370, lastUpdated: '' }, days };
+
+    const res = await post({ path: '/recent' });
+    expect(res.status).toBe(200);
+
+    const rawWritten = String(atomicWrite.mock.calls.at(-1)?.[1]);
+    expect(rawWritten).not.toContain('\n  ');
+    const data = JSON.parse(rawWritten);
+    expect(Object.keys(data.days).length).toBeLessThanOrEqual(365);
+    expect(data.days['2024-01-01']).toBeUndefined();
+  });
 });

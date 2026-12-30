@@ -14,6 +14,7 @@
  */
 
 import type { ProofSession } from './proofSessions';
+import { validateEgressUrl } from './egressGuard';
 
 const WEBHOOK_TIMEOUT_MS = 5000;
 
@@ -82,18 +83,28 @@ export async function notifySubmitted(
   const url = webhookUrl();
   if (!url) return;
 
+  const check = await validateEgressUrl(url, {
+    allowPrivateLan: process.env.ALLOW_PRIVATE_WEBHOOKS === 'true',
+  });
+  if (!check.ok) {
+    console.warn(`[Proofing] Webhook URL blocked (${check.reason}); selection is saved.`);
+    return;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WEBHOOK_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await fetch(check.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildWebhookPayload(session, albumName, siteUrl)),
+      redirect: 'error',
       signal: controller.signal,
     });
     if (!res.ok) {
       console.warn(`[Proofing] Webhook answered ${res.status}; the selection is saved regardless.`);
     }
+    await res.body?.cancel().catch(() => {});
   } catch (err) {
     console.warn(
       '[Proofing] Webhook failed; the selection is saved regardless:',

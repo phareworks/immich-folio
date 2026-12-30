@@ -20,6 +20,7 @@ vi.mock('@/lib/immich', () => ({
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: vi.fn(() => ({ success: true, resetAt: 0 })),
   getClientIp: vi.fn(() => '127.0.0.1'),
+  retryAfterSeconds: vi.fn(() => 60),
 }));
 
 import { POST } from '../route';

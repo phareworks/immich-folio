@@ -61,6 +61,10 @@ export interface PhotoItem {
   zoomHeight?: number;
   /** Label of the contributor album that supplied this asset in multi-album proofing. */
   contributor?: string;
+  /** ISO upload timestamp used for "new since last visit" sorting in proofing/collect sessions. */
+  uploadedAt?: string;
+  /** Local capture timestamp (ISO, no TZ conversion) for day grouping/sorting in collect sessions. */
+  takenAt?: string;
 }
 
 interface PhotoGridProps {

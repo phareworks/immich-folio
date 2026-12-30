@@ -50,7 +50,11 @@ export const PATCH = withAdmin(async (request: NextRequest, { params }: Context)
   }
   const existing = await getSessionById(id);
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  if (parsed.data.contributorAlbums?.some((c) => c.albumId === existing.albumId)) {
+  const effectiveMode = parsed.data.mode ?? existing.mode ?? 'proofing';
+  if (
+    effectiveMode !== 'collect' &&
+    parsed.data.contributorAlbums?.some((c) => c.albumId === existing.albumId)
+  ) {
     return NextResponse.json(
       { error: 'Contributor upload album must be separate from the primary album.' },
       { status: 400 },

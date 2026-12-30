@@ -394,6 +394,119 @@ describe('ProofUploadDrawer upload feedback', () => {
     expect(calls).toBe(2);
     expect(seenUploaderNames).toEqual(['Lisa & Tom', 'Lisa & Tom']);
   });
+
+  it('automatically retries transient iOS Load failed network drops and succeeds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let calls = 0;
+    const fetchMock = vi.fn().mockImplementation(() => {
+      calls += 1;
+      if (calls === 1) {
+        return Promise.reject(new TypeError('Load failed'));
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ ok: true, id: 'asset-ok', status: 'created' }), {
+          status: 201,
+        }),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    addFilesViaInput([makeFile('IMG_5252.jpeg')]);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(await screen.findByText('1 file uploaded')).toBeTruthy();
+    expect(calls).toBe(2);
+    vi.useRealTimers();
+  });
+
+  it('shows friendly message after exhausting transient network retries', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Load failed'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    addFilesViaInput([makeFile('IMG_5253.jpeg')]);
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    expect(await screen.findByText('Connection interrupted — tap retry')).toBeTruthy();
+    expect(screen.queryByText('Load failed')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    vi.useRealTimers();
+  });
+
+  it('renders duplicate hint and recent uploaded thumbnails, revoking object URLs on close', async () => {
+    const created: string[] = [];
+    const revoked: string[] = [];
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn((file: Blob) => {
+      const url = `blob:test/${(file as File).name}`;
+      created.push(url);
+      return url;
+    });
+    URL.revokeObjectURL = vi.fn((url: string) => {
+      revoked.push(url);
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ ok: true, id: 'asset-thumb', status: 'created' }), {
+          status: 201,
+        }),
+      ),
+    );
+
+    const onClose = vi.fn();
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={onClose}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText('Photos selected twice are detected and skipped automatically.'),
+    ).toBeTruthy();
+
+    addFilesViaInput([makeFile('lighthouse.jpg')]);
+    expect(await screen.findByText('Uploaded so far (1)')).toBeTruthy();
+    expect(screen.getByAltText('lighthouse.jpg').getAttribute('src')).toBe(
+      'blob:test/lighthouse.jpg',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done & refresh gallery' }));
+    expect(revoked).toEqual(created);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    URL.createObjectURL = origCreate;
+    URL.revokeObjectURL = origRevoke;
+  });
 });
 
 describe('ProofClusterWorkspace post-upload notice', () => {

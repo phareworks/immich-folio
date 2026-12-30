@@ -66,7 +66,7 @@ export function ProofSessionControls({
     };
   }, []);
 
-  if (!proofing?.session) return null;
+  if (!proofing?.session || proofing.session.mode === 'collect') return null;
   const { session, isFilterActive, setIsFilterActive, getSelectedTokens } = proofing;
   const selectedTokens = getSelectedTokens();
   const count = selectedTokens.length;
@@ -119,10 +119,11 @@ export function ProofSessionControls({
     // Trigger native streaming download without buffering the ZIP in memory.
     const link = document.createElement('a');
     link.href = downloadHref(scope);
+    link.download = '';
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
-    link.remove();
+    window.setTimeout(() => link.remove(), 1000);
 
     // Update `downloadsRemaining` from the server instead of decrementing optimistically.
     if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);

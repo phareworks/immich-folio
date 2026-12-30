@@ -84,6 +84,14 @@ function captureIso(asset: ImmichAsset): string {
   return asset.localDateTime || asset.exifInfo?.dateTimeOriginal || asset.fileCreatedAt || '';
 }
 
+/**
+ * Local capture timestamp (no timezone conversion) — the same source the
+ * stage/day clustering uses, so flat-view day groups match the stage days.
+ */
+export function proofCaptureIso(asset: ImmichAsset): string {
+  return captureIso(asset);
+}
+
 function parseTimestamp(asset: ImmichAsset): number | null {
   const raw = captureIso(asset);
   if (!raw) return null;
@@ -514,10 +522,8 @@ export function clusterProofAssets(
 /** Whether the proofing page should land on the Cluster Overview by default. */
 export function shouldDefaultToClusters(
   clusters: readonly Pick<ServerProofCluster | ClientProofCluster, 'id'>[],
-  totalAssets: number,
+  _totalAssets: number,
   mode: ProofClusteringMode = 'auto',
 ): boolean {
-  if (mode === 'off') return false;
-  if (mode === 'always') return clusters.length > 0;
-  return clusters.length >= 2 || totalAssets >= 80;
+  return mode === 'always' && clusters.length > 0;
 }

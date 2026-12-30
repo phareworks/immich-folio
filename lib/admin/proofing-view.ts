@@ -13,6 +13,7 @@ import {
   type ProofClusteringMode,
   type ProofComment,
   type ProofSession,
+  type ProofSessionMode,
   type ProofState,
 } from '@/lib/proofSessions';
 
@@ -26,6 +27,7 @@ export interface AdminContributorAlbum {
 export interface AdminProofSession {
   id: string;
   clientName: string;
+  mode: ProofSessionMode;
   albumId: string;
   /** Null when Immich no longer has the album (or cannot be reached). */
   albumName: string | null;
@@ -105,6 +107,7 @@ export function toAdminSession(
   return {
     id: session.id,
     clientName: session.clientName,
+    mode: session.mode ?? 'proofing',
     albumId: session.albumId,
     albumName: primaryAlbum?.albumName ?? null,
     albumAssetCount,

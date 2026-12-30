@@ -116,6 +116,7 @@ export const GET = withAdmin(async (request: NextRequest) => {
           Accept: 'application/json',
         },
         body: JSON.stringify(smartBody),
+        signal: AbortSignal.timeout(config.immichTimeoutMs ?? 15_000),
       });
       if (smartRes.ok) {
         const smartData = (await smartRes.json()) as ImmichSearchResult;
@@ -135,6 +136,7 @@ export const GET = withAdmin(async (request: NextRequest) => {
           nextCursor,
         });
       }
+      await smartRes.body?.cancel().catch(() => {});
       smartFallback = true;
     } catch {
       smartFallback = true;
@@ -182,8 +184,12 @@ export const GET = withAdmin(async (request: NextRequest) => {
             Accept: 'application/json',
           },
           body: JSON.stringify(body),
+          signal: AbortSignal.timeout(config.immichTimeoutMs ?? 15_000),
         });
-        if (!res.ok) throw new ImmichStatusError(res.status);
+        if (!res.ok) {
+          await res.body?.cancel().catch(() => {});
+          throw new ImmichStatusError(res.status);
+        }
         return (await res.json()) as ImmichSearchResult;
       }),
     );

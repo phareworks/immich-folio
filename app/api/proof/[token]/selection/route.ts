@@ -7,8 +7,9 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { isCrossOriginWrite } from '@/lib/originCheck';
 import { decodeSelection, proofError, resolveProofAccess } from '@/lib/proofAccess';
-import { MAX_SELECTION, ProofError, saveSelection } from '@/lib/proofSessions';
+import { isCollaborative, MAX_SELECTION, ProofError, saveSelection } from '@/lib/proofSessions';
 import { readJsonCapped } from '@/lib/requestBody';
 
 export const dynamic = 'force-dynamic';
@@ -23,9 +24,19 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
+  if (isCrossOriginWrite(request)) {
+    return proofError(403, 'Cross-origin request');
+  }
   const { token } = await params;
   const access = await resolveProofAccess(request, token, 'proof-save', SELECTION_RPM);
   if ('error' in access) return access.error;
+
+  if (access.session.mode === 'collect') {
+    return proofError(403, 'Not available for collection links');
+  }
+  if (isCollaborative(access.session)) {
+    return proofError(403, 'Collaborative sessions use per-asset voting');
+  }
 
   const body = (await readJsonCapped(request, MAX_BODY_BYTES)) as { assets?: unknown } | null;
   const assets = body?.assets;

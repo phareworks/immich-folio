@@ -17,21 +17,30 @@ export const GET = withAdmin(async () => {
       data = { summary: { totalViews: 0, lastUpdated: new Date().toISOString() }, days: {} };
     }
 
-    // Compute top pages across all days
-    const topPagesMap: Record<string, number> = {};
+    // Compute top pages across all days using a Map so prototype keys like
+    // `toString` or `constructor` in legacy files cannot corrupt aggregation.
+    const topPagesMap = new Map<string, number>();
     let desktopCount = 0;
     let mobileCount = 0;
 
-    Object.values(data.days || {}).forEach((day: any) => {
-      Object.entries(day.pages || {}).forEach(([p, count]: [string, any]) => {
-        topPagesMap[p] = (topPagesMap[p] || 0) + count;
-      });
-      desktopCount += day.devices?.desktop || 0;
-      mobileCount += day.devices?.mobile || 0;
-    });
+    for (const day of Object.values((data.days || {}) as Record<string, unknown>)) {
+      if (!day || typeof day !== 'object') continue;
+      const d = day as { pages?: Record<string, unknown>; devices?: Record<string, unknown> };
+      for (const [p, count] of Object.entries(d.pages || {})) {
+        if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
+          topPagesMap.set(p, (topPagesMap.get(p) ?? 0) + count);
+        }
+      }
+      if (typeof d.devices?.desktop === 'number' && Number.isFinite(d.devices.desktop)) {
+        desktopCount += d.devices.desktop;
+      }
+      if (typeof d.devices?.mobile === 'number' && Number.isFinite(d.devices.mobile)) {
+        mobileCount += d.devices.mobile;
+      }
+    }
 
-    const topPages = Object.entries(topPagesMap)
-      .map(([path, count]) => ({ path, count }))
+    const topPages = Array.from(topPagesMap.entries())
+      .map(([p, count]) => ({ path: p, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 10);
 
@@ -45,10 +54,8 @@ export const GET = withAdmin(async () => {
         mobile: mobileCount,
       },
     });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || 'Failed to fetch analytics' },
-      { status: 500 },
-    );
+  } catch (err) {
+    console.error('[Analytics] Failed to fetch analytics:', err);
+    return NextResponse.json({ error: 'Failed to fetch analytics' }, { status: 500 });
   }
 });

@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { Readable } from 'node:stream';
-import archiver from 'archiver';
+import { ZipArchive, type Archiver } from 'archiver';
 import { immich, type ImmichAsset } from '@/lib/immich';
 import { contentDisposition, editedDownloadName, safeDownloadName } from '@/lib/downloadName';
 import { getClientIp } from '@/lib/rate-limit';
@@ -18,6 +18,48 @@ import { getConfigOrNull } from '@/lib/config';
 import { accentForMode, resolveTheme } from '@/lib/config/theme';
 import { env } from '@/lib/env';
 import { scrubLocationStream } from '@/lib/locationScrub';
+import { parseContentRange, planPlayback } from '@/lib/videoPlayback';
+
+async function archiveVideoHasTimedGpsTrack(assetId: string): Promise<string | null> {
+  if (typeof immich.streamOriginalRange !== 'function') return null;
+  try {
+    const plan = await planPlayback(async (start, end) => {
+      const res = await immich.streamOriginalRange(assetId, `bytes=${start}-${end}`);
+      if (!res) return null;
+      const range = parseContentRange(res.contentRange);
+      if (res.status !== 206 || !range || range.start !== start || range.total <= 0) {
+        await res.stream.cancel().catch(() => {});
+        return null;
+      }
+      const reader = res.stream.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      const wanted = end - start + 1;
+      try {
+        while (total < wanted) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          total += value.length;
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+      const bytes = new Uint8Array(Math.min(total, wanted));
+      let off = 0;
+      for (const c of chunks) {
+        if (off >= bytes.length) break;
+        bytes.set(c.subarray(0, bytes.length - off), off);
+        off += c.length;
+      }
+      return { bytes, total: range.total };
+    });
+    if (!plan.ok && /timed GPS metadata track/i.test(plan.reason)) return plan.reason;
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /** Escape a value interpolated into the refusal page. */
 function escapeHtml(value: string): string {
@@ -284,7 +326,7 @@ export function entryDate(asset: ImmichAsset): Date | undefined {
  * hold its socket out of undici's pool until GC finalises it (#635).
  */
 function appendEntry(
-  archive: archiver.Archiver,
+  archive: Archiver,
   source: Readable,
   name: string,
   date?: Date,
@@ -331,6 +373,9 @@ function appendEntry(
  */
 export const MAX_CONCURRENT_ARCHIVES = 2;
 
+/** Total concurrent archive streams allowed across all client IPs. */
+export const MAX_CONCURRENT_ARCHIVES_GLOBAL = 6;
+
 /** `Retry-After` for a refusal at the concurrency cap. */
 const ARCHIVE_SLOT_RETRY_AFTER = 30;
 
@@ -347,30 +392,51 @@ const ARCHIVE_SLOT_RETRY_AFTER = 30;
  */
 export const ARCHIVE_STALL_TIMEOUT_MS = 60_000;
 
-/** Open archives per client IP. An entry is removed when it drops to 0. */
-const inFlight = new Map<string, number>();
+/** Hard maximum wall-clock duration for a single archive stream (15 min). */
+export const ARCHIVE_MAX_DURATION_MS = 15 * 60_000;
+
+const ARCHIVE_SLOTS_KEY = Symbol.for('immich-folio.archive-slots.v1');
+
+interface ArchiveSlotState {
+  activeGlobal: number;
+  byIp: Map<string, number>;
+}
+
+function getArchiveSlotState(): ArchiveSlotState {
+  // Share slots via globalThis so separately bundled Next.js route handlers
+  // (`/api/download/[album]/archive` and `/api/proof/[token]/archive`) enforce
+  // one combined pool.
+  const g = globalThis as unknown as Record<symbol, ArchiveSlotState | undefined>;
+  g[ARCHIVE_SLOTS_KEY] ??= { activeGlobal: 0, byIp: new Map() };
+  return g[ARCHIVE_SLOTS_KEY]!;
+}
 
 /**
  * Take one of the client's archive slots. Returns the release function (safe
- * to call more than once), or `null` when the client is at the cap.
+ * to call more than once), or `null` when the client or global cap is reached.
  */
 function acquireArchiveSlot(ip: string): (() => void) | null {
-  const current = inFlight.get(ip) ?? 0;
-  if (current >= MAX_CONCURRENT_ARCHIVES) return null;
-  inFlight.set(ip, current + 1);
+  const state = getArchiveSlotState();
+  const current = state.byIp.get(ip) ?? 0;
+  if (current >= MAX_CONCURRENT_ARCHIVES || state.activeGlobal >= MAX_CONCURRENT_ARCHIVES_GLOBAL) {
+    return null;
+  }
+  state.activeGlobal += 1;
+  state.byIp.set(ip, current + 1);
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    const remaining = (inFlight.get(ip) ?? 1) - 1;
-    if (remaining > 0) inFlight.set(ip, remaining);
-    else inFlight.delete(ip);
+    state.activeGlobal = Math.max(0, state.activeGlobal - 1);
+    const remaining = (state.byIp.get(ip) ?? 1) - 1;
+    if (remaining > 0) state.byIp.set(ip, remaining);
+    else state.byIp.delete(ip);
   };
 }
 
 /** Test seam: archives currently holding a slot for `ip`. */
 export function __archivesInFlight(ip: string): number {
-  return inFlight.get(ip) ?? 0;
+  return getArchiveSlotState().byIp.get(ip) ?? 0;
 }
 
 export type ArchiveStreamer = (albumName: string, assets: ImmichAsset[]) => Response;
@@ -424,7 +490,7 @@ export function streamArchive(
   assets: ImmichAsset[],
   onDone: () => void = () => {},
 ): NextResponse {
-  const archive = archiver('zip', { store: true });
+  const archive = new ZipArchive({ store: true });
   archive.on('error', (err) => {
     // A visitor cancelling the download is not a failure worth a log line.
     if (err.name === 'AbortError') return;
@@ -493,6 +559,7 @@ export function streamArchive(
 
   // Fill the archive in the background: the response has to go out first so the
   // browser starts reading, and each originals fetch is awaited in turn.
+  const startedAt = Date.now();
   void (async () => {
     try {
       const used = new Set<string>();
@@ -502,6 +569,23 @@ export function streamArchive(
       for (const asset of assets) {
         // The visitor left (or the archive failed): stop pulling originals.
         if (archive.destroyed) break;
+        if (Date.now() - startedAt > ARCHIVE_MAX_DURATION_MS) {
+          console.warn(
+            `[Download] Archive closed: exceeded max duration (${ARCHIVE_MAX_DURATION_MS / 1000}s)`,
+          );
+          archive.destroy();
+          break;
+        }
+        if (asset.type === 'VIDEO') {
+          const timedReason = await archiveVideoHasTimedGpsTrack(asset.id);
+          if (timedReason) {
+            dropped++;
+            console.warn(
+              `[Download] Left video ${asset.id} out of the archive "${albumName}": ${timedReason}.`,
+            );
+            continue;
+          }
+        }
         // Edited in Immich: the edit, not the unedited camera file (#831).
         const edited = asset.isEdited === true;
         const result = await immich.streamAsset(asset.id, 'original', edited);
@@ -583,6 +667,9 @@ export function streamArchive(
       // archive to the next one.
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
+      // Disable reverse-proxy response buffering so chunked ZIPs stream straight
+      // to the client instead of piling up in nginx proxy buffers / temp files.
+      'X-Accel-Buffering': 'no',
     },
   });
 }

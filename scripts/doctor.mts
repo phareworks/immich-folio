@@ -55,6 +55,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  checkAdminProxyAuth,
   checkAlbumIds,
   checkAlbumsShared,
   checkAuthSecret,
@@ -382,7 +383,7 @@ export function reportWritable(unwritable: UnwritablePath[], uid: number | null)
       'Checked as the user running this command, not as the user the app runs as. The paths ' +
       `belong to uid ${owners}, which can write them; the Docker image runs the app as uid 1001. ` +
       `This only matters if the app itself runs as uid ${uid}. To check as the app: ` +
-      `docker compose exec folio npm run doctor. Paths: ${labels}`,
+      `docker compose exec -u nextjs lightbox npm run doctor. Paths: ${labels}`,
   };
 }
 
@@ -544,6 +545,11 @@ export async function gatherFindings(cwd: string, env: EnvLike): Promise<CliFind
 
   findings.push(checkAuthSecret(credentials.authSecret || undefined));
   findings.push(reportProxyHops(env));
+
+  const hopsRaw = env.TRUSTED_PROXY_HOPS;
+  const hops = hopsRaw && !isNaN(parseInt(hopsRaw, 10)) ? Math.max(0, parseInt(hopsRaw, 10)) : 0;
+  const adminProxyAuth = checkAdminProxyAuth(env.ADMIN_AUTH_HEADER, hops);
+  if (adminProxyAuth) findings.push(adminProxyAuth);
 
   // ── The YAML, read tolerantly ───────────────────────────────────────
   let yamlLoad: ((input: string) => unknown) | null = null;

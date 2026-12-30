@@ -30,6 +30,28 @@ const DEFAULT_STALE_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
  * an older shape.
  */
 const STORE_KEY = Symbol.for('immich-folio.immich-cache.v2');
+const PUBLISHED_EPOCH_KEY = Symbol.for('immich-folio.published-assets-epoch.v1');
+
+/**
+ * Process-wide monotonic counter bumped whenever Immich album caches are
+ * invalidated (e.g. from `/api/webhook` or `/api/admin/reload`). Kept on
+ * globalThis next to the Immich cache so every Next.js route bundle's
+ * `publishedAssets` set sees the invalidation immediately.
+ */
+export function getPublishedAssetsEpoch(): number {
+  const holder = globalThis as unknown as Record<symbol, number | undefined>;
+  return holder[PUBLISHED_EPOCH_KEY] ?? 0;
+}
+
+export function bumpPublishedAssetsEpoch(): void {
+  const holder = globalThis as unknown as Record<symbol, number | undefined>;
+  holder[PUBLISHED_EPOCH_KEY] = (holder[PUBLISHED_EPOCH_KEY] ?? 0) + 1;
+}
+
+export function resetPublishedAssetsEpochForTest(): void {
+  const holder = globalThis as unknown as Record<symbol, number | undefined>;
+  holder[PUBLISHED_EPOCH_KEY] = 0;
+}
 
 function sharedStore(): Map<string, CacheEntry<unknown>> {
   const holder = globalThis as unknown as Record<symbol, Map<string, CacheEntry<unknown>>>;

@@ -19,6 +19,7 @@ For the quick path (clone, `npm run dev`, open `/install`) see the
 - [Config Doctor](#config-doctor)
 - [Behaviour when Immich is Unreachable](#behaviour-when-immich-is-unreachable)
 - [Reverse Proxy](#reverse-proxy)
+- [Reverse-Proxy Admin Authentication](#reverse-proxy-admin-authentication)
 - [CDN Mode](#cdn-mode)
 - [Persistent Image Cache](#persistent-image-cache)
 - [Demo Mode](#demo-mode)
@@ -121,6 +122,7 @@ RATE_LIMIT_RPM=1500                    # requests/min/IP for images, default: 15
 AUTH_SECRET=long-random-string        # required in production
 TRUSTED_PROXY_HOPS=1                   # reverse proxies in front, default: 0
 ADMIN_PASSWORD=your-secure-password   # enables /admin panel
+ADMIN_AUTH_HEADER=Remote-User          # optional: trust reverse-proxy auth header for /admin (requires TRUSTED_PROXY_HOPS >= 1)
 WEBHOOK_SECRET=long-random-string     # enables POST /api/webhook cache invalidation
 CDN_URL=https://cdn.example.com       # serve photos and videos through a pull CDN
 CARTO_API_KEY=your-carto-api-key      # optional API key for CARTO map tiles (overrides settings.yaml)
@@ -147,7 +149,7 @@ services:
     container_name: immich-folio
     restart: unless-stopped
     ports:
-      - '7211:7211'
+      - '127.0.0.1:7211:7211'
     env_file:
       - path: .env.local
         required: false
@@ -194,7 +196,7 @@ docker compose up -d --build
 docker run -d \
   --name immich-folio \
   --restart unless-stopped \
-  -p 7211:7211 \
+  -p 127.0.0.1:7211:7211 \
   -v ./content:/app/content \
   ghcr.io/phareworks/immich-folio:latest
 ```
@@ -319,6 +321,91 @@ and Traefik send it on their own; nginx needs the
 Opening the app over plain HTTP, e.g. `http://server:7211` on a home network,
 works too: the cookies are then set without `Secure`, since a browser would
 discard them otherwise.
+
+Serve Immich Folio from the root of a domain or subdomain (such as
+`photos.example.com`), not from a subpath like `example.com/gallery`. Like
+Immich itself, Folio assumes `/` throughout — Next.js bakes `basePath` into
+client bundles at build time (so prebuilt Docker images cannot use it), and
+routing, `fetch()` calls, cookies, CDN URLs, and `robots.txt` do not support
+subpath prefixes.
+
+## Reverse-Proxy Admin Authentication
+
+If you already protect `/admin` behind a reverse proxy, SSO portal, or identity
+proxy, you can skip `ADMIN_PASSWORD` and tell Immich Folio to trust the identity
+header set by your proxy:
+
+```env
+TRUSTED_PROXY_HOPS=1
+ADMIN_AUTH_HEADER=Remote-User
+```
+
+When `ADMIN_AUTH_HEADER` is a valid identity header name (letters, digits, and
+hyphens) **and** `TRUSTED_PROXY_HOPS >= 1`, any request carrying a non-empty
+value in that header is treated as an authenticated admin. You can also combine
+it with `ADMIN_PASSWORD` if you want password login as a fallback when the
+header is absent.
+
+> [!IMPORTANT]
+> **Security requirements (fail closed):**
+>
+> - **Set `TRUSTED_PROXY_HOPS >= 1`.** When `TRUSTED_PROXY_HOPS=0` (default),
+>   `ADMIN_AUTH_HEADER` is ignored and a security warning is logged so direct
+>   clients cannot spoof the header.
+> - **Strip client-supplied headers.** Your reverse proxy MUST overwrite or
+>   remove any incoming copy of the configured header before forwarding the
+>   request, and Immich Folio must only be reachable through that proxy.
+>   Set `X-Forwarded-Host` and `X-Forwarded-Proto` to the public host and scheme
+>   so Folio can verify the origin of admin writes.
+> - **Restrict who receives the header.** Configure an admin allowlist at the
+>   proxy. Without one, everyone who receives the header gets admin access.
+>   For example, this can include every member of a Tailscale tailnet.
+> - **Do not expose `/api/admin/*` unauthenticated.** Protect `/admin` **and**
+>   `/api/admin/*` with your proxy's authentication rule; otherwise callers
+>   without the header are rejected with `401`, and if your proxy injects the
+>   header on public routes too, every visitor would gain admin access.
+
+Common header names (all work identically — nothing provider-specific is
+hardcoded):
+
+| Proxy / Auth layer        | Example `ADMIN_AUTH_HEADER`                |
+| ------------------------- | ------------------------------------------ |
+| Authelia / Authentik      | `Remote-User`                              |
+| Nginx `auth_basic` / LDAP | `X-Auth-User` (set via `proxy_set_header`) |
+| Traefik `forwardAuth`     | `Remote-User` or `X-Forwarded-User`        |
+| Tailscale Serve           | `Tailscale-User-Login`                     |
+| Cloudflare Access         | `Cf-Access-Authenticated-User-Email`       |
+
+Example Nginx snippet (`auth_request` / `auth_basic`):
+
+```nginx
+location ~ ^/(admin|api/admin)(/|$) {
+    auth_basic "Admin";
+    auth_basic_user_file /etc/nginx/.htpasswd;
+
+    proxy_pass http://127.0.0.1:7211;
+    proxy_set_header Host              $http_host;
+    proxy_set_header X-Forwarded-Host  $http_host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Auth-User       $remote_user;
+}
+
+location / {
+    proxy_pass http://127.0.0.1:7211;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Auth-User       "";
+}
+```
+
+The `location /` block strips the identity header on public pages. With
+proxy-only authentication, this also disables draft previews, `?fresh=1`, and
+diagnostic banners on those pages. To use those features, forward the header
+on public pages only for authenticated users on your admin allowlist.
 
 ## CDN Mode
 

@@ -6,29 +6,35 @@ import {
   normalizeApiBase,
   resolveInstallConnection,
   validateSetupToken,
+  withInstallLock,
 } from '@/lib/install';
 import { invalidateConfigCache } from '@/lib/config';
 import { DEFAULT_PRESET } from '@/lib/config/theme';
 import { PRESET_IDS } from '@/lib/config/presets';
 import { immich } from '@/lib/immich';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
+import { readJsonBodyCapped } from '@/lib/requestBody';
+import { checkWriteOrigin } from '@/lib/originCheck';
+import { validateEgressUrl } from '@/lib/egressGuard';
 
 /** Install submissions per minute per IP — only live before install. */
 const INSTALL_RPM = 10;
+
+const MAX_INSTALL_BODY_BYTES = 64 * 1024;
+const MIN_ADMIN_PASSWORD_LENGTH = 8;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** POST: run the install wizard's final step — verify, then write config. */
 export async function POST(request: NextRequest) {
+  const csrfDenied = checkWriteOrigin(request);
+  if (csrfDenied) return csrfDenied;
+
   if (isInstalled()) {
     return NextResponse.json({ error: 'Setup is already complete' }, { status: 403 });
   }
 
-  const token = request.nextUrl.searchParams.get('token') ?? request.headers.get('x-setup-token');
-  if (!validateSetupToken(token)) {
-    return NextResponse.json({ error: 'Invalid or missing setup token' }, { status: 403 });
-  }
-
+  // Rate limit before validating the setup token so token guesses are throttled.
   const ip = getClientIp(request);
   const rl = checkRateLimit(`install:${ip}`, INSTALL_RPM);
   if (!rl.success) {
@@ -41,7 +47,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = await request.json().catch(() => null);
+  const token = request.nextUrl.searchParams.get('token') ?? request.headers.get('x-setup-token');
+  if (!validateSetupToken(token)) {
+    return NextResponse.json({ error: 'Invalid or missing setup token' }, { status: 403 });
+  }
+
+  const parsed = await readJsonBodyCapped(request, MAX_INSTALL_BODY_BYTES);
+  if (!parsed.ok) {
+    return parsed.reason === 'too-large'
+      ? NextResponse.json({ error: 'Payload too large' }, { status: 413 })
+      : NextResponse.json({ error: 'Missing request body' }, { status: 400 });
+  }
+  const body =
+    parsed.data && typeof parsed.data === 'object'
+      ? (parsed.data as Record<string, unknown>)
+      : null;
   if (!body) {
     return NextResponse.json({ error: 'Missing request body' }, { status: 400 });
   }
@@ -59,8 +79,13 @@ export async function POST(request: NextRequest) {
   if (!apiBase) {
     return NextResponse.json({ error: 'Invalid Immich URL' }, { status: 400 });
   }
+  const egress = await validateEgressUrl(apiBase, { allowPrivateLan: true });
+  if (!egress.ok) {
+    return NextResponse.json({ error: 'Immich URL target is not allowed' }, { status: 400 });
+  }
 
-  const theme = PRESET_IDS.includes(body.theme) ? body.theme : DEFAULT_PRESET;
+  const theme =
+    typeof body.theme === 'string' && PRESET_IDS.includes(body.theme) ? body.theme : DEFAULT_PRESET;
 
   // Album selection is optional: an empty gallery is a valid install.
   const rawAlbums: unknown[] = Array.isArray(body.albums) ? (body.albums as unknown[]) : [];
@@ -71,6 +96,12 @@ export async function POST(request: NextRequest) {
   let adminPassword = '';
   if (typeof body.adminPassword === 'string' && body.adminPassword.length > 0) {
     adminPassword = body.adminPassword;
+    if (adminPassword.trim().length < MIN_ADMIN_PASSWORD_LENGTH) {
+      return NextResponse.json(
+        { error: `Admin password must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters` },
+        { status: 400 },
+      );
+    }
     if (adminPassword.length > 1024) {
       return NextResponse.json({ error: 'Admin password is too long' }, { status: 400 });
     }
@@ -81,14 +112,17 @@ export async function POST(request: NextRequest) {
   try {
     const res = await fetch(`${apiBase}/server/ping`, {
       headers: { 'x-api-key': apiKey, Accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
       return NextResponse.json(
         { error: `Immich rejected the connection (HTTP ${res.status})` },
         { status: 502 },
       );
     }
+    await res.body?.cancel().catch(() => {});
   } catch {
     return NextResponse.json({ error: 'Could not reach Immich at this URL' }, { status: 502 });
   }
@@ -98,33 +132,41 @@ export async function POST(request: NextRequest) {
   // opens with a photograph and one that opens with a list of names (#518).
   const hero = albums.length ? await fetchAlbumCovers(apiBase, apiKey, albums) : [];
 
-  try {
-    const { galleryWritten, settingsWritten } = await completeInstall({
-      hero,
-      apiUrl,
-      apiKey: submittedApiKey || undefined,
-      siteTitle: typeof body.siteTitle === 'string' ? body.siteTitle : undefined,
-      siteSubtitle: typeof body.siteSubtitle === 'string' ? body.siteSubtitle : undefined,
-      theme,
-      albums,
-      adminPassword,
-    });
+  return withInstallLock(async () => {
+    // Re-check inside the install mutex so two parallel submissions cannot
+    // race and overwrite install.json / config files after the first finishes.
+    if (isInstalled()) {
+      return NextResponse.json({ error: 'Setup is already complete' }, { status: 403 });
+    }
 
-    // The wizard wrote new YAML; the running process must not keep serving
-    // setup mode. The install.json mtime cache is dropped inside completeInstall.
-    invalidateConfigCache();
-    immich.invalidateAll();
-    revalidatePath('/', 'layout');
+    try {
+      const { galleryWritten, settingsWritten } = await completeInstall({
+        hero,
+        apiUrl,
+        apiKey: submittedApiKey || undefined,
+        siteTitle: typeof body.siteTitle === 'string' ? body.siteTitle : undefined,
+        siteSubtitle: typeof body.siteSubtitle === 'string' ? body.siteSubtitle : undefined,
+        theme,
+        albums,
+        adminPassword,
+      });
 
-    // completeInstall never overwrites a gallery.yaml or settings.yaml that
-    // was already there (#627) — worth telling the operator when that's what
-    // just happened, since it means the wizard they walked through did less
-    // than it looked like.
-    return NextResponse.json({ success: true, galleryWritten, settingsWritten });
-  } catch (err) {
-    console.error('[Install] Failed to write configuration files:', err);
-    return NextResponse.json({ error: 'Failed to write configuration files' }, { status: 500 });
-  }
+      // The wizard wrote new YAML; the running process must not keep serving
+      // setup mode. The install.json mtime cache is dropped inside completeInstall.
+      invalidateConfigCache();
+      immich.invalidateAll();
+      revalidatePath('/', 'layout');
+
+      // completeInstall never overwrites a gallery.yaml or settings.yaml that
+      // was already there (#627) — worth telling the operator when that's what
+      // just happened, since it means the wizard they walked through did less
+      // than it looked like.
+      return NextResponse.json({ success: true, galleryWritten, settingsWritten });
+    } catch (err) {
+      console.error('[Install] Failed to write configuration files:', err);
+      return NextResponse.json({ error: 'Failed to write configuration files' }, { status: 500 });
+    }
+  });
 }
 
 /** How many covers the home page carousel is seeded with. */
@@ -145,9 +187,13 @@ async function fetchAlbumCovers(
   try {
     const res = await fetch(`${apiBase}/albums`, {
       headers: { 'x-api-key': apiKey, Accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return [];
+    }
 
     const all = (await res.json()) as Array<{ id: string; albumThumbnailAssetId: string | null }>;
     const covers = new Map(all.map((a) => [a.id, a.albumThumbnailAssetId]));

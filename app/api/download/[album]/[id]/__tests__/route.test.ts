@@ -33,6 +33,7 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/lib/auth', () => ({
   siteLockResponse: vi.fn(() => null),
   isAlbumReachable: vi.fn(() => true),
+  isAlbumDownloadReachable: vi.fn(() => true),
 }));
 vi.mock('next/headers', () => ({
   cookies: vi.fn(() => Promise.resolve({ get: () => undefined })),

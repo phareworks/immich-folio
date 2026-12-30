@@ -68,11 +68,13 @@ export function editMarker(asset: Omit<ImageRef, 'id'>): string | null {
 export function imageUrl(
   asset: string | ImageRef,
   size: 'thumbnail' | 'preview' | 'original' = 'preview',
+  options?: { private?: boolean },
 ): string {
   const ref = typeof asset === 'string' ? { id: asset } : asset;
   const marker = editMarker(ref);
   const edit = marker ? `&e=${marker}` : '';
-  return `${cdnBase()}/api/image/${encodeAssetId(ref.id)}?size=${size}${edit}${cacheBuster}`;
+  const base = options?.private ? '' : cdnBase();
+  return `${base}/api/image/${encodeAssetId(ref.id)}?size=${size}${edit}${cacheBuster}`;
 }
 
 /**
@@ -93,8 +95,9 @@ export function exifUrl(assetId: string): string {
  */
 const VIDEO_REVISION = '2';
 
-export function videoUrl(assetId: string): string {
-  return `${cdnBase()}/api/video/${encodeAssetId(assetId)}?r=${VIDEO_REVISION}${cacheBuster}`;
+export function videoUrl(assetId: string, options?: { private?: boolean }): string {
+  const base = options?.private ? '' : cdnBase();
+  return `${base}/api/video/${encodeAssetId(assetId)}?r=${VIDEO_REVISION}${cacheBuster}`;
 }
 
 /**

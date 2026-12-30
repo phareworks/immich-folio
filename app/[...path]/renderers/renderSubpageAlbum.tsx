@@ -30,8 +30,10 @@ export async function renderSubpageAlbum(
     album.assets,
     config.exif.onHover && config.exif.camera,
     config.exif.caption,
-    ctx.downloadAlbumFor(album.id),
+    ctx.downloadAlbumFor(album.id, subpageData?.subpage),
     ctx.zoomAlbumFor(album.id, subpageData?.subpage),
+    undefined,
+    Boolean(subpageData?.subpage.password || config.albumSettings[album.id]?.password),
   );
 
   // Neighbours come from the subpage list the visitor just came through, in
@@ -59,7 +61,7 @@ export async function renderSubpageAlbum(
       proofing={ctx.proofingFor(subpageData?.subpage)}
       allowMailto={config.proofing.allowMailto}
       encodedMailto={ctx.encodedMailto}
-      downloadArchiveUrl={ctx.downloadArchiveUrlFor(album.id)}
+      downloadArchiveUrl={ctx.downloadArchiveUrlFor(album.id, subpageData?.subpage)}
       siteUrl={config.siteUrl}
       {...heroData}
     />

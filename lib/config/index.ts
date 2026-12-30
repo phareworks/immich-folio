@@ -8,7 +8,12 @@ import { getInstallCredentials, installFilePath } from '../install';
 import { loadYaml, clearYamlCache, validateUuid } from './parser';
 import { resolveTheme, isAlbumCardStyle, VALID_LAYOUTS, DEFAULT_PRESET } from './theme';
 import { ALBUM_SORT_MODES, isAlbumSortMode } from '../albumSort';
-import { LOCATION_PRECISIONS, isLocationPrecision, type LocationPrecision } from '../mapPrecision';
+import {
+  LOCATION_PRECISIONS,
+  isLocationPrecision,
+  strictestPrecision,
+  type LocationPrecision,
+} from '../mapPrecision';
 import {
   slugify,
   albumSlug,
@@ -98,13 +103,23 @@ interface RawGridOverrides {
  * this already (buildCoverGridVars); this is the same treatment for the photo
  * grid it was missing from.
  */
+/** Safe CSS aspect-ratio grammar (e.g. `1`, `4/3`, `3 / 2`, `1.5`, `auto`). */
+const ASPECT_RATIO_RE = /^(?:auto|\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)$/;
+
+function sanitizeAspectRatio(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return ASPECT_RATIO_RE.test(trimmed) ? trimmed : undefined;
+}
+
 function parseGridOverrides(raw: RawGridOverrides): Partial<GridConfig> {
+  const aspectRatio = raw.aspectRatio != null ? sanitizeAspectRatio(raw.aspectRatio) : undefined;
   return {
     ...(raw.columns != null
       ? { columns: clamp(raw.columns, PHOTO_GRID_COLUMNS_MIN, PHOTO_GRID_COLUMNS_MAX) }
       : {}),
     ...(raw.gap != null ? { gap: clamp(raw.gap, 0, PHOTO_GRID_GAP_MAX) } : {}),
-    ...(raw.aspectRatio != null ? { aspectRatio: raw.aspectRatio } : {}),
+    ...(aspectRatio ? { aspectRatio } : {}),
     ...(raw.layout != null
       ? {
           layout: (VALID_LAYOUTS.includes(raw.layout)
@@ -291,6 +306,12 @@ export interface GalleryDerivation {
 export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
   const albumSettings: Record<string, AlbumSettings> = {};
   const ensure = (id: string): AlbumSettings => (albumSettings[id] ??= {});
+  const mergeLocationPrecision = (id: string, level: LocationPrecision) => {
+    const settings = ensure(id);
+    settings.locationPrecision = settings.locationPrecision
+      ? strictestPrecision([settings.locationPrecision, level])
+      : level;
+  };
 
   /** Returns null for an entry whose album ID is not a UUID; callers drop it. */
   function processAlbumEntry(
@@ -299,19 +320,21 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
     inheritedLocation?: LocationPrecision,
     subpageZoomSink?: Record<string, boolean>,
     isStandalone = false,
+    subpageDownloadSink?: Record<string, boolean>,
+    recordLocation = true,
   ): string | null {
     if (typeof entry === 'string') {
       const validatedUuid = validateUuid(entry, context);
-      if (validatedUuid && inheritedLocation) {
-        ensure(validatedUuid).locationPrecision = inheritedLocation;
+      if (validatedUuid && recordLocation && inheritedLocation) {
+        mergeLocationPrecision(validatedUuid, inheritedLocation);
       }
       return validatedUuid;
     }
     const [uuid, value] = Object.entries(entry)[0];
     const validatedUuid = validateUuid(uuid, context);
     if (!validatedUuid) return null;
-    // The subpage's setting applies unless the album states its own below.
-    if (inheritedLocation) ensure(validatedUuid).locationPrecision = inheritedLocation;
+
+    let explicitLocation: LocationPrecision | undefined;
 
     if (typeof value === 'string') {
       ensure(validatedUuid).name = value;
@@ -385,10 +408,20 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
         ensure(validatedUuid).coverPosition = pos;
       }
 
-      // Opt-in per album, never global: a public portfolio must not start
-      // handing out full-resolution originals because one client gallery
-      // needed to (#475).
-      if (value.download === true) ensure(validatedUuid).download = true;
+      // Opt-in per album and per route, never global: a download flag on a
+      // password-protected or disabled subpage must not enable downloads on a
+      // public route listing the same album (#475).
+      if (value.download === true) {
+        if (subpageDownloadSink) {
+          subpageDownloadSink[validatedUuid] = true;
+        } else if (isStandalone) {
+          const settings = ensure(validatedUuid);
+          settings.download = true;
+          settings.standaloneDownload = true;
+        } else {
+          ensure(validatedUuid).download = true;
+        }
+      }
       // Both values mean something: `false` switches zoom off here even where
       // the subpage or the site has it on (#467). Anything else is ignored.
       // Written to the route this entry is on. Listed twice on one route (two
@@ -414,8 +447,15 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
           ensure(validatedUuid).slug = custom;
         }
       }
-      const location = parseLocation(value.location, `${context}: album ${validatedUuid} location`);
-      if (location) ensure(validatedUuid).locationPrecision = location;
+      explicitLocation = parseLocation(
+        value.location,
+        `${context}: album ${validatedUuid} location`,
+      );
+    }
+
+    const effectiveLocation = explicitLocation ?? inheritedLocation;
+    if (recordLocation && effectiveLocation) {
+      mergeLocationPrecision(validatedUuid, effectiveLocation);
     }
     return validatedUuid;
   }
@@ -427,10 +467,20 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
     inheritedLocation?: LocationPrecision,
     subpageZoomSink?: Record<string, boolean>,
     isStandalone = false,
+    subpageDownloadSink?: Record<string, boolean>,
+    recordLocation = true,
   ): string[] {
     return entries
       .map((entry) =>
-        processAlbumEntry(entry, context, inheritedLocation, subpageZoomSink, isStandalone),
+        processAlbumEntry(
+          entry,
+          context,
+          inheritedLocation,
+          subpageZoomSink,
+          isStandalone,
+          subpageDownloadSink,
+          recordLocation,
+        ),
       )
       .filter((id): id is string => id !== null);
   }
@@ -493,8 +543,10 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
         throw new Error(`Subpage "(unnamed)" must have a name`);
       }
 
-      // This page's own album zoom overrides, sections included (#467).
+      // This page's own album zoom and download overrides, sections included (#467, #475).
       const albumZoom: Record<string, boolean> = {};
+      const albumDownloads: Record<string, boolean> = {};
+      const enabled = sp.enabled !== false;
 
       // Parse sections if present
       let sections: SubpageSectionConfig[] | undefined;
@@ -510,6 +562,9 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
             `subpage "${sp.name}" section "${sec.title}"`,
             parseLocation(sp.location, `subpage "${sp.name}" location`),
             albumZoom,
+            false,
+            albumDownloads,
+            enabled,
           ),
         }));
         // flat union of all section albums
@@ -520,6 +575,9 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
           `subpage "${sp.name}"`,
           parseLocation(sp.location, `subpage "${sp.name}" location`),
           albumZoom,
+          false,
+          albumDownloads,
+          enabled,
         );
         albumIds = [...topLevel, ...albumIds];
       } else {
@@ -532,7 +590,18 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
           `subpage "${sp.name}"`,
           parseLocation(sp.location, `subpage "${sp.name}" location`),
           albumZoom,
+          false,
+          albumDownloads,
+          enabled,
         );
+      }
+
+      if (enabled) {
+        for (const id of Object.keys(albumDownloads)) {
+          const settings = ensure(id);
+          settings.download = true;
+          if (settings.standaloneDownload === undefined) settings.standaloneDownload = false;
+        }
       }
 
       return {
@@ -546,9 +615,10 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
         proofing: sp.proofing,
         zoom: typeof sp.zoom === 'boolean' ? sp.zoom : undefined,
         ...(Object.keys(albumZoom).length ? { albumZoom } : {}),
+        ...(Object.keys(albumDownloads).length ? { albumDownloads } : {}),
         essayFile: sp.essayFile,
         essayText: sp.essayText,
-        enabled: sp.enabled !== false,
+        enabled,
         hidden: sp.hidden === true,
         ...(isAlbumCardStyle(sp.coverStyle) ? { coverStyle: sp.coverStyle } : {}),
         ...buildSubpageGrids(sp.grid, sp.coverGrid),
@@ -571,24 +641,38 @@ export function deriveGallery(gallery: GalleryYaml): GalleryDerivation {
       const sp = value as SubpageObjectValue;
       const albumEntries = sp.albums || [];
       const albumZoom: Record<string, boolean> = {};
+      const albumDownloads: Record<string, boolean> = {};
+      const enabled = sp.enabled !== false;
+      const albumIds = processAlbumEntries(
+        albumEntries,
+        `subpage "${name}"`,
+        parseLocation(sp.location, `subpage "${name}" location`),
+        albumZoom,
+        false,
+        albumDownloads,
+        enabled,
+      );
+      if (enabled) {
+        for (const id of Object.keys(albumDownloads)) {
+          const settings = ensure(id);
+          settings.download = true;
+          if (settings.standaloneDownload === undefined) settings.standaloneDownload = false;
+        }
+      }
       return {
         name,
         slug: slugify(name),
         title: sp.title,
         subtitle: sp.subtitle,
-        albumIds: processAlbumEntries(
-          albumEntries,
-          `subpage "${name}"`,
-          parseLocation(sp.location, `subpage "${name}" location`),
-          albumZoom,
-        ),
+        albumIds,
         password: sp.password,
         proofing: sp.proofing,
         zoom: typeof sp.zoom === 'boolean' ? sp.zoom : undefined,
         ...(Object.keys(albumZoom).length ? { albumZoom } : {}),
+        ...(Object.keys(albumDownloads).length ? { albumDownloads } : {}),
         essayFile: sp.essayFile,
         essayText: sp.essayText,
-        enabled: sp.enabled !== false,
+        enabled,
         hidden: sp.hidden === true,
         ...(isAlbumCardStyle(sp.coverStyle) ? { coverStyle: sp.coverStyle } : {}),
         ...buildSubpageGrids(sp.grid, sp.coverGrid),
@@ -908,7 +992,7 @@ function deriveConfig(): AppConfig {
           ? clamp(settings.grid.columns, PHOTO_GRID_COLUMNS_MIN, PHOTO_GRID_COLUMNS_MAX)
           : 3,
       gap: settings.grid?.gap != null ? clamp(settings.grid.gap, 0, PHOTO_GRID_GAP_MAX) : 12,
-      aspectRatio: settings.grid?.aspectRatio ?? '1',
+      aspectRatio: sanitizeAspectRatio(settings.grid?.aspectRatio) ?? '1',
       layout: (VALID_LAYOUTS.includes(settings.grid?.layout ?? '')
         ? settings.grid!.layout
         : 'masonry') as GridConfig['layout'],
@@ -920,7 +1004,10 @@ function deriveConfig(): AppConfig {
           name: settings.footer.name,
           instagram: settings.footer.instagram,
           email: settings.footer.email,
-          website: settings.footer.website,
+          website:
+            settings.footer.website && isHttpUrl(settings.footer.website.trim())
+              ? settings.footer.website.trim()
+              : undefined,
         }
       : null,
     legal: resolveLegal(settings.legal),

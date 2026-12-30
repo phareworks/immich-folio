@@ -1,11 +1,12 @@
 import { cookies } from 'next/headers';
 import { immich } from '@/lib/immich';
-import { withoutLockedAlbums } from '@/lib/auth';
+import { isAuthenticated, isProtected, withoutLockedAlbums } from '@/lib/auth';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { parseEssayMarkdown, type EssayBlock, type ParsedEssay } from '@/lib/essay';
 import { pinsForEntry } from '@/lib/journalMap';
 import { expandAlbumBlocks } from '@/lib/journalAlbum';
 import { mapBlockAssetIds } from '@/lib/journal';
+import { assetLocationPrecisionMap } from '@/lib/assetLocation';
 import { strictestPrecision, type LocationPrecision } from '@/lib/mapPrecision';
 import { resolveEssayFile, generatedEssayCaption } from '@/lib/essaySource';
 import { encodeAssetId } from '@/lib/tokens';
@@ -34,7 +35,7 @@ export async function renderStory(
   } else if (subpage.essayFile) {
     // A borrowed journal entry keeps its own draft flag and password.
     const file = resolveEssayFile(subpage.essayFile, {
-      isAdmin: await isAdminAuthenticated(),
+      isAdmin: await isAdminAuthenticated({ allowProxyHeader: false }),
       getCookie: (name) => cookieStore.get(name)?.value,
     });
     if (file.status === 'locked') {
@@ -63,17 +64,20 @@ export async function renderStory(
 
   // Album blocks in an essay file: expand them the way the journal page
   // does, from a raw fetch, and add those photos to the page's assets.
-  // Their ids are encoded here because this path hands EssayView tokens.
+  // Skip password-protected albums that this visitor has not unlocked.
+  const getCookie = (name: string) => cookieStore.get(name)?.value;
   if (essayParsed?.blocks.some((b) => b.type === 'album')) {
-    const byAlbum = await loadAlbumBlocks(essayParsed.blocks, (albumId, error) => {
+    const allowedBlocks = essayParsed.blocks.filter(
+      (b) =>
+        b.type !== 'album' ||
+        !isProtected(b.albumId, 'album') ||
+        isAuthenticated(b.albumId, getCookie, 'album'),
+    );
+    const byAlbum = await loadAlbumBlocks(allowedBlocks, (albumId, error) => {
       // eslint-disable-next-line no-console
       console.warn(`[essay] ${slug}: album ${albumId} could not be loaded:`, error);
     });
-    const expanded = expandAlbumBlocks(
-      essayParsed.blocks,
-      (id) => byAlbum.get(id),
-      ctx.manualOrders(),
-    );
+    const expanded = expandAlbumBlocks(allowedBlocks, (id) => byAlbum.get(id), ctx.manualOrders());
     const albumIds = new Set(expanded.albumAssetIds);
     const known = new Set(allAssets.map((a) => a.id));
     for (const list of byAlbum.values()) {
@@ -85,9 +89,7 @@ export async function renderStory(
     }
     essayParsed = {
       ...essayParsed,
-      blocks: expanded.blocks.map((b) =>
-        mapBlockAssetIds(b, (id) => (albumIds.has(id) ? encodeAssetId(id) : id)),
-      ),
+      blocks: expanded.blocks,
     };
   }
 
@@ -119,11 +121,14 @@ export async function renderStory(
     };
   }
 
-  // Map blocks: pins from the subpage's own albums, each album's
-  // `location:` precision applied (an asset in two albums takes the
-  // stricter). Dropped entirely when the site has no map.
+  // Map blocks: seed each asset's precision from every published album that
+  // contains it (including ::album blocks and cross-referenced photos), then
+  // merge with this subpage's own albums via strictestPrecision (F-21).
   if (essayParsed.blocks.some((b) => b.type === 'map')) {
-    const precisionByAsset = new Map<string, LocationPrecision>();
+    const allIds = allAssets.map((a) => a.id);
+    const precisionByAsset = new Map<string, LocationPrecision>(
+      await assetLocationPrecisionMap(allIds),
+    );
     for (const album of allAlbums) {
       if (!album) continue;
       const level = config.albumSettings[album.id]?.locationPrecision ?? 'exact';
@@ -133,7 +138,6 @@ export async function renderStory(
       }
     }
     const precisionOf = (id: string) => precisionByAsset.get(id) ?? 'exact';
-    const allIds = allAssets.map((a) => a.id);
     essayParsed = {
       ...essayParsed,
       blocks: essayParsed.blocks.flatMap((b): EssayBlock[] => {
@@ -151,9 +155,27 @@ export async function renderStory(
   const essayProofing = subpage.proofing === true;
   const { prevSubpage, nextSubpage } = neighbours;
 
+  // Sanitise essay before passing to the Client Component (GHSA-fvgv-97g3-wjr7):
+  // never forward frontmatter secrets (password hash / plaintext / draft) and
+  // encode any raw Immich UUIDs inside blocks or coverAssetId.
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const encodeIfUuid = (id: string) => (UUID_RE.test(id) ? encodeAssetId(id) : id);
+  const { frontmatter: rawFm } = essayParsed;
+  const safeEssay: ParsedEssay = {
+    frontmatter: {
+      title: rawFm.title,
+      ...(rawFm.subtitle !== undefined ? { subtitle: rawFm.subtitle } : {}),
+      ...(rawFm.author !== undefined ? { author: rawFm.author } : {}),
+      ...(rawFm.date !== undefined ? { date: rawFm.date } : {}),
+      ...(rawFm.coverAssetId ? { coverAssetId: encodeIfUuid(rawFm.coverAssetId) } : {}),
+    },
+    blocks: essayParsed.blocks.map((b) => mapBlockAssetIds(b, encodeIfUuid)),
+    referencedAssetIds: [],
+  };
+
   return (
     <EssayView
-      essay={essayParsed}
+      essay={safeEssay}
       assets={images}
       title={subpage.title || subpage.name}
       subtitle={subpage.subtitle}

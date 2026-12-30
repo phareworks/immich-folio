@@ -11,13 +11,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { immich, ImmichUnavailableError } from '@/lib/immich';
 import { diskImageCache } from '@/lib/diskCache';
 import { resolveImageSize } from '@/lib/imageSize';
-import { isPublishedAsset } from '@/lib/publishedAssets';
+import { checkAssetAccess } from '@/lib/publishedAssets';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { decodeAssetId } from '@/lib/tokens';
 import { getConfig } from '@/lib/config';
 import { env } from '@/lib/env';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 import { siteLockResponse } from '@/lib/auth';
+import { acquireMediaStreamSlot, guardMediaStream } from '@/lib/mediaStreamGuard';
 
 /**
  * Bumping this changes every rendition's ETag, so a revalidating cache fetches
@@ -83,16 +84,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   // Only what the site currently shows (GHSA-gfh4-6275-9gqv): a token stays
   // decodable forever, so an unpublished album or a revoked proofing link
-  // would otherwise keep serving. Signed-in admins pass for previews.
-  const published = await isPublishedAsset(assetId);
-  if (!published && !(await isAdminAuthenticated())) {
+  // would otherwise keep serving. Object-level password gates are verified per
+  // request; signed-in admins pass for previews with private, no-store.
+  const getCookie = (name: string) => request.cookies.get(name)?.value;
+  const access = await checkAssetAccess(assetId, getCookie);
+  if (!access.allowed && !(await isAdminAuthenticated({ allowProxyHeader: false }))) {
     return NextResponse.json(
       { error: 'Not found' },
       { status: 404, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
-  const isPrivate = Boolean(config.sitePassword) || !published;
+  const isPrivate = Boolean(config.sitePassword) || !access.isPublic;
   const cacheHeaders: Record<string, string> = isPrivate
     ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
     : { 'Cache-Control': 'public, max-age=31536000, immutable' };
@@ -135,7 +138,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const canDiskCache =
-    diskImageCache.isEnabled() && published && (size === 'thumbnail' || size === 'preview');
+    diskImageCache.isEnabled() && access.allowed && (size === 'thumbnail' || size === 'preview');
   const diskKey = canDiskCache
     ? diskImageCache.keyFor({ token, size, edit, cacheVersion: env.IMAGE_CACHE_VERSION })
     : null;
@@ -156,10 +159,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
   }
 
+  const releaseSlot = acquireMediaStreamSlot(ip);
+  if (!releaseSlot) {
+    return NextResponse.json(
+      { error: 'Too many concurrent media requests' },
+      { status: 429, headers: { 'Retry-After': '2', 'Cache-Control': 'no-store' } },
+    );
+  }
+
   let result;
   try {
     result = await immich.streamAsset(assetId, size, true);
   } catch (error) {
+    releaseSlot();
     // An outage must not look like a deleted photo. These URLs are served with
     // `immutable` on success, and a bare 404 is heuristically cacheable — so
     // without no-store the browser can pin a broken image for the whole session.
@@ -174,6 +186,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   if (!result) {
+    releaseSlot();
     console.error(`[Image API] ❌ Asset not found in Immich: ${assetId} (Size: ${size})`);
     return NextResponse.json(
       { error: 'Asset not found' },
@@ -195,10 +208,50 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   if (canDiskCache && diskKey) {
+    // Guard against `?e=` cache-thrashing DoS (arbitrary base36 markers causing
+    // endless misses and LRU eviction): rate-limit uncached edit-marker misses
+    // per IP and cap disk writes per asset.
+    if (edit !== null) {
+      const editMissRl = checkRateLimit(`image-edit-miss:${ip}`, 30);
+      if (!editMissRl.success) {
+        await result.stream.cancel().catch(() => {});
+        releaseSlot();
+        return NextResponse.json(
+          { error: 'Too many requests' },
+          {
+            status: 429,
+            headers: {
+              'Retry-After': String(retryAfterSeconds(editMissRl.resetAt)),
+              'Cache-Control': 'no-store',
+            },
+          },
+        );
+      }
+      const allowEditWrite = checkRateLimit(`disk-edit:${assetId}`, 3).success;
+      if (!allowEditWrite) {
+        headers['X-Folio-Cache'] = 'BYPASS';
+        return new NextResponse(
+          guardMediaStream(result.stream as ReadableStream<Uint8Array>, releaseSlot, {
+            signal: request.signal,
+          }),
+          { headers },
+        );
+      }
+    }
     headers['X-Folio-Cache'] = 'MISS';
     const bodyStream = diskImageCache.teeAndStore(diskKey, size, result.stream, contentType);
-    return new NextResponse(bodyStream, { headers });
+    return new NextResponse(
+      guardMediaStream(bodyStream as ReadableStream<Uint8Array>, releaseSlot, {
+        signal: request.signal,
+      }),
+      { headers },
+    );
   }
 
-  return new NextResponse(result.stream, { headers });
+  return new NextResponse(
+    guardMediaStream(result.stream as ReadableStream<Uint8Array>, releaseSlot, {
+      signal: request.signal,
+    }),
+    { headers },
+  );
 }

@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDictionary } from '@/components/I18nProvider';
 import { IconCheck, IconClock, IconUpload, IconX } from '@/components/Icons';
 import { useModalDialog } from '@/hooks/useModalDialog';
-import type { ProofClientUploadTarget } from '@/lib/proofSessions';
+import type { ProofClientUploadTarget, ProofSessionMode } from '@/lib/proofSessions';
 
 export interface ProofUploadSummary {
   created: number;
@@ -20,9 +20,32 @@ interface QueuedUpload {
   error?: string;
 }
 
+interface RecentThumb {
+  id: string;
+  name: string;
+  url: string;
+}
+
 const MAX_CONCURRENCY = 2;
 const MAX_429_RETRIES = 4;
+const MAX_TRANSIENT_RETRIES = 3;
+const MAX_RECENT_THUMBS = 6;
 const UPLOADER_STORAGE_KEY = 'immich-folio:proof-uploader-name';
+
+function isTransientNetworkError(err: unknown): boolean {
+  if (!err || (err as Error).name === 'AbortError') return false;
+  if (err instanceof TypeError) return true;
+  const msg = (err as Error).message ?? '';
+  return /load failed|failed to fetch|network/i.test(msg);
+}
+
+function isTransientStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+function transientDelayMs(attempt: number): number {
+  return Math.min(8_000, 1200 * attempt + Math.floor(Math.random() * 400));
+}
 
 function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -60,6 +83,7 @@ export function ProofUploadDrawer({
   uploadTargets,
   activeReviewer,
   allowOpenGuests = false,
+  mode = 'proofing',
   onBatchComplete,
   onUploadedAny,
 }: {
@@ -69,6 +93,7 @@ export function ProofUploadDrawer({
   uploadTargets: ProofClientUploadTarget[];
   activeReviewer: string;
   allowOpenGuests?: boolean;
+  mode?: ProofSessionMode;
   onBatchComplete?: (summary: ProofUploadSummary) => void;
   onUploadedAny: (summary: ProofUploadSummary) => void;
 }) {
@@ -95,18 +120,59 @@ export function ProofUploadDrawer({
     return '';
   });
   const [queue, setQueue] = useState<QueuedUpload[]>([]);
+  const [recentThumbs, setRecentThumbs] = useState<RecentThumb[]>([]);
   const [running, setRunning] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cancelRef = useRef(false);
   const abortControllersRef = useRef<Set<AbortController>>(new Set());
+  const objectUrlsRef = useRef<Set<string>>(new Set());
   const uploadedSummaryRef = useRef<ProofUploadSummary>({
     created: 0,
     duplicate: 0,
     targetLabel: '',
   });
   const lastRefreshedTotalRef = useRef(0);
+
+  const revokeAllObjectUrls = useCallback(() => {
+    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      for (const url of objectUrlsRef.current) {
+        URL.revokeObjectURL(url);
+      }
+    }
+    objectUrlsRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    return () => revokeAllObjectUrls();
+  }, [revokeAllObjectUrls]);
+
+  const recordRecentThumb = useCallback((id: string, file: File) => {
+    if (
+      !file.type.startsWith('image/') ||
+      typeof URL === 'undefined' ||
+      typeof URL.createObjectURL !== 'function'
+    ) {
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    objectUrlsRef.current.add(url);
+    setRecentThumbs((prev) => {
+      const next = [...prev.filter((item) => item.id !== id), { id, name: file.name, url }];
+      if (next.length > MAX_RECENT_THUMBS) {
+        const evicted = next.slice(0, next.length - MAX_RECENT_THUMBS);
+        for (const item of evicted) {
+          objectUrlsRef.current.delete(item.url);
+          if (typeof URL.revokeObjectURL === 'function') {
+            URL.revokeObjectURL(item.url);
+          }
+        }
+        return next.slice(next.length - MAX_RECENT_THUMBS);
+      }
+      return next;
+    });
+  }, []);
 
   const effectiveTargetId = useMemo(() => {
     if (selectedTargetId && uploadTargets.some((u) => u.id === selectedTargetId)) {
@@ -164,7 +230,9 @@ export function ProofUploadDrawer({
 
           try {
             let res: Response | null = null;
-            for (let attempt = 1; attempt <= MAX_429_RETRIES + 1; attempt += 1) {
+            let rateLimitAttempts = 0;
+            let transientAttempts = 0;
+            while (true) {
               const form = new FormData();
               form.set('file', entry.file, entry.file.name);
               form.set('targetId', chosenTargetId);
@@ -175,14 +243,35 @@ export function ProofUploadDrawer({
                 form.set('lastModified', String(entry.file.lastModified));
               }
 
-              res = await fetch(uploadUrl, {
-                method: 'POST',
-                body: form,
-                signal: ac.signal,
-              });
+              try {
+                res = await fetch(uploadUrl, {
+                  method: 'POST',
+                  body: form,
+                  signal: ac.signal,
+                });
+              } catch (fetchErr) {
+                if (
+                  isTransientNetworkError(fetchErr) &&
+                  transientAttempts < MAX_TRANSIENT_RETRIES
+                ) {
+                  transientAttempts += 1;
+                  await sleepWithSignal(transientDelayMs(transientAttempts), ac.signal);
+                  continue;
+                }
+                throw fetchErr;
+              }
 
-              if (res.status !== 429 || attempt > MAX_429_RETRIES) break;
-              await sleepWithSignal(retryDelayMs(res, attempt), ac.signal);
+              if (res.status === 429 && rateLimitAttempts < MAX_429_RETRIES) {
+                rateLimitAttempts += 1;
+                await sleepWithSignal(retryDelayMs(res, rateLimitAttempts), ac.signal);
+                continue;
+              }
+              if (isTransientStatus(res.status) && transientAttempts < MAX_TRANSIENT_RETRIES) {
+                transientAttempts += 1;
+                await sleepWithSignal(transientDelayMs(transientAttempts), ac.signal);
+                continue;
+              }
+              break;
             }
 
             if (!res) throw new Error(p.uploadStatusFailed);
@@ -205,6 +294,7 @@ export function ProofUploadDrawer({
             if (targetLabel) {
               uploadedSummaryRef.current.targetLabel = targetLabel;
             }
+            recordRecentThumb(entry.id, entry.file);
             setQueue((prev) =>
               prev.map((q) => (q.id === entry.id ? { ...q, status: nextStatus } : q)),
             );
@@ -212,7 +302,9 @@ export function ProofUploadDrawer({
             const message =
               (err as Error).name === 'AbortError'
                 ? p.uploadCancel
-                : (err as Error).message || p.uploadStatusFailed;
+                : isTransientNetworkError(err)
+                  ? p.uploadNetworkError
+                  : (err as Error).message || p.uploadStatusFailed;
             setQueue((prev) =>
               prev.map((q) => (q.id === entry.id ? { ...q, status: 'error', error: message } : q)),
             );
@@ -238,7 +330,16 @@ export function ProofUploadDrawer({
         });
       }
     },
-    [token, uploadTargets, uploaderName, p.uploadCancel, p.uploadStatusFailed, onBatchComplete],
+    [
+      token,
+      uploadTargets,
+      uploaderName,
+      p.uploadCancel,
+      p.uploadNetworkError,
+      p.uploadStatusFailed,
+      recordRecentThumb,
+      onBatchComplete,
+    ],
   );
 
   const enqueueFiles = useCallback(
@@ -284,8 +385,10 @@ export function ProofUploadDrawer({
       lastRefreshedTotalRef.current = 0;
     }
     setQueue([]);
+    revokeAllObjectUrls();
+    setRecentThumbs([]);
     onClose();
-  }, [running, stopQueue, onUploadedAny, onClose]);
+  }, [running, stopQueue, onUploadedAny, revokeAllObjectUrls, onClose]);
 
   const requestClose = useCallback(() => {
     if (running) return;
@@ -324,7 +427,9 @@ export function ProofUploadDrawer({
             <h2 id="proof-upload-title" className="proof-upload-title">
               {p.uploadTitle}
             </h2>
-            <p className="proof-upload-subtitle">{p.uploadSubtitle}</p>
+            <p className="proof-upload-subtitle">
+              {mode === 'collect' ? p.collectUploadSubtitle : p.uploadSubtitle}
+            </p>
           </div>
           <button
             type="button"
@@ -434,7 +539,28 @@ export function ProofUploadDrawer({
               </>
             )}
           </button>
+          <p className="proof-upload-dropzone__dedupe">{p.uploadDuplicateHint}</p>
         </div>
+
+        {recentThumbs.length > 0 && (
+          <div className="proof-upload-recent">
+            <span className="proof-upload-recent__label">
+              {p.uploadRecentLabel(stats.created + stats.duplicate)}
+            </span>
+            <div className="proof-upload-recent__strip">
+              {recentThumbs.map((thumb) => (
+                // eslint-disable-next-line @next/next/no-img-element -- ephemeral local blob preview from File API
+                <img
+                  key={thumb.id}
+                  src={thumb.url}
+                  alt={thumb.name}
+                  title={thumb.name}
+                  className="proof-upload-recent__thumb"
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {hasQueue && (
           <div className="proof-upload-progress">

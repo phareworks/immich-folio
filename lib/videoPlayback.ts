@@ -35,6 +35,8 @@ export interface Patch {
 export interface PlaybackPlan {
   /** File length the plan was made for; a different length means a different file. */
   total: number;
+  /** False when the file is not MP4/QuickTime (e.g. WebM/MKV passthrough). */
+  isMp4?: boolean;
   patches: Patch[];
 }
 
@@ -49,8 +51,8 @@ export type RangeFetcher = (
   end: number,
 ) => Promise<{ bytes: Uint8Array; total: number } | null>;
 
-/** Top-level boxes that can carry location metadata. */
-const METADATA_BOXES = new Set(['moov', 'udta', 'meta', 'uuid']);
+/** Top-level boxes that can carry location metadata (including fragmented MP4 `moof` and `meco`). */
+const METADATA_BOXES = new Set(['moov', 'udta', 'meta', 'uuid', 'moof', 'meco']);
 /** A real file has a few top-level boxes; this bounds a hostile one. */
 const MAX_TOP_LEVEL_BOXES = 256;
 
@@ -78,7 +80,7 @@ export async function planPlayback(fetchRange: RangeFetcher): Promise<PlanResult
   const head = await fetchRange(0, 63);
   if (!head) return { ok: false, reason: 'video not found' };
   const { total } = head;
-  if (!isMp4Head(head.bytes)) return { ok: true, plan: { total, patches: [] } };
+  if (!isMp4Head(head.bytes)) return { ok: true, plan: { total, isMp4: false, patches: [] } };
 
   const patches: Patch[] = [];
   let sawMoov = false;
@@ -125,7 +127,7 @@ export async function planPlayback(fetchRange: RangeFetcher): Promise<PlanResult
   // Without moov there is no video to play, and nothing says the location
   // is not somewhere this walk did not look.
   if (!sawMoov) return { ok: false, reason: 'no moov box' };
-  return { ok: true, plan: { total, patches } };
+  return { ok: true, plan: { total, isMp4: true, patches } };
 }
 
 /**

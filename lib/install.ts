@@ -22,6 +22,7 @@ import path from 'path';
 import crypto from 'crypto';
 import yaml from 'js-yaml';
 import { atomicWrite } from './atomicWrite';
+import { normalizeAdminAuthHeader } from './admin/proxyHeader';
 import { env, normalizeApiUrl } from './env';
 import { generateScryptHash } from './password';
 import type { GalleryYaml, SettingsYaml } from './config/schema';
@@ -35,18 +36,23 @@ function installContentDir(): string {
 /**
  * Existing configuration detected upfront before running the wizard (#973).
  * Used to warn the operator before they pick albums/settings that won't
- * overwrite existing files, and to reflect env-configured ADMIN_PASSWORD.
+ * overwrite existing files, and to reflect env-configured ADMIN_PASSWORD or
+ * trusted reverse-proxy admin auth.
  */
 export function getExistingConfigStatus(): {
   hasGalleryYaml: boolean;
   hasSettingsYaml: boolean;
   hasEnvAdminPassword: boolean;
+  hasProxyAdminAuth: boolean;
 } {
   const dir = installContentDir();
+  const hasProxyAdminAuth =
+    Boolean(normalizeAdminAuthHeader(env.ADMIN_AUTH_HEADER)) && (env.TRUSTED_PROXY_HOPS ?? 0) >= 1;
   return {
     hasGalleryYaml: fs.existsSync(path.join(dir, 'gallery.yaml')),
     hasSettingsYaml: fs.existsSync(path.join(dir, 'settings.yaml')),
     hasEnvAdminPassword: Boolean(env.ADMIN_PASSWORD),
+    hasProxyAdminAuth,
   };
 }
 
@@ -246,23 +252,47 @@ export function isInstallPath(pathname: string | null): boolean {
   return pathname === '/install' || pathname?.startsWith('/install/') === true;
 }
 
+/** Minimum admin password length accepted by the first-run wizard. */
+export const MIN_ADMIN_PASSWORD_LENGTH = 8;
+
+const INSTALL_LOCK_KEY = Symbol.for('immich-folio.install-lock.v1');
+type InstallLockState = { queue: Promise<unknown> };
+
+function installLockState(): InstallLockState {
+  const g = globalThis as Record<symbol, InstallLockState | undefined>;
+  return (g[INSTALL_LOCK_KEY] ??= { queue: Promise.resolve() });
+}
+
+/**
+ * Serialise install completion across concurrent requests in this process so
+ * two simultaneous POST /api/install submissions cannot race past isInstalled()
+ * and overwrite content/install.json.
+ */
+export function withInstallLock<T>(fn: () => Promise<T>): Promise<T> {
+  const state = installLockState();
+  const run = state.queue.then(fn);
+  state.queue = run.catch(() => {});
+  return run;
+}
+
 /**
  * Normalize a user-supplied Immich base URL into the API base the client calls.
  *
  * The app stores the base URL (no /api) — see lib/env.ts — and appends /api at
  * call time. Users sometimes paste a URL that already ends in /api, so accept
  * both rather than double-appending. Returns null when the input is not a
- * valid http(s) URL.
+ * valid http(s) URL without credentials, query string or fragment.
  */
 export function normalizeApiBase(raw: string): string | null {
   let url: URL;
   try {
-    url = new URL(raw);
+    url = new URL(raw.trim());
   } catch {
     return null;
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-  const base = url.toString().replace(/\/+$/, '');
+  if (url.username || url.password || url.search || url.hash) return null;
+  const base = `${url.origin}${url.pathname}`.replace(/\/+$/, '');
   return base.endsWith('/api') ? base : `${base}/api`;
 }
 

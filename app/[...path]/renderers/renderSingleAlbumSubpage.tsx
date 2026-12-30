@@ -20,8 +20,10 @@ export async function renderSingleAlbumSubpage(
     album.assets,
     config.exif.onHover && config.exif.camera,
     config.exif.caption,
-    ctx.downloadAlbumFor(album.id),
+    ctx.downloadAlbumFor(album.id, subpage),
     ctx.zoomAlbumFor(album.id, subpage),
+    undefined,
+    Boolean(subpage.password || config.albumSettings[album.id]?.password),
   );
 
   const [heroData, { prevSubpage, nextSubpage }] = await Promise.all([
@@ -47,7 +49,7 @@ export async function renderSingleAlbumSubpage(
         proofing={ctx.proofingFor(subpage)}
         allowMailto={config.proofing.allowMailto}
         encodedMailto={ctx.encodedMailto}
-        downloadArchiveUrl={ctx.downloadArchiveUrlFor(album.id)}
+        downloadArchiveUrl={ctx.downloadArchiveUrlFor(album.id, subpage)}
         siteUrl={config.siteUrl}
         {...heroData}
       />

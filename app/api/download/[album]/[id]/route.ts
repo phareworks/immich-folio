@@ -35,9 +35,11 @@ import { immich, ImmichUnavailableError } from '@/lib/immich';
 import { decodeAssetId } from '@/lib/tokens';
 import { getConfig } from '@/lib/config';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
-import { isAlbumReachable, siteLockResponse } from '@/lib/auth';
+import { isAlbumDownloadReachable, siteLockResponse } from '@/lib/auth';
 import { contentDisposition, editedDownloadName } from '@/lib/downloadName';
 import { scrubLocationStream } from '@/lib/locationScrub';
+import { acquireMediaStreamSlot, guardMediaStream } from '@/lib/mediaStreamGuard';
+import { parseContentRange, planPlayback } from '@/lib/videoPlayback';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,18 +86,11 @@ export async function GET(
 
   const config = getConfig();
 
-  // On the allowlist, and opted in.
+  // On the allowlist, and opted in on an enabled, authenticated route.
   if (!config.albums.includes(albumId)) return notFound();
-  if (!config.albumSettings[albumId]?.download) return notFound();
-
-  // Every gate on every route to the album, not just its own: an album with no
-  // password of its own, reachable only through a subpage that has one, was
-  // downloadable without that subpage ever being unlocked. The page checks
-  // this before rendering; a route handler is reached without passing through
-  // the page at all.
   const cookieStore = await cookies();
   const getCookie = (name: string) => cookieStore.get(name)?.value;
-  if (!isAlbumReachable(albumId, getCookie)) return notFound();
+  if (!isAlbumDownloadReachable(albumId, getCookie)) return notFound();
 
   let album;
   try {
@@ -115,12 +110,66 @@ export async function GET(
   const asset = album.assets.find((candidate) => candidate.id === assetId);
   if (!asset) return notFound();
 
+  // Pre-flight video originals via ranged moov inspection so MP4s carrying
+  // un-scrubbable timed GPS tracks (GoPro gpmd, Google camm, Sony rtmd) are
+  // refused before a single byte is streamed (F-22).
+  if (asset.type === 'VIDEO' && typeof immich.streamOriginalRange === 'function') {
+    try {
+      const videoPlan = await planPlayback(async (start, end) => {
+        const res = await immich.streamOriginalRange(assetId, `bytes=${start}-${end}`);
+        if (!res) return null;
+        const range = parseContentRange(res.contentRange);
+        if (res.status !== 206 || !range || range.start !== start || range.total <= 0) {
+          await res.stream.cancel().catch(() => {});
+          return null;
+        }
+        const reader = res.stream.getReader();
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        const wanted = end - start + 1;
+        try {
+          while (total < wanted) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            total += value.length;
+          }
+        } finally {
+          await reader.cancel().catch(() => {});
+        }
+        const bytes = new Uint8Array(Math.min(total, wanted));
+        let off = 0;
+        for (const c of chunks) {
+          if (off >= bytes.length) break;
+          bytes.set(c.subarray(0, bytes.length - off), off);
+          off += c.length;
+        }
+        return { bytes, total: range.total };
+      });
+      if (!videoPlan.ok && /timed GPS metadata track/i.test(videoPlan.reason)) {
+        console.warn(`[Download] Refused original video ${assetId}: ${videoPlan.reason}.`);
+        return notFound();
+      }
+    } catch {
+      // Fall through to streaming scrubber if ranged inspection is unavailable.
+    }
+  }
+
+  const releaseSlot = acquireMediaStreamSlot(ip);
+  if (!releaseSlot) {
+    return NextResponse.json(
+      { error: 'Too many concurrent media requests' },
+      { status: 429, headers: { 'Retry-After': '2', 'Cache-Control': 'no-store' } },
+    );
+  }
+
   let result;
   try {
     // A photo edited in Immich goes out as edited (#831): Immich's
     // full-resolution edited rendition rather than the unedited camera file.
     result = await immich.streamAsset(assetId, 'original', asset.isEdited === true);
   } catch (error) {
+    releaseSlot();
     if (error instanceof ImmichUnavailableError) {
       return NextResponse.json(
         { error: 'Immich is currently unavailable' },
@@ -129,7 +178,10 @@ export async function GET(
     }
     throw error;
   }
-  if (!result) return notFound();
+  if (!result) {
+    releaseSlot();
+    return notFound();
+  }
 
   // Location out, everything else in. The head is read before a byte is sent,
   // so a file whose metadata cannot be located is refused rather than leaked.
@@ -137,6 +189,7 @@ export async function GET(
   try {
     scrubbed = await scrubLocationStream(result.stream as ReadableStream<Uint8Array>);
   } catch (error) {
+    releaseSlot();
     console.error(`[Download] Reading original ${assetId} failed:`, error);
     return NextResponse.json(
       { error: 'Immich is currently unavailable' },
@@ -144,6 +197,7 @@ export async function GET(
     );
   }
   if (!scrubbed.ok) {
+    releaseSlot();
     console.warn(
       `[Download] Refused original ${assetId}: its location metadata could not be removed (${scrubbed.reason}).`,
     );
@@ -155,6 +209,7 @@ export async function GET(
   const hasKnownLocation = asset.exifInfo?.latitude != null || asset.exifInfo?.longitude != null;
   if (scrubbed.format === 'passthrough' && hasKnownLocation) {
     await scrubbed.stream.cancel().catch(() => {});
+    releaseSlot();
     console.warn(
       `[Download] Refused ${assetId}: non-scrubbable format (${result.contentType || 'unknown'}) has GPS coordinates.`,
     );
@@ -166,6 +221,7 @@ export async function GET(
   // carries — as the zoom route does.
   if (asset.isEdited === true && scrubbed.format === 'passthrough') {
     await scrubbed.stream.cancel().catch(() => {});
+    releaseSlot();
     console.warn(
       `[Download] Refused edited asset ${assetId}: Immich sent ${result.contentType || 'no type'}, which is not a scrubbable image format.`,
     );
@@ -183,9 +239,13 @@ export async function GET(
     // not hand the file to the next one.
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Accel-Buffering': 'no',
   };
   // Scrubbing overwrites in place, so the upstream length still holds.
   if (result.contentLength) headers['Content-Length'] = result.contentLength;
 
-  return new NextResponse(scrubbed.stream, { headers });
+  return new NextResponse(
+    guardMediaStream(scrubbed.stream, releaseSlot, { signal: request.signal }),
+    { headers },
+  );
 }

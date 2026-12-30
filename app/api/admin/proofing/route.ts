@@ -11,19 +11,25 @@ import {
   sessionInputSchema,
 } from '@/lib/proofSessions';
 import { webhookUrl } from '@/lib/proofWebhook';
+import { listImmichUploadSharedAlbums } from '@/lib/proofUpload';
 
 /** GET: every proofing link, newest first. */
 export const GET = withAdmin(async () => {
+  const config = getConfigOrNull();
+  const guestUploadsEnabled = config?.proofing?.allowGuestUploads === true;
   const sessions = await listSessions();
-  const albums = await loadAlbums(sessions.flatMap((s) => sessionAlbumIds(s)));
+  const [albums, uploadSharedAlbums] = await Promise.all([
+    loadAlbums(sessions.flatMap((s) => sessionAlbumIds(s))),
+    guestUploadsEnabled ? listImmichUploadSharedAlbums().catch(() => []) : Promise.resolve([]),
+  ]);
   const list = sessions
     .map((s) => toAdminSession(s, albums))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const config = getConfigOrNull();
   return NextResponse.json({
     sessions: list,
     webhookConfigured: webhookUrl() !== null,
-    guestUploadsEnabled: config?.proofing?.allowGuestUploads === true,
+    guestUploadsEnabled,
+    uploadSharedAlbums,
     siteUrl: config?.siteUrl || null,
   });
 });
@@ -48,7 +54,10 @@ export const POST = withAdmin(async (request: NextRequest) => {
     );
   }
 
-  if (parsed.data.contributorAlbums?.some((c) => c.albumId === parsed.data.albumId)) {
+  if (
+    parsed.data.mode !== 'collect' &&
+    parsed.data.contributorAlbums?.some((c) => c.albumId === parsed.data.albumId)
+  ) {
     return NextResponse.json(
       { error: 'Contributor upload album must be separate from the primary album.' },
       { status: 400 },

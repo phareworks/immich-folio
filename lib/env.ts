@@ -3,6 +3,10 @@
  * Parsed once at startup — all env access should go through this module.
  */
 
+import { normalizeAdminAuthHeader } from './admin/proxyHeader';
+
+export { normalizeAdminAuthHeader };
+
 export interface Env {
   IMMICH_API_URL: string;
   IMMICH_API_KEY: string;
@@ -19,8 +23,14 @@ export interface Env {
   RATE_LIMIT_RPM: number;
   AUTH_SECRET?: string;
   TRUSTED_PROXY_HOPS: number;
+  /** True only when TRUSTED_PROXY_HOPS was explicitly set (not migrated from legacy TRUSTED_PROXIES). */
+  TRUSTED_PROXY_HOPS_EXPLICIT?: boolean;
   WEBHOOK_SECRET?: string;
   ADMIN_PASSWORD?: string;
+  /** Optional reverse-proxy header carrying an authenticated admin identity. */
+  ADMIN_AUTH_HEADER?: string;
+  /** Optional comma-separated allowlist of proxy-authenticated admin usernames. */
+  ADMIN_AUTH_ALLOWED_USERS?: string[];
   SITE_PASSWORD?: string;
   CONTACT_NOTIFY_URL?: string;
   INSTALL_CONTENT_DIR?: string;
@@ -56,11 +66,17 @@ export interface Env {
  * slash there produced IMMICH_API_URL//api and every request 404ed (#634).
  */
 export function normalizeApiUrl(raw: string): string {
+  const value = raw.trim();
+  if (!value) return '';
+  let parsed: URL;
   try {
-    return new URL(raw).toString().replace(/\/+$/, '');
+    parsed = new URL(value);
   } catch {
     return '';
   }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) return '';
+  return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '');
 }
 
 /**
@@ -151,13 +167,20 @@ function parseEnv(): Env {
   // add 1 for each additional layer (e.g. Cloudflare in front of nginx = 2).
   // When 0 (default), proxy headers are ignored so clients cannot spoof their IP.
   const hopsStr = process.env.TRUSTED_PROXY_HOPS;
-  let trustedProxyHops = hopsStr && !isNaN(parseInt(hopsStr, 10)) ? parseInt(hopsStr, 10) : 0;
+  const hasExplicitProxyHops = Boolean(hopsStr?.trim()) && !isNaN(parseInt(hopsStr!, 10));
+  let trustedProxyHops = hasExplicitProxyHops ? parseInt(hopsStr!, 10) : 0;
 
   // TRUSTED_PROXIES (removed) matched proxy IPs against the socket peer address,
   // which self-hosted Next.js never exposes — so it silently disabled per-client
-  // rate limiting and lumped every visitor into one shared bucket. Migrate the
-  // common single-proxy case rather than leaving those deploys broken.
-  if (trustedProxyHops === 0 && process.env.TRUSTED_PROXIES) {
+  // rate limiting and lumped every visitor into one shared bucket. Migrate only
+  // when TRUSTED_PROXY_HOPS is completely unset and the legacy flag is truthy.
+  const legacyProxies = process.env.TRUSTED_PROXIES?.trim().toLowerCase();
+  if (
+    !hasExplicitProxyHops &&
+    legacyProxies &&
+    legacyProxies !== 'false' &&
+    legacyProxies !== '0'
+  ) {
     trustedProxyHops = 1;
     console.warn(
       '\n⚠️  TRUSTED_PROXIES is deprecated and has no effect. Assuming TRUSTED_PROXY_HOPS=1.\n' +
@@ -178,6 +201,33 @@ function parseEnv(): Env {
   const proofingAllowGuestUploads =
     rawGuestUploads === 'true' ? true : rawGuestUploads === 'false' ? false : undefined;
 
+  const adminAuthHeaderRaw = process.env.ADMIN_AUTH_HEADER;
+  const adminAuthHeaderNormalized = normalizeAdminAuthHeader(adminAuthHeaderRaw);
+  const explicitPositiveHops = hasExplicitProxyHops && trustedProxyHops >= 1;
+  // Preserve the normalized header name on env so /api/admin/doctor can warn
+  // operators when TRUSTED_PROXY_HOPS is 0 or implicit. Runtime auth checks
+  // require TRUSTED_PROXY_HOPS >= 1 AND TRUSTED_PROXY_HOPS_EXPLICIT !== false.
+  const adminAuthHeader = adminAuthHeaderNormalized || undefined;
+  if (adminAuthHeaderRaw?.trim() && !adminAuthHeaderNormalized) {
+    console.warn(
+      '⚠️ ADMIN_AUTH_HEADER must be a dedicated identity header using only letters, digits, and hyphens — ignoring it.',
+    );
+  } else if (adminAuthHeaderNormalized && !explicitPositiveHops) {
+    console.warn(
+      `\n⚠️  SECURITY WARNING: ADMIN_AUTH_HEADER (${adminAuthHeaderNormalized}) is set while TRUSTED_PROXY_HOPS=0.\n` +
+        '   Refusing to trust proxy authentication headers because direct clients could spoof them.\n' +
+        '   Set TRUSTED_PROXY_HOPS to the number of reverse proxies in front of the app (e.g. 1).\n',
+    );
+  }
+
+  const allowedUsersRaw = process.env.ADMIN_AUTH_ALLOWED_USERS;
+  const adminAuthAllowedUsers = allowedUsersRaw
+    ? allowedUsersRaw
+        .split(',')
+        .map((u) => u.trim().toLowerCase())
+        .filter(Boolean)
+    : [];
+
   return {
     IMMICH_API_URL: apiUrl,
     IMMICH_API_KEY: apiKey as string,
@@ -193,11 +243,14 @@ function parseEnv(): Env {
     // A sub-second budget would abort healthy requests; 0 must not mean "no timeout".
     IMMICH_TIMEOUT_MS: Math.max(1000, timeoutMs),
     RATE_LIMIT_RPM: Math.max(1, rateLimit),
-    AUTH_SECRET: process.env.AUTH_SECRET,
+    AUTH_SECRET: process.env.AUTH_SECRET?.trim() || undefined,
     TRUSTED_PROXY_HOPS: trustedProxyHops,
-    WEBHOOK_SECRET: process.env.WEBHOOK_SECRET || undefined,
-    ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || undefined,
-    SITE_PASSWORD: process.env.SITE_PASSWORD || undefined,
+    TRUSTED_PROXY_HOPS_EXPLICIT: hasExplicitProxyHops,
+    WEBHOOK_SECRET: process.env.WEBHOOK_SECRET?.trim() || undefined,
+    ADMIN_PASSWORD: process.env.ADMIN_PASSWORD?.trim() || undefined,
+    ADMIN_AUTH_HEADER: adminAuthHeader,
+    ADMIN_AUTH_ALLOWED_USERS: adminAuthAllowedUsers.length > 0 ? adminAuthAllowedUsers : undefined,
+    SITE_PASSWORD: process.env.SITE_PASSWORD?.trim() || undefined,
     CONTACT_NOTIFY_URL: process.env.CONTACT_NOTIFY_URL || undefined,
     INSTALL_CONTENT_DIR: process.env.INSTALL_CONTENT_DIR || undefined,
     // On unless switched off: an instance that never learns about a security

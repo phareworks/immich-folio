@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { immich, ImmichUnavailableError } from '@/lib/immich';
-import { isPublishedAsset } from '@/lib/publishedAssets';
+import { checkAssetAccess } from '@/lib/publishedAssets';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { decodeAssetId } from '@/lib/tokens';
 import { getConfig } from '@/lib/config';
@@ -54,15 +54,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: 'Invalid token' }, { status: 400 });
   }
 
-  // Only what the site currently shows (GHSA-gfh4-6275-9gqv): a token stays
-  // decodable forever, so an unpublished album or a revoked proofing link
-  // would otherwise keep serving. Signed-in admins pass for previews.
-  if (!(await isPublishedAsset(assetId)) && !(await isAdminAuthenticated())) {
+  // Only what the site currently shows (GHSA-gfh4-6275-9gqv): verify object-level
+  // password gates per request; signed-in admins pass for previews.
+  const getCookie = (name: string) => request.cookies.get(name)?.value;
+  const access = await checkAssetAccess(assetId, getCookie);
+  if (!access.allowed && !(await isAdminAuthenticated({ allowProxyHeader: false }))) {
     return NextResponse.json(
       { error: 'Not found' },
       { status: 404, headers: { 'Cache-Control': 'no-store' } },
     );
   }
+  const isPrivate = Boolean(config.sitePassword) || !access.isPublic;
 
   let asset;
   try {
@@ -130,8 +132,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   return NextResponse.json(payload, {
-    headers: {
-      'Cache-Control': 'private, max-age=86400, stale-while-revalidate=3600',
-    },
+    headers: isPrivate
+      ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
+      : { 'Cache-Control': 'private, max-age=86400, stale-while-revalidate=3600' },
   });
 }

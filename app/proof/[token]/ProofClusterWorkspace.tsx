@@ -1,18 +1,32 @@
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from 'react';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import type { PhotoItem } from '@/app/[...path]/PhotoGrid';
 import { useDictionary } from '@/components/I18nProvider';
 import {
+  IconArrowDown,
+  IconArrowUp,
   IconBook,
   IconCheck,
   IconChevronDown,
+  IconChevronLeft,
   IconChevronUp,
+  IconDownload,
   IconGrid,
   IconMessageSquare,
+  IconMoreHorizontal,
   IconPencil,
   IconUpload,
   IconUsers,
@@ -28,6 +42,12 @@ import {
 import { ProofSessionControls } from '@/components/ProofSessionControls';
 import type { ClientProofCluster, DayPart } from '@/lib/proofClustering';
 import { buildPhotoQuery, parsePhotoQuery } from '@/lib/photoHash';
+import {
+  MAX_WEB_SHARE_FILES,
+  fetchDownloadBatch,
+  shareFilesToPhotos,
+  supportsNativeFileShare,
+} from '@/lib/savePhotos';
 import { ProofUploadDrawer, type ProofUploadSummary } from './ProofUploadDrawer';
 
 const Lightbox = dynamic(
@@ -37,7 +57,19 @@ const Lightbox = dynamic(
 
 const FLAT_PAGE_SIZE = 80;
 const DAY_CHUNK_SIZE = 48;
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_PX = 10;
+const SAVED_LIMIT = 4000;
+const GALLERY_CHECK_INTERVAL_MS = 60_000;
+const GALLERY_CHECK_MIN_GAP_MS = 20_000;
+const UNDATED_DAY = '__undated__';
 const EMPTY_VOTERS: readonly string[] = [];
+const subscribeNothing = () => () => {};
+const getCanSaveToPhotos = (): boolean =>
+  supportsNativeFileShare() &&
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(pointer: coarse)').matches;
 
 interface ProofClusterWorkspaceProps {
   albumName: string;
@@ -51,6 +83,26 @@ interface ProofClusterWorkspaceProps {
   validUntil: string | null;
   watermark?: LightboxWatermark;
   showExifPanel: boolean;
+  /** Fingerprint of the rendered asset set; enables the "new photos" hint in collect mode. */
+  assetSignature?: string;
+}
+
+/** Capture day (YYYY-MM-DD) of a photo, or UNDATED_DAY. */
+function flatDayKey(item: PhotoItem): string {
+  const day = item.takenAt?.slice(0, 10);
+  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : UNDATED_DAY;
+}
+
+/** Split an already date-sorted list into contiguous day sections, keeping the global index. */
+function buildFlatSections(items: readonly PhotoItem[]) {
+  const sections: { key: string; items: { item: PhotoItem; idx: number }[] }[] = [];
+  items.forEach((item, idx) => {
+    const key = flatDayKey(item);
+    const last = sections[sections.length - 1];
+    if (last && last.key === key) last.items.push({ item, idx });
+    else sections.push({ key, items: [{ item, idx }] });
+  });
+  return sections;
 }
 
 function initials(name: string): string {
@@ -108,8 +160,17 @@ interface ProofTileProps {
   commentCount: number;
   submitted: boolean;
   showVoteBtn: boolean;
+  hideCurationBadges?: boolean;
+  isNew?: boolean;
+  selectMode?: boolean;
+  isSaveSelected?: boolean;
+  /** Device-local "already saved" marker (collect mode). */
+  isSaved?: boolean;
   onOpenAsset: (assetId: string) => void;
   onToggleVote: (assetId: string) => void;
+  onToggleSaveSelect?: (assetId: string) => void;
+  /** Long-press handler; set only while long-press can start multi-select. */
+  onLongPress?: (assetId: string) => void;
 }
 
 const ProofTile = memo(function ProofTile({
@@ -125,21 +186,87 @@ const ProofTile = memo(function ProofTile({
   commentCount,
   submitted,
   showVoteBtn,
+  hideCurationBadges = false,
+  isNew = false,
+  selectMode = false,
+  isSaveSelected = false,
+  isSaved = false,
   onOpenAsset,
   onToggleVote,
+  onToggleSaveSelect,
+  onLongPress,
 }: ProofTileProps) {
   const t = useDictionary();
   const p = t.proofSession;
+  const pressRef = useRef<{ timer: number | null; x: number; y: number; fired: boolean }>({
+    timer: null,
+    x: 0,
+    y: 0,
+    fired: false,
+  });
+  const cancelPress = useCallback(() => {
+    const press = pressRef.current;
+    if (press.timer !== null) {
+      window.clearTimeout(press.timer);
+      press.timer = null;
+    }
+  }, []);
+  useEffect(() => cancelPress, [cancelPress]);
 
   return (
-    <div className="proof-tile">
+    <div className={`proof-tile${isSaveSelected ? ' proof-tile--save-selected' : ''}`}>
       <button
         type="button"
         className="proof-tile__trigger"
         data-lightbox-index={lightboxIndex}
-        onClick={() => onOpenAsset(asset.id)}
+        onPointerDown={(e) => {
+          const press = pressRef.current;
+          press.fired = false;
+          cancelPress();
+          if (
+            !onLongPress ||
+            e.isPrimary === false ||
+            (e.pointerType === 'mouse' && e.button !== 0)
+          ) {
+            return;
+          }
+          press.x = e.clientX;
+          press.y = e.clientY;
+          press.timer = window.setTimeout(() => {
+            press.timer = null;
+            press.fired = true;
+            if (typeof navigator.vibrate === 'function') navigator.vibrate(10);
+            onLongPress(asset.id);
+          }, LONG_PRESS_MS);
+        }}
+        onPointerMove={(e) => {
+          const press = pressRef.current;
+          if (
+            press.timer !== null &&
+            Math.hypot(e.clientX - press.x, e.clientY - press.y) > LONG_PRESS_MOVE_PX
+          ) {
+            cancelPress();
+          }
+        }}
+        onPointerUp={cancelPress}
+        onPointerCancel={cancelPress}
+        onPointerLeave={cancelPress}
+        onContextMenu={onLongPress ? (e) => e.preventDefault() : undefined}
+        onClick={() => {
+          if (pressRef.current.fired) {
+            // The long-press already started multi-select with this photo.
+            pressRef.current.fired = false;
+            return;
+          }
+          if (selectMode && onToggleSaveSelect) {
+            onToggleSaveSelect(asset.id);
+          } else {
+            onOpenAsset(asset.id);
+          }
+        }}
         aria-label={t.lightbox.openPhoto(indexLabel)}
-        aria-haspopup="dialog"
+        aria-pressed={selectMode ? isSaveSelected : undefined}
+        aria-haspopup={selectMode ? undefined : 'dialog'}
       >
         <div
           className="proof-tile__media"
@@ -150,7 +277,7 @@ const ProofTile = memo(function ProofTile({
             alt={asset.caption ?? ''}
             fill
             loading="lazy"
-            sizes="(max-width: 600px) 50vw, 220px"
+            sizes="(max-width: 640px) 34vw, 220px"
             style={{ objectFit: 'cover' }}
             {...(asset.blurDataURL
               ? { placeholder: 'blur' as const, blurDataURL: asset.blurDataURL }
@@ -167,60 +294,86 @@ const ProofTile = memo(function ProofTile({
         )}
       </button>
 
-      <div className="proof-tile__overlay-top">
-        <div className="proof-tile__badges">
-          {agreed ? (
-            <span
-              className="proof-tile__badge proof-tile__badge--agreed"
-              title={reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}
-            >
-              <IconCheck size={11} aria-hidden="true" />
-              <span className="sr-only">
-                {reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}:{' '}
+      {(selectMode || isNew || isSaved || !hideCurationBadges || showVoteBtn) && (
+        <div className="proof-tile__overlay-top">
+          <div className="proof-tile__badges">
+            {isNew && (
+              <span className="proof-tile__badge proof-tile__badge--new">{p.newUploadsBadge}</span>
+            )}
+            {isSaved && !isSaveSelected && (
+              <span className="proof-tile__badge proof-tile__badge--saved" title={p.savedBadge}>
+                <IconCheck size={11} aria-hidden="true" />
+                <span className="sr-only">{p.savedBadge}</span>
               </span>
-              {voters.length}/{reviewerCount}
+            )}
+            {!hideCurationBadges &&
+              (agreed ? (
+                <span
+                  className="proof-tile__badge proof-tile__badge--agreed"
+                  title={reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}
+                >
+                  <IconCheck size={11} aria-hidden="true" />
+                  <span className="sr-only">
+                    {reviewerCount === 2 ? p.filterAgreed : p.filterAllAgreed}:{' '}
+                  </span>
+                  {voters.length}/{reviewerCount}
+                </span>
+              ) : collaborative && voters.length >= 2 ? (
+                <span
+                  className="proof-tile__badge proof-tile__badge--popular"
+                  title={p.filterPopular}
+                >
+                  <IconUsers size={11} aria-hidden="true" />
+                  <span className="sr-only">{p.filterPopular}: </span>
+                  {voters.length}
+                </span>
+              ) : null)}
+            {!hideCurationBadges && needsEdit && (
+              <span className="proof-tile__badge proof-tile__badge--edit" title={p.needsEditShort}>
+                <IconPencil size={11} aria-hidden="true" />
+                <span className="sr-only">{p.filterNeedsEdit}</span>
+              </span>
+            )}
+            {!hideCurationBadges && commentCount > 0 && (
+              <span className="proof-tile__badge" title={p.commentsTitle}>
+                <IconMessageSquare size={11} aria-hidden="true" />
+                <span className="sr-only">{p.commentsTitle}: </span>
+                {commentCount}
+              </span>
+            )}
+          </div>
+
+          {selectMode ? (
+            <span
+              className={`proof-tile__select-check${
+                isSaveSelected ? ' proof-tile__select-check--checked' : ''
+              }`}
+              aria-hidden="true"
+            >
+              {isSaveSelected && <IconCheck size={14} />}
             </span>
-          ) : collaborative && voters.length >= 2 ? (
-            <span className="proof-tile__badge proof-tile__badge--popular" title={p.filterPopular}>
-              <IconUsers size={11} aria-hidden="true" />
-              <span className="sr-only">{p.filterPopular}: </span>
-              {voters.length}
-            </span>
-          ) : null}
-          {needsEdit && (
-            <span className="proof-tile__badge proof-tile__badge--edit" title={p.needsEditShort}>
-              <IconPencil size={11} aria-hidden="true" />
-              <span className="sr-only">{p.filterNeedsEdit}</span>
-            </span>
-          )}
-          {commentCount > 0 && (
-            <span className="proof-tile__badge" title={p.commentsTitle}>
-              <IconMessageSquare size={11} aria-hidden="true" />
-              <span className="sr-only">{p.commentsTitle}: </span>
-              {commentCount}
-            </span>
+          ) : (
+            showVoteBtn && (
+              <button
+                type="button"
+                className="proof-tile__vote-btn"
+                aria-pressed={hasVote}
+                disabled={submitted}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleVote(asset.id);
+                }}
+                aria-label={p.bookVoteToggle}
+                title={p.bookVoteToggle}
+              >
+                <IconBook size={16} aria-hidden="true" />
+              </button>
+            )
           )}
         </div>
+      )}
 
-        {showVoteBtn && (
-          <button
-            type="button"
-            className="proof-tile__vote-btn"
-            aria-pressed={hasVote}
-            disabled={submitted}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleVote(asset.id);
-            }}
-            aria-label={p.bookVoteToggle}
-            title={p.bookVoteToggle}
-          >
-            <IconBook size={16} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-
-      {collaborative && voters.length > 0 && (
+      {!hideCurationBadges && collaborative && voters.length > 0 && (
         <div className="proof-tile__voters">
           <span className="sr-only">{p.votedBy(voters.join(', '))}</span>
           {voters.slice(0, 3).map((name) => (
@@ -257,15 +410,29 @@ function DayPhotoGrid({
   lightboxOffset,
   eager,
   session,
+  isCollect,
+  newAssetIds,
+  selectMode,
+  selectedForSave,
+  savedIds,
   onOpenAsset,
   onToggleVote,
+  onToggleSaveSelect,
+  onLongPress,
 }: {
   items: { item: PhotoItem; position: number }[];
   lightboxOffset: number;
   eager: boolean;
   session: ProofSessionContextValue | undefined;
+  isCollect: boolean;
+  newAssetIds: Set<string>;
+  selectMode: boolean;
+  selectedForSave: Set<string>;
+  savedIds: Set<string>;
   onOpenAsset: (assetId: string) => void;
   onToggleVote: (assetId: string) => void;
+  onToggleSaveSelect: (assetId: string) => void;
+  onLongPress?: (assetId: string) => void;
 }) {
   const [visibleCount, setVisibleCount] = useState(() =>
     eager ? Math.min(DAY_CHUNK_SIZE, items.length) : 0,
@@ -325,9 +492,16 @@ function DayPhotoGrid({
             needsEdit={session ? session.isNeedsEdit(item.id) : false}
             commentCount={session ? session.getComments(item.id).length : 0}
             submitted={session ? session.submitted : false}
-            showVoteBtn={Boolean(session)}
+            showVoteBtn={!isCollect && Boolean(session)}
+            hideCurationBadges={isCollect}
+            isNew={newAssetIds.has(item.id)}
+            selectMode={selectMode}
+            isSaveSelected={selectedForSave.has(item.id)}
+            isSaved={isCollect && savedIds.has(item.id)}
             onOpenAsset={onOpenAsset}
             onToggleVote={onToggleVote}
+            onToggleSaveSelect={onToggleSaveSelect}
+            onLongPress={onLongPress}
           />
         ))}
       </div>
@@ -349,15 +523,190 @@ function ProofClusterWorkspaceInner({
   validUntil,
   watermark,
   showExifPanel,
+  assetSignature,
 }: Omit<ProofClusterWorkspaceProps, 'proofSession'>) {
   const t = useDictionary();
   const p = t.proofSession;
   const proofing = useProofing();
   const session = proofing?.session;
+  const isCollect = session?.mode === 'collect';
   const router = useRouter();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadNotice, setUploadNotice] = useState<ProofUploadSummary | null>(null);
   const [isRefreshingUpload, startRefreshTransition] = useTransition();
+  const [downloadingAll, setDownloadingAll] = useState(false);
+  const downloadCooldownRef = useRef<number | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedForSave, setSelectedForSave] = useState<Set<string>>(() => new Set());
+  const [savingBatchProgress, setSavingBatchProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const [readyShareFiles, setReadyShareFiles] = useState<File[] | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const saveAbortRef = useRef<AbortController | null>(null);
+  const canSaveToPhotos = useSyncExternalStore(subscribeNothing, getCanSaveToPhotos, () => false);
+  const canSelectForSave =
+    isCollect &&
+    Boolean(session) &&
+    session?.download === 'album' &&
+    images.length > 0 &&
+    (session.downloadsRemaining === null || session.downloadsRemaining > 0);
+  useEffect(() => {
+    return () => {
+      if (downloadCooldownRef.current !== null) window.clearTimeout(downloadCooldownRef.current);
+      saveAbortRef.current?.abort();
+    };
+  }, []);
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!moreMenuRef.current?.contains(e.target as Node)) setMoreMenuOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreMenuOpen]);
+
+  // Device-local "already saved" markers (collect mode only, never sent to the server).
+  const sessionKey = session?.token ?? 'default';
+  const savedStorageKey = `immich-folio:proof-saved:${sessionKey}`;
+  const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
+  const readyShareIdsRef = useRef<string[]>([]);
+  const savedLoadedRef = useRef(false);
+  useEffect(() => {
+    if (!isCollect || savedLoadedRef.current) return;
+    savedLoadedRef.current = true;
+    try {
+      const raw = window.localStorage.getItem(savedStorageKey);
+      if (!raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      const ids = parsed.filter((entry): entry is string => typeof entry === 'string');
+      if (ids.length > 0) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate device-local saved markers
+        setSavedIds(new Set(ids));
+      }
+    } catch {
+      // Ignore storage errors (private browsing / malformed entry)
+    }
+  }, [isCollect, savedStorageKey]);
+  const markSaved = useCallback(
+    (ids: Iterable<string>) => {
+      if (!isCollect) return;
+      setSavedIds((prev) => {
+        let next: Set<string> | null = null;
+        for (const id of ids) {
+          if (prev.has(id)) continue;
+          next ??= new Set(prev);
+          next.add(id);
+        }
+        if (!next) return prev;
+        try {
+          window.localStorage.setItem(
+            savedStorageKey,
+            JSON.stringify(Array.from(next).slice(-SAVED_LIMIT)),
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next;
+      });
+    },
+    [isCollect, savedStorageKey],
+  );
+  const markSavedOne = useCallback((assetId: string) => markSaved([assetId]), [markSaved]);
+  const exitSelectMode = useCallback(() => {
+    saveAbortRef.current?.abort();
+    saveAbortRef.current = null;
+    setSelectMode(false);
+    setSelectedForSave(new Set());
+    setSavingBatchProgress(null);
+    setReadyShareFiles(null);
+    setSaveError(null);
+    setMoreMenuOpen(false);
+  }, []);
+  const toggleSaveSelection = useCallback((assetId: string) => {
+    setSelectedForSave((prev) => {
+      const next = new Set(prev);
+      if (next.has(assetId)) next.delete(assetId);
+      else next.add(assetId);
+      return next;
+    });
+    setReadyShareFiles(null);
+    setSaveError(null);
+  }, []);
+  const handleLongPressSelect = useCallback((assetId: string) => {
+    setMoreMenuOpen(false);
+    setSelectMode(true);
+    setSelectedForSave(new Set([assetId]));
+    setReadyShareFiles(null);
+    setSaveError(null);
+  }, []);
+  const toggleDaySelection = useCallback((tokens: string[]) => {
+    setSelectedForSave((prev) => {
+      const next = new Set(prev);
+      const allSelected = tokens.length > 0 && tokens.every((tok) => next.has(tok));
+      if (allSelected) {
+        for (const tok of tokens) next.delete(tok);
+      } else {
+        for (const tok of tokens) next.add(tok);
+      }
+      return next;
+    });
+    setReadyShareFiles(null);
+    setSaveError(null);
+  }, []);
+  const submitSelectedZip = useCallback(() => {
+    if (!session || downloadingAll || selectedForSave.size === 0) return;
+    setDownloadingAll(true);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = session.archiveUrl;
+    form.style.display = 'none';
+    for (const tok of selectedForSave) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'assets';
+      input.value = tok;
+      form.appendChild(input);
+    }
+    document.body.appendChild(form);
+    form.submit();
+    markSaved(selectedForSave);
+    window.setTimeout(() => form.remove(), 1000);
+    if (downloadCooldownRef.current !== null) window.clearTimeout(downloadCooldownRef.current);
+    downloadCooldownRef.current = window.setTimeout(() => {
+      downloadCooldownRef.current = null;
+      setDownloadingAll(false);
+      void session.refreshSession();
+    }, 4500);
+  }, [session, downloadingAll, selectedForSave, markSaved]);
+  const startDownloadAll = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (!session || downloadingAll) {
+        e.preventDefault();
+        return;
+      }
+      setDownloadingAll(true);
+      markSaved(images.map((img) => img.id));
+      if (downloadCooldownRef.current !== null) window.clearTimeout(downloadCooldownRef.current);
+      downloadCooldownRef.current = window.setTimeout(() => {
+        downloadCooldownRef.current = null;
+        setDownloadingAll(false);
+        void session.refreshSession();
+      }, 4500);
+    },
+    [session, downloadingAll, markSaved, images],
+  );
   const guideStorageKey = `immich-folio:proof-guide-dismissed:${session?.token ?? 'default'}`;
   const [guideOpen, setGuideOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -385,6 +734,80 @@ function ProofClusterWorkspaceInner({
     return map;
   }, [images]);
 
+  const handleSaveBatchToPhotos = useCallback(() => {
+    if (readyShareFiles && readyShareFiles.length > 0) {
+      const files = readyShareFiles;
+      const readyIds = readyShareIdsRef.current;
+      setReadyShareFiles(null);
+      void shareFilesToPhotos(files).then((result) => {
+        if (result === 'unsupported') setSaveError(p.saveToPhotosError);
+        else if (result === 'shared') markSaved(readyIds);
+      });
+      return;
+    }
+    if (
+      savingBatchProgress ||
+      selectedForSave.size === 0 ||
+      selectedForSave.size > MAX_WEB_SHARE_FILES
+    ) {
+      return;
+    }
+    const items = Array.from(selectedForSave)
+      .map((tok, idx) => {
+        const entry = assetById.get(tok);
+        if (!entry?.item.downloadUrl) return null;
+        return {
+          tok,
+          url: entry.item.downloadUrl,
+          fallbackName: `photo-${idx + 1}.${entry.item.type === 'video' ? 'mp4' : 'jpg'}`,
+        };
+      })
+      .filter(
+        (entry): entry is { tok: string; url: string; fallbackName: string } => entry !== null,
+      );
+    if (items.length === 0) return;
+    const itemIds = items.map((entry) => entry.tok);
+
+    saveAbortRef.current?.abort();
+    const ac = new AbortController();
+    saveAbortRef.current = ac;
+    setSaveError(null);
+    setSavingBatchProgress({ done: 0, total: items.length });
+
+    void fetchDownloadBatch(
+      items,
+      (done, total) => setSavingBatchProgress({ done, total }),
+      ac.signal,
+    )
+      .then(async (files) => {
+        if (ac.signal.aborted) return;
+        const result = await shareFilesToPhotos(files);
+        if (result === 'gesture-required') {
+          readyShareIdsRef.current = itemIds;
+          setReadyShareFiles(files);
+        } else if (result === 'unsupported') {
+          setSaveError(p.saveToPhotosError);
+        } else if (result === 'shared') {
+          markSaved(itemIds);
+        }
+      })
+      .catch((err) => {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        setSaveError(p.saveToPhotosError);
+      })
+      .finally(() => {
+        if (saveAbortRef.current === ac) saveAbortRef.current = null;
+        setSavingBatchProgress(null);
+      });
+  }, [
+    readyShareFiles,
+    savingBatchProgress,
+    selectedForSave,
+    assetById,
+    p.saveToPhotosError,
+    markSaved,
+  ]);
+
   const [viewMode, setViewMode] = useState<'clusters' | 'flat'>(() =>
     defaultToClusters ? 'clusters' : 'flat',
   );
@@ -398,6 +821,80 @@ function ProofClusterWorkspaceInner({
   const [flatLimit, setFlatLimit] = useState(FLAT_PAGE_SIZE);
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [hideVideos, setHideVideos] = useState(false);
+  const [newAssetIds, setNewAssetIds] = useState<Set<string>>(() => new Set());
+  const [onlyNew, setOnlyNew] = useState(false);
+  const [newBannerDismissed, setNewBannerDismissed] = useState(false);
+  const sortStorageKey = `immich-folio:proof-sort:${sessionKey}`;
+  const [flatSort, setFlatSort] = useState<'newest' | 'oldest'>(() => {
+    if (typeof window === 'undefined') return 'newest';
+    try {
+      return window.localStorage.getItem(sortStorageKey) === 'oldest' ? 'oldest' : 'newest';
+    } catch {
+      return 'newest';
+    }
+  });
+  const toggleFlatSort = useCallback(() => {
+    const next = flatSort === 'newest' ? 'oldest' : 'newest';
+    setFlatSort(next);
+    setFlatLimit(FLAT_PAGE_SIZE);
+    try {
+      window.localStorage.setItem(sortStorageKey, next);
+    } catch {
+      // Ignore storage errors (private browsing)
+    }
+  }, [flatSort, sortStorageKey]);
+
+  // "New photos available" hint: compare the rendered asset fingerprint with the
+  // server's when the visitor returns to the tab (never reloads on its own).
+  const [galleryUpdate, setGalleryUpdate] = useState<{ base: string; added: number } | null>(null);
+  const pollToken = session?.token;
+  const imageCount = images.length;
+  useEffect(() => {
+    if (!isCollect || !pollToken || !assetSignature) return;
+    let cancelled = false;
+    let inFlight = false;
+    let lastCheck = Date.now();
+    const check = async () => {
+      if (cancelled || inFlight || document.visibilityState === 'hidden') return;
+      inFlight = true;
+      lastCheck = Date.now();
+      try {
+        const res = await fetch(`/api/proof/${encodeURIComponent(pollToken)}/assets-version`, {
+          cache: 'no-store',
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { count?: unknown; signature?: unknown };
+        if (cancelled || typeof data.signature !== 'string') return;
+        if (data.signature === assetSignature) {
+          setGalleryUpdate(null);
+          return;
+        }
+        const count = typeof data.count === 'number' ? data.count : imageCount;
+        setGalleryUpdate({ base: assetSignature, added: Math.max(0, count - imageCount) });
+      } catch {
+        // Silent retry on the next check
+      } finally {
+        inFlight = false;
+      }
+    };
+    const interval = window.setInterval(() => void check(), GALLERY_CHECK_INTERVAL_MS);
+    const onVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastCheck >= GALLERY_CHECK_MIN_GAP_MS
+      ) {
+        void check();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [isCollect, pollToken, assetSignature, imageCount]);
+  const seenStorageKey = `immich-folio:proof-seen:${session?.token ?? 'default'}`;
+  const seenInitRef = useRef(false);
 
   // Snapshot of assets passed into Lightbox when opened, so toggling a vote in
   // `unreviewed` filter does not yank the photo out before tagging `E` or `N`.
@@ -427,6 +924,7 @@ function ProofClusterWorkspaceInner({
       setCollapsedGroups(new Set());
       setActivatedGroups(new Set());
       setActiveDayKey(null);
+      setMoreMenuOpen(false);
       const url = new URL(window.location.href);
       url.searchParams.set('stage', stageId);
       url.searchParams.delete('photo');
@@ -442,6 +940,7 @@ function ProofClusterWorkspaceInner({
     setCollapsedGroups(new Set());
     setActivatedGroups(new Set());
     setActiveDayKey(null);
+    setMoreMenuOpen(false);
     const url = new URL(window.location.href);
     url.searchParams.delete('stage');
     url.searchParams.delete('photo');
@@ -583,26 +1082,83 @@ function ProofClusterWorkspaceInner({
   }, [images]);
 
   const hasContributors = contributorLabels.length > 0;
+  const hasUploadsEnabled = (session?.uploadTargets.length ?? 0) > 0;
   const hasVideos = useMemo(() => images.some((img) => img.type === 'video'), [images]);
+
+  useEffect(() => {
+    if (!hasUploadsEnabled && !hasContributors) return;
+    if (typeof window === 'undefined') return;
+    const currentIds = images.map((img) => img.id);
+    if (!seenInitRef.current) {
+      seenInitRef.current = true;
+      try {
+        const raw = window.localStorage.getItem(seenStorageKey);
+        if (raw) {
+          const parsed: unknown = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const prevSet = new Set(
+              parsed.filter((entry): entry is string => typeof entry === 'string'),
+            );
+            const fresh = currentIds.filter((id) => !prevSet.has(id));
+            if (fresh.length > 0) {
+              // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate new-since-last-visit IDs from localStorage
+              setNewAssetIds(new Set(fresh));
+            }
+          }
+        }
+      } catch {
+        // Ignore storage errors (private browsing / malformed entry)
+      }
+    }
+    try {
+      window.localStorage.setItem(seenStorageKey, JSON.stringify(currentIds.slice(0, 4000)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [images, seenStorageKey, hasUploadsEnabled, hasContributors]);
+
+  const newContributorSummary = useMemo(() => {
+    if (newAssetIds.size === 0) return '';
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const img of images) {
+      if (newAssetIds.has(img.id) && img.contributor && !seen.has(img.contributor)) {
+        seen.add(img.contributor);
+        names.push(img.contributor);
+      }
+    }
+    if (names.length === 0) return '';
+    if (names.length <= 3) return names.join(', ');
+    return `${names.slice(0, 3).join(', ')} +${names.length - 3}`;
+  }, [images, newAssetIds]);
   const activeFilter = session?.filter ?? 'all';
+  // "Me" = the name uploads are attributed to (collect mode only).
+  const myName = isCollect ? (session?.activeReviewer ?? '').trim().toLowerCase() : '';
+  const isMine = useCallback(
+    (contrib: string | undefined): boolean =>
+      Boolean(myName) && Boolean(contrib) && contrib!.trim().toLowerCase() === myName,
+    [myName],
+  );
   const activeSourceFilter = useMemo(() => {
     if (sourceFilter === 'all' || sourceFilter === 'primary') return sourceFilter;
+    if (sourceFilter === 'others') return myName ? 'others' : 'all';
     if (sourceFilter.startsWith('contributor:')) {
       const label = sourceFilter.slice('contributor:'.length);
       if (contributorLabels.includes(label)) return sourceFilter;
     }
     return 'all';
-  }, [sourceFilter, contributorLabels]);
+  }, [sourceFilter, contributorLabels, myName]);
 
   const matchesSource = useCallback(
     (tok: string, src: string): boolean => {
       if (src === 'all') return true;
       const contrib = assetById.get(tok)?.item.contributor;
       if (src === 'primary') return !contrib;
+      if (src === 'others') return !isMine(contrib);
       if (src.startsWith('contributor:')) return contrib === src.slice('contributor:'.length);
       return true;
     },
-    [assetById],
+    [assetById, isMine],
   );
 
   const matchesMedia = useCallback(
@@ -634,10 +1190,12 @@ function ProofClusterWorkspaceInner({
 
   const sourceScopedTokens = useMemo(
     () =>
-      activeSourceFilter === 'all'
-        ? mediaScopedTokens
-        : mediaScopedTokens.filter((tok) => matchesSource(tok, activeSourceFilter)),
-    [mediaScopedTokens, activeSourceFilter, matchesSource],
+      mediaScopedTokens.filter(
+        (tok) =>
+          (activeSourceFilter === 'all' || matchesSource(tok, activeSourceFilter)) &&
+          (!onlyNew || newAssetIds.has(tok)),
+      ),
+    [mediaScopedTokens, activeSourceFilter, matchesSource, onlyNew, newAssetIds],
   );
 
   const filterCounts = useMemo(() => {
@@ -668,28 +1226,70 @@ function ProofClusterWorkspaceInner({
 
   const sourceOptions = useMemo(() => {
     if (!hasContributors) return [];
-    const statusScoped =
-      !session || activeFilter === 'all'
-        ? mediaScopedTokens
-        : mediaScopedTokens.filter((tok) => session.matchesFilter(tok, activeFilter));
+    const statusScoped = mediaScopedTokens.filter(
+      (tok) =>
+        (!onlyNew || newAssetIds.has(tok)) &&
+        (!session || activeFilter === 'all' || session.matchesFilter(tok, activeFilter)),
+    );
     let primaryCount = 0;
+    let mineCount = 0;
     const contribCounts = new Map<string, number>();
     for (const tok of statusScoped) {
       const contrib = assetById.get(tok)?.item.contributor;
+      if (isMine(contrib)) mineCount += 1;
       if (!contrib) primaryCount += 1;
       else contribCounts.set(contrib, (contribCounts.get(contrib) ?? 0) + 1);
     }
-    return [
-      { id: 'all', label: p.filterSourceAll, count: statusScoped.length, isContributor: false },
-      { id: 'primary', label: p.filterSourcePrimary, count: primaryCount, isContributor: false },
-      ...contributorLabels.map((label) => ({
+    const othersCount = statusScoped.length - mineCount;
+    const includeOthers =
+      Boolean(myName) && ((mineCount > 0 && othersCount > 0) || activeSourceFilter === 'others');
+    const visibleContributors = contributorLabels
+      .map((label) => ({
         id: `contributor:${label}`,
         label,
         count: contribCounts.get(label) ?? 0,
         isContributor: true,
-      })),
+      }))
+      .filter((opt) => opt.count > 0 || activeSourceFilter === opt.id);
+    const includePrimary = primaryCount > 0 || activeSourceFilter === 'primary';
+    return [
+      { id: 'all', label: p.filterSourceAll, count: statusScoped.length, isContributor: false },
+      ...(includeOthers
+        ? [
+            {
+              id: 'others',
+              label: p.filterFromOthers,
+              count: othersCount,
+              isContributor: false,
+            },
+          ]
+        : []),
+      ...(includePrimary
+        ? [
+            {
+              id: 'primary',
+              label: p.filterSourcePrimary,
+              count: primaryCount,
+              isContributor: false,
+            },
+          ]
+        : []),
+      ...visibleContributors,
     ];
-  }, [hasContributors, mediaScopedTokens, session, activeFilter, assetById, p, contributorLabels]);
+  }, [
+    hasContributors,
+    mediaScopedTokens,
+    session,
+    activeFilter,
+    activeSourceFilter,
+    onlyNew,
+    newAssetIds,
+    assetById,
+    p,
+    contributorLabels,
+    isMine,
+    myName,
+  ]);
 
   const mediaScopedImages = useMemo(
     () => (hideVideos ? images.filter((img) => img.type !== 'video') : images),
@@ -778,16 +1378,61 @@ function ProofClusterWorkspaceInner({
 
   // Filtered assets for the flat grid view.
   const flatFilteredAssets = useMemo(() => {
-    if (!hideVideos && activeSourceFilter === 'all' && (!session || activeFilter === 'all')) {
-      return images;
+    const filtered =
+      !hideVideos &&
+      activeSourceFilter === 'all' &&
+      !onlyNew &&
+      (!session || activeFilter === 'all')
+        ? images
+        : images.filter(
+            (img) =>
+              matchesMedia(img.id) &&
+              matchesSource(img.id, activeSourceFilter) &&
+              (!onlyNew || newAssetIds.has(img.id)) &&
+              (!session || session.matchesFilter(img.id, activeFilter)),
+          );
+    if (onlyNew) {
+      return [...filtered].sort((a, b) => (b.uploadedAt ?? '').localeCompare(a.uploadedAt ?? ''));
     }
-    return images.filter(
-      (img) =>
-        matchesMedia(img.id) &&
-        matchesSource(img.id, activeSourceFilter) &&
-        (!session || session.matchesFilter(img.id, activeFilter)),
-    );
-  }, [images, session, activeFilter, activeSourceFilter, hideVideos, matchesMedia, matchesSource]);
+    if (!isCollect) return filtered;
+    // Collect mode: capture time, newest first by default; undated photos last.
+    const dir = flatSort === 'oldest' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      const ta = a.takenAt ?? '';
+      const tb = b.takenAt ?? '';
+      if (ta === tb) return 0;
+      if (!ta) return 1;
+      if (!tb) return -1;
+      return ta < tb ? -dir : dir;
+    });
+  }, [
+    images,
+    session,
+    activeFilter,
+    activeSourceFilter,
+    hideVideos,
+    onlyNew,
+    newAssetIds,
+    matchesMedia,
+    matchesSource,
+    isCollect,
+    flatSort,
+  ]);
+
+  // Collect mode: capture-day sections for "All photos" (only with 2+ days).
+  const flatDayTokens = useMemo(() => {
+    if (!isCollect || onlyNew) return null;
+    const byDay = new Map<string, string[]>();
+    for (const item of flatFilteredAssets) {
+      const key = flatDayKey(item);
+      const list = byDay.get(key);
+      if (list) list.push(item.id);
+      else byDay.set(key, [item.id]);
+    }
+    return byDay.size >= 2 ? byDay : null;
+  }, [isCollect, onlyNew, flatFilteredAssets]);
+
+  const hasTakenAt = useMemo(() => images.some((img) => Boolean(img.takenAt)), [images]);
 
   // Filtered groups & linear photo list for the active stage.
   const activeStageGroups = useMemo(() => {
@@ -875,7 +1520,7 @@ function ProofClusterWorkspaceInner({
   }, [activeDayKey, dayJumpItems]);
 
   useEffect(() => {
-    if (viewMode !== 'clusters' || !activeStageId || dayJumpItems.length <= 1) return;
+    if (viewMode !== 'clusters' || !activeStageId || dayJumpItems.length < 3) return;
     const container = dayGroupsRef.current;
     if (!container || typeof IntersectionObserver === 'undefined') return;
 
@@ -963,7 +1608,12 @@ function ProofClusterWorkspaceInner({
 
   // Visible stage cards when a status, source, or media filter is active on the Cluster Overview.
   const visibleClusters = useMemo(() => {
-    if (!hideVideos && activeSourceFilter === 'all' && (!session || activeFilter === 'all')) {
+    if (
+      !hideVideos &&
+      activeSourceFilter === 'all' &&
+      !onlyNew &&
+      (!session || activeFilter === 'all')
+    ) {
       return clusters;
     }
     return clusters.filter((c) =>
@@ -971,6 +1621,7 @@ function ProofClusterWorkspaceInner({
         (tok) =>
           matchesMedia(tok) &&
           matchesSource(tok, activeSourceFilter) &&
+          (!onlyNew || newAssetIds.has(tok)) &&
           (!session || session.matchesFilter(tok, activeFilter)),
       ),
     );
@@ -980,44 +1631,169 @@ function ProofClusterWorkspaceInner({
     activeFilter,
     activeSourceFilter,
     hideVideos,
+    onlyNew,
+    newAssetIds,
     matchesMedia,
     matchesSource,
   ]);
 
-  const hasActiveFilter = activeFilter !== 'all' || activeSourceFilter !== 'all' || hideVideos;
+  const hasActiveFilter =
+    activeFilter !== 'all' || activeSourceFilter !== 'all' || hideVideos || onlyNew;
+  const unsavedCandidates = useMemo(() => {
+    if (!selectMode || savedIds.size === 0) return [];
+    const list =
+      viewMode === 'clusters' && activeStage ? activeStageLinearAssets : flatFilteredAssets;
+    return list.filter((item) => !savedIds.has(item.id)).map((item) => item.id);
+  }, [selectMode, savedIds, viewMode, activeStage, activeStageLinearAssets, flatFilteredAssets]);
   const resetAllFilters = useCallback(() => {
     session?.setFilter('all');
     setSourceFilter('all');
     setHideVideos(false);
+    setOnlyNew(false);
     setCollapsedGroups(new Set());
     setFlatLimit(FLAT_PAGE_SIZE);
   }, [session]);
 
-  const progressPct =
-    globalStats.total > 0
-      ? Math.min(100, Math.round((globalStats.inBook / globalStats.total) * 100))
-      : 0;
+  const isInStage = viewMode === 'clusters' && Boolean(activeStage);
+  const showGreeting =
+    !isCollect || clientName.trim().toLowerCase() !== albumName.trim().toLowerCase();
+  const showIntroText = !isCollect || images.length === 0;
+  const showSessionIntro = !isInStage && (showGreeting || showIntroText || Boolean(validUntil));
+  const showSourceFilters = hasContributors && sourceOptions.length > 1;
+  const showHideVideos = hasVideos && (scopeVideoCount > 0 || hideVideos);
+  const showSortToggle =
+    isCollect && viewMode === 'flat' && !onlyNew && images.length > 1 && hasTakenAt;
+  const longPressHandler = canSelectForSave && !selectMode ? handleLongPressSelect : undefined;
+  const renderFlatTile = (item: PhotoItem, idx: number) => (
+    <ProofTile
+      key={item.id}
+      asset={item}
+      indexLabel={assetById.get(item.id)?.position ?? 1}
+      lightboxIndex={idx}
+      hasVote={session ? session.hasBookVote(item.id) : false}
+      voters={session ? (session.bookVotes[item.id] ?? EMPTY_VOTERS) : EMPTY_VOTERS}
+      reviewerCount={session ? session.reviewers.length : 0}
+      collaborative={session ? session.collaborative : false}
+      agreed={session ? session.isAgreed(item.id) : false}
+      needsEdit={session ? session.isNeedsEdit(item.id) : false}
+      commentCount={session ? session.getComments(item.id).length : 0}
+      submitted={session ? session.submitted : false}
+      showVoteBtn={!isCollect && Boolean(session)}
+      hideCurationBadges={isCollect}
+      isNew={newAssetIds.has(item.id)}
+      selectMode={selectMode}
+      isSaveSelected={selectedForSave.has(item.id)}
+      isSaved={isCollect && savedIds.has(item.id)}
+      onOpenAsset={handleOpenFlatAsset}
+      onToggleVote={handleToggleVote}
+      onToggleSaveSelect={toggleSaveSelection}
+      onLongPress={longPressHandler}
+    />
+  );
+  const showGalleryUpdate =
+    galleryUpdate !== null && galleryUpdate.base === assetSignature && !selectMode && !uploadOpen;
+  const showZipInMenu = isCollect && canSelectForSave && !selectMode;
+  const showAllPhotosInMenu = isInStage && showClusteringControls;
+  const hasMoreMenu = showZipInMenu || showAllPhotosInMenu;
+  const canUpload = Boolean(session && !session.submitted && session.uploadTargets.length > 0);
+  const workspaceClassName = [
+    'proof-workspace',
+    isCollect ? 'proof-workspace--collect' : '',
+    isInStage ? 'proof-workspace--in-stage' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const renderMoreMenu = () => {
+    if (!hasMoreMenu) return null;
+    return (
+      <div className="proof-more-wrap" ref={moreMenuRef}>
+        <button
+          type="button"
+          className="proof-more-trigger"
+          aria-label={p.moreActions}
+          aria-haspopup="menu"
+          aria-expanded={moreMenuOpen}
+          onClick={() => setMoreMenuOpen((prev) => !prev)}
+        >
+          <IconMoreHorizontal size={16} aria-hidden="true" />
+        </button>
+        {moreMenuOpen && (
+          <div className="proof-more-menu" role="menu" aria-label={p.moreActions}>
+            {showZipInMenu && session && (
+              <a
+                href={`${session.archiveUrl}?scope=album`}
+                download
+                role="menuitem"
+                className="proof-more-menu__item"
+                aria-disabled={downloadingAll || undefined}
+                aria-busy={downloadingAll || undefined}
+                onClick={(e) => {
+                  setMoreMenuOpen(false);
+                  startDownloadAll(e);
+                }}
+              >
+                <IconDownload size={14} aria-hidden="true" />
+                <span>{downloadingAll ? t.download.preparing : p.downloadAll}</span>
+              </a>
+            )}
+            {showAllPhotosInMenu && (
+              <button
+                type="button"
+                role="menuitem"
+                className="proof-more-menu__item"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setViewMode('flat');
+                  closeStage();
+                }}
+              >
+                <IconGrid size={14} aria-hidden="true" />
+                <span>{p.allPhotosView}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div className="proof-workspace">
-      <div className="album-header">
-        <div className="album-header__main">
-          <h1 className="album-header__title">{albumName}</h1>
-          {albumDescription && <p className="album-header__description">{albumDescription}</p>}
-          <div className="proof-session-intro">
-            <p className="proof-session-intro__greeting">{p.greeting(clientName)}</p>
-            <p className="proof-session-intro__text">
-              {session?.submitted ? p.locked : p.introCollaborative}
-            </p>
-            {validUntil && <p className="proof-session-intro__meta">{p.validUntil(validUntil)}</p>}
+    <div className={workspaceClassName}>
+      {!isInStage && (
+        <div className="album-header">
+          <div className="album-header__main">
+            <h1 className="album-header__title">{albumName}</h1>
+            {albumDescription && <p className="album-header__description">{albumDescription}</p>}
+            {showSessionIntro && (
+              <div className="proof-session-intro">
+                {showGreeting && (
+                  <p className="proof-session-intro__greeting">
+                    {isCollect ? p.collectGreeting(clientName) : p.greeting(clientName)}
+                  </p>
+                )}
+                {showIntroText && (
+                  <p className="proof-session-intro__text">
+                    {isCollect
+                      ? p.collectIntro
+                      : session?.submitted
+                        ? p.locked
+                        : p.introCollaborative}
+                  </p>
+                )}
+                {validUntil && (
+                  <p className="proof-session-intro__meta">{p.validUntil(validUntil)}</p>
+                )}
+              </div>
+            )}
           </div>
+          <p className="album-header__meta">
+            <span className="album-header__meta-count">
+              {t.common.photos(mediaScopedImages.length)}
+            </span>
+          </p>
         </div>
-        <p className="album-header__meta">
-          <span className="album-header__meta-count">
-            {t.common.photos(mediaScopedImages.length)}
-          </span>
-        </p>
-      </div>
+      )}
 
       <div className="proof-toolbar">
         {uploadNotice && (
@@ -1065,75 +1841,286 @@ function ProofClusterWorkspaceInner({
             </div>
           </div>
         )}
-        <div className="proof-toolbar__top">
-          <div className="proof-toolbar__identity">
-            {session?.collaborative && session.activeReviewer && (
-              <>
-                <span className="proof-reviewer-pill">
-                  <IconUsers size={14} aria-hidden="true" />
-                  {p.reviewingAs(session.activeReviewer)}
-                </span>
-                <button
-                  type="button"
-                  className="proof-switch-btn"
-                  onClick={() => void session.switchReviewer()}
-                >
-                  {p.switchReviewer}
-                </button>
-              </>
-            )}
-            {session && !session.submitted && session.uploadTargets.length > 0 && (
+        {showGalleryUpdate && galleryUpdate && (
+          <div className="proof-new-banner proof-update-banner" role="status" aria-live="polite">
+            <span className="proof-new-banner__dot" aria-hidden="true" />
+            <span className="proof-new-banner__text">{p.galleryUpdates(galleryUpdate.added)}</span>
+            <div className="proof-new-banner__actions">
               <button
                 type="button"
-                className="proof-upload-trigger"
-                onClick={() => setUploadOpen(true)}
-              >
-                <IconUpload size={14} aria-hidden="true" />
-                {p.uploadButton}
-              </button>
-            )}
-            {session && !session.submitted && (
-              <button
-                type="button"
-                className="proof-guide-toggle"
-                aria-expanded={guideOpen}
-                onClick={toggleGuide}
-              >
-                {p.guideToggle}
-              </button>
-            )}
-          </div>
-
-          {showClusteringControls && (
-            <div className="proof-view-tabs" role="group" aria-label={p.viewModeLabel}>
-              <button
-                type="button"
-                className="proof-view-tab"
-                aria-pressed={viewMode === 'clusters' && !activeStage}
+                className="proof-new-banner__action"
                 onClick={() => {
-                  setViewMode('clusters');
-                  if (activeStage) closeStage();
+                  setGalleryUpdate(null);
+                  startRefreshTransition(() => {
+                    router.refresh();
+                  });
                 }}
               >
-                <IconGrid size={14} aria-hidden="true" />
-                {p.stagesView}
-              </button>
-              <button
-                type="button"
-                className="proof-view-tab"
-                aria-pressed={viewMode === 'flat'}
-                onClick={() => {
-                  setViewMode('flat');
-                  if (activeStage) closeStage();
-                }}
-              >
-                {p.allPhotosView}
+                {p.galleryUpdatesLoad}
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
+        {newAssetIds.size > 0 && !newBannerDismissed && (
+          <div className="proof-new-banner" role="status" aria-live="polite">
+            <span className="proof-new-banner__dot" aria-hidden="true" />
+            <span className="proof-new-banner__text">
+              {p.newUploadsSinceLastVisit(newAssetIds.size, newContributorSummary)}
+            </span>
+            <div className="proof-new-banner__actions">
+              <button
+                type="button"
+                className="proof-new-banner__action"
+                onClick={() => {
+                  if (!onlyNew) {
+                    setOnlyNew(true);
+                    setViewMode('flat');
+                    if (activeStage) closeStage();
+                    setFlatLimit(FLAT_PAGE_SIZE);
+                  } else {
+                    setOnlyNew(false);
+                  }
+                }}
+              >
+                {onlyNew ? p.newUploadsShowAll : p.newUploadsShowOnly}
+              </button>
+              <button
+                type="button"
+                className="proof-new-banner__close"
+                aria-label={p.newUploadsDismiss}
+                onClick={() => setNewBannerDismissed(true)}
+              >
+                <IconX size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+        {isInStage && activeStage ? (
+          <>
+            <div className="proof-stage-nav">
+              <button
+                ref={stageBackBtnRef}
+                type="button"
+                className="proof-back-link"
+                aria-label={p.backToStages}
+                onClick={closeStage}
+              >
+                <IconChevronLeft size={16} aria-hidden="true" />
+                <span>{p.stagesView}</span>
+              </button>
+              <div className="proof-stage-nav__actions">
+                {canUpload && (
+                  <button
+                    type="button"
+                    className="proof-upload-trigger proof-upload-trigger--compact"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      setUploadOpen(true);
+                    }}
+                  >
+                    <IconUpload size={14} aria-hidden="true" />
+                    <span>{p.uploadShort}</span>
+                  </button>
+                )}
+                {canSelectForSave && (
+                  <button
+                    type="button"
+                    className="proof-select-trigger proof-select-trigger--compact"
+                    aria-pressed={selectMode}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      if (selectMode) exitSelectMode();
+                      else setSelectMode(true);
+                    }}
+                  >
+                    {!selectMode && <IconDownload size={14} aria-hidden="true" />}
+                    <span>{selectMode ? p.selectDone : p.saveShort}</span>
+                  </button>
+                )}
+                {renderMoreMenu()}
+              </div>
+            </div>
+            {!isCollect &&
+              ((session?.collaborative && session.activeReviewer) ||
+                (session && !session.submitted)) && (
+                <div className="proof-toolbar__identity">
+                  {session?.collaborative && session.activeReviewer && (
+                    <>
+                      <span className="proof-reviewer-pill">
+                        <IconUsers size={14} aria-hidden="true" />
+                        {p.reviewingAs(session.activeReviewer)}
+                      </span>
+                      <button
+                        type="button"
+                        className="proof-switch-btn"
+                        onClick={() => void session.switchReviewer()}
+                      >
+                        {p.switchReviewer}
+                      </button>
+                    </>
+                  )}
+                  {session && !session.submitted && (
+                    <button
+                      type="button"
+                      className="proof-guide-toggle"
+                      aria-expanded={guideOpen}
+                      onClick={toggleGuide}
+                    >
+                      {p.guideToggle}
+                    </button>
+                  )}
+                </div>
+              )}
+            <div className="proof-stage-head">
+              <div className="proof-stage-head__text">
+                <h2 className="proof-stage-bar__title">{stageName(activeStage)}</h2>
+                <span className="proof-stage-bar__dates">
+                  {[
+                    activeStage.country,
+                    formatDateSpan(activeStage.startDate, activeStage.endDate, t.dateLocale),
+                    t.common.photos(activeStageLinearAssets.length),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </div>
+              {activeStageGroups.length > 1 && (
+                <div className="proof-stage-bar__actions">
+                  <button
+                    type="button"
+                    className="proof-back-btn"
+                    disabled={collapsedGroups.size === 0}
+                    onClick={() => setCollapsedGroups(new Set())}
+                  >
+                    {p.expandAllDays}
+                  </button>
+                  <button
+                    type="button"
+                    className="proof-back-btn"
+                    disabled={collapsedGroups.size >= activeStageGroups.length}
+                    onClick={() => setCollapsedGroups(new Set(activeStageGroups.map((g) => g.id)))}
+                  >
+                    {p.collapseAllDays}
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="proof-toolbar__top">
+            <div className="proof-toolbar__identity">
+              {session?.collaborative && session.activeReviewer && (
+                <>
+                  <span className="proof-reviewer-pill">
+                    <IconUsers size={14} aria-hidden="true" />
+                    {isCollect
+                      ? p.collectJoinedAs(session.activeReviewer)
+                      : p.reviewingAs(session.activeReviewer)}
+                  </span>
+                  <button
+                    type="button"
+                    className="proof-switch-btn"
+                    onClick={() => void session.switchReviewer()}
+                  >
+                    {p.switchReviewer}
+                  </button>
+                </>
+              )}
+              {canUpload && (
+                <button
+                  type="button"
+                  className="proof-upload-trigger"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setUploadOpen(true);
+                  }}
+                >
+                  <IconUpload size={14} aria-hidden="true" />
+                  {p.uploadButton}
+                </button>
+              )}
+              {canSelectForSave && (
+                <>
+                  <button
+                    type="button"
+                    className="proof-select-trigger"
+                    aria-pressed={selectMode}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      if (selectMode) exitSelectMode();
+                      else setSelectMode(true);
+                    }}
+                  >
+                    {!selectMode && <IconDownload size={14} aria-hidden="true" />}
+                    {selectMode ? p.selectDone : p.selectPhotos}
+                  </button>
+                  {renderMoreMenu()}
+                </>
+              )}
+              {!isCollect && session && !session.submitted && (
+                <button
+                  type="button"
+                  className="proof-guide-toggle"
+                  aria-expanded={guideOpen}
+                  onClick={toggleGuide}
+                >
+                  {p.guideToggle}
+                </button>
+              )}
+            </div>
 
-        {guideOpen && session && !session.submitted && (
+            {(showClusteringControls || showSortToggle) && (
+              <div className="proof-view-row">
+                {showClusteringControls && (
+                  <div className="proof-view-tabs" role="group" aria-label={p.viewModeLabel}>
+                    <button
+                      type="button"
+                      className="proof-view-tab"
+                      aria-pressed={viewMode === 'flat'}
+                      onClick={() => {
+                        setViewMode('flat');
+                        if (activeStage) closeStage();
+                      }}
+                    >
+                      {p.allPhotosView}
+                    </button>
+                    <button
+                      type="button"
+                      className="proof-view-tab"
+                      aria-pressed={viewMode === 'clusters' && !activeStage}
+                      onClick={() => {
+                        setViewMode('clusters');
+                        if (activeStage) closeStage();
+                      }}
+                    >
+                      <IconGrid size={14} aria-hidden="true" />
+                      {p.stagesView}
+                    </button>
+                  </div>
+                )}
+                {showSortToggle && (
+                  <button
+                    type="button"
+                    className="proof-sort-toggle"
+                    aria-label={`${p.sortLabel}: ${
+                      flatSort === 'newest' ? p.sortNewest : p.sortOldest
+                    }`}
+                    onClick={toggleFlatSort}
+                  >
+                    {flatSort === 'newest' ? (
+                      <IconArrowDown size={14} aria-hidden="true" />
+                    ) : (
+                      <IconArrowUp size={14} aria-hidden="true" />
+                    )}
+                    <span>{flatSort === 'newest' ? p.sortNewest : p.sortOldest}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isCollect && guideOpen && session && !session.submitted && (
           <section className="proof-guide" aria-label={p.guideTitle}>
             <div className="proof-guide__head">
               <strong>{p.guideTitle}</strong>
@@ -1167,59 +2154,78 @@ function ProofClusterWorkspaceInner({
           </section>
         )}
 
-        <div className="proof-progress">
-          <div className="proof-progress__stats">
-            <span className="proof-progress__stat">
-              <strong>{globalStats.inBook}</strong> / {globalStats.total} {p.statInBookLabel}
-            </span>
-            {session?.collaborative && globalStats.myPicks > 0 && (
+        {!isCollect && (
+          <div className="proof-progress">
+            <div className="proof-progress__stats">
               <span className="proof-progress__stat">
-                <strong>{globalStats.myPicks}</strong> {p.statMyPicksLabel}
+                <strong>{globalStats.inBook}</strong> / {globalStats.total} {p.statInBookLabel}
               </span>
-            )}
-            {session?.collaborative &&
-              !session.allowOpenGuests &&
-              session.reviewers.length >= 2 && (
+              {session?.collaborative && globalStats.myPicks > 0 && (
                 <span className="proof-progress__stat">
-                  <strong>{globalStats.agreed}</strong>{' '}
-                  {session.reviewers.length === 2 ? p.statAgreedLabel : p.statAllAgreedLabel}
+                  <strong>{globalStats.myPicks}</strong> {p.statMyPicksLabel}
                 </span>
               )}
-            {session?.collaborative &&
-              (session.allowOpenGuests || session.reviewers.length >= 3) &&
-              globalStats.popular > 0 && (
+              {session?.collaborative &&
+                !session.allowOpenGuests &&
+                session.reviewers.length >= 2 && (
+                  <span className="proof-progress__stat">
+                    <strong>{globalStats.agreed}</strong>{' '}
+                    {session.reviewers.length === 2 ? p.statAgreedLabel : p.statAllAgreedLabel}
+                  </span>
+                )}
+              {session?.collaborative &&
+                (session.allowOpenGuests || session.reviewers.length >= 3) &&
+                globalStats.popular > 0 && (
+                  <span className="proof-progress__stat">
+                    <strong>{globalStats.popular}</strong> {p.statPopularLabel}
+                  </span>
+                )}
+              {globalStats.needsEdit > 0 && (
                 <span className="proof-progress__stat">
-                  <strong>{globalStats.popular}</strong> {p.statPopularLabel}
+                  <strong>{globalStats.needsEdit}</strong> {p.statNeedsEditLabel}
                 </span>
               )}
-            {globalStats.needsEdit > 0 && (
-              <span className="proof-progress__stat">
-                <strong>{globalStats.needsEdit}</strong> {p.statNeedsEditLabel}
-              </span>
+            </div>
+            {session?.collaborative && globalStats.voterCounts.length > 0 && (
+              <div className="proof-progress__voters">
+                {globalStats.voterCounts.slice(0, 6).map((v) => (
+                  <span key={v.name} className="proof-progress__voter">
+                    {v.name}: {v.count}
+                  </span>
+                ))}
+                {globalStats.voterCounts.length > 6 && (
+                  <span className="proof-progress__voter">
+                    +{globalStats.voterCounts.length - 6}
+                  </span>
+                )}
+              </div>
             )}
           </div>
-          {session?.collaborative && globalStats.voterCounts.length > 0 && (
-            <div className="proof-progress__voters">
-              {globalStats.voterCounts.slice(0, 6).map((v) => (
-                <span key={v.name} className="proof-progress__voter">
-                  {v.name}: {v.count}
-                </span>
-              ))}
-              {globalStats.voterCounts.length > 6 && (
-                <span className="proof-progress__voter">+{globalStats.voterCounts.length - 6}</span>
-              )}
-            </div>
-          )}
-          {globalStats.inBook > 0 && (
-            <div className="proof-progress__track" aria-hidden="true">
-              <div className="proof-progress__fill" style={{ width: `${progressPct}%` }} />
-            </div>
-          )}
-        </div>
+        )}
 
-        {(hasContributors || hasVideos) && (
+        {(showSourceFilters || showHideVideos || newAssetIds.size > 0) && (
           <div className="proof-filters-top">
-            {hasContributors && (
+            {newAssetIds.size > 0 && (
+              <button
+                type="button"
+                className="proof-filter-pill proof-filter-pill--new"
+                aria-pressed={onlyNew}
+                onClick={() => {
+                  if (!onlyNew) {
+                    setOnlyNew(true);
+                    setViewMode('flat');
+                    if (activeStage) closeStage();
+                    setFlatLimit(FLAT_PAGE_SIZE);
+                  } else {
+                    setOnlyNew(false);
+                  }
+                }}
+              >
+                <span>{p.newUploadsPill}</span>
+                <span className="proof-filter-pill__count">{newAssetIds.size}</span>
+              </button>
+            )}
+            {showSourceFilters && (
               <div
                 className="proof-filters proof-filters--source"
                 role="group"
@@ -1244,7 +2250,7 @@ function ProofClusterWorkspaceInner({
                 ))}
               </div>
             )}
-            {hasVideos && (
+            {showHideVideos && (
               <label className="proof-hide-videos">
                 <input
                   type="checkbox"
@@ -1262,24 +2268,26 @@ function ProofClusterWorkspaceInner({
           </div>
         )}
 
-        <div className="proof-filters" role="group" aria-label={p.filterGroupLabel}>
-          {filterOptions.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              className="proof-filter-pill"
-              aria-pressed={activeFilter === opt.id}
-              onClick={() => {
-                session?.setFilter(opt.id);
-                setCollapsedGroups(new Set());
-                setFlatLimit(FLAT_PAGE_SIZE);
-              }}
-            >
-              <span>{opt.label}</span>
-              <span className="proof-filter-pill__count">{opt.count}</span>
-            </button>
-          ))}
-        </div>
+        {!isCollect && (
+          <div className="proof-filters" role="group" aria-label={p.filterGroupLabel}>
+            {filterOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="proof-filter-pill"
+                aria-pressed={activeFilter === opt.id}
+                onClick={() => {
+                  session?.setFilter(opt.id);
+                  setCollapsedGroups(new Set());
+                  setFlatLimit(FLAT_PAGE_SIZE);
+                }}
+              >
+                <span>{opt.label}</span>
+                <span className="proof-filter-pill__count">{opt.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Cluster Overview Landing View */}
@@ -1287,12 +2295,35 @@ function ProofClusterWorkspaceInner({
         <>
           {visibleClusters.length === 0 ? (
             <div className="empty-state" role="status">
-              <p className="empty-state__text">{p.filterNoMatches}</p>
-              <div className="empty-state__actions">
-                <button type="button" className="empty-state__button" onClick={resetAllFilters}>
-                  {p.filterAll}
-                </button>
-              </div>
+              {images.length === 0 ? (
+                <>
+                  <p className="empty-state__title">
+                    {isCollect ? p.collectEmptyTitle : p.filterNoMatches}
+                  </p>
+                  {isCollect && <p className="empty-state__text">{p.collectEmptyText}</p>}
+                  {session && !session.submitted && session.uploadTargets.length > 0 && (
+                    <div className="empty-state__actions">
+                      <button
+                        type="button"
+                        className="empty-state__button"
+                        onClick={() => setUploadOpen(true)}
+                      >
+                        <IconUpload size={15} aria-hidden="true" />
+                        {p.uploadButton}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="empty-state__text">{p.filterNoMatches}</p>
+                  <div className="empty-state__actions">
+                    <button type="button" className="empty-state__button" onClick={resetAllFilters}>
+                      {p.filterAll}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <div className="proof-stages-grid">
@@ -1371,16 +2402,23 @@ function ProofClusterWorkspaceInner({
                           {[cluster.country, dates].filter(Boolean).join(' · ')}
                         </p>
                       )}
-                      <div className="proof-stage-card__track" aria-hidden="true">
-                        <div className="proof-stage-card__fill" style={{ width: `${stagePct}%` }} />
-                      </div>
-                      <div className="proof-stage-card__badges">
-                        <span>{p.statInBook(stageBook)}</span>
-                        {session?.collaborative && stageAgreed > 0 && (
-                          <span>· {p.statAgreed(stageAgreed)}</span>
-                        )}
-                        {stageNeedsEdit > 0 && <span>· {p.statNeedsEdit(stageNeedsEdit)}</span>}
-                      </div>
+                      {!isCollect && (
+                        <>
+                          <div className="proof-stage-card__track" aria-hidden="true">
+                            <div
+                              className="proof-stage-card__fill"
+                              style={{ width: `${stagePct}%` }}
+                            />
+                          </div>
+                          <div className="proof-stage-card__badges">
+                            <span>{p.statInBook(stageBook)}</span>
+                            {session?.collaborative && stageAgreed > 0 && (
+                              <span>· {p.statAgreed(stageAgreed)}</span>
+                            )}
+                            {stageNeedsEdit > 0 && <span>· {p.statNeedsEdit(stageNeedsEdit)}</span>}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </article>
                 );
@@ -1393,52 +2431,7 @@ function ProofClusterWorkspaceInner({
       {/* Active Stage View — mounts ONLY the active stage's expanded Level-2 sub-groups */}
       {viewMode === 'clusters' && activeStage && (
         <>
-          <div className="proof-stage-bar">
-            <div className="proof-stage-bar__left">
-              <button
-                ref={stageBackBtnRef}
-                type="button"
-                className="proof-back-btn"
-                onClick={closeStage}
-              >
-                &larr; {p.backToStages}
-              </button>
-              <div>
-                <h2 className="proof-stage-bar__title">{stageName(activeStage)}</h2>
-                <span className="proof-stage-bar__dates">
-                  {[
-                    activeStage.country,
-                    formatDateSpan(activeStage.startDate, activeStage.endDate, t.dateLocale),
-                    t.common.photos(activeStageLinearAssets.length),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </div>
-            </div>
-            {activeStageGroups.length > 1 && (
-              <div className="proof-stage-bar__actions">
-                <button
-                  type="button"
-                  className="proof-back-btn"
-                  disabled={collapsedGroups.size === 0}
-                  onClick={() => setCollapsedGroups(new Set())}
-                >
-                  {p.expandAllDays}
-                </button>
-                <button
-                  type="button"
-                  className="proof-back-btn"
-                  disabled={collapsedGroups.size >= activeStageGroups.length}
-                  onClick={() => setCollapsedGroups(new Set(activeStageGroups.map((g) => g.id)))}
-                >
-                  {p.collapseAllDays}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {dayJumpItems.length > 1 && (
+          {dayJumpItems.length >= 3 && (
             <nav className="proof-day-nav" aria-label={stageName(activeStage)}>
               <div className="proof-day-nav__inner">
                 {dayJumpItems.map((item) => {
@@ -1492,11 +2485,13 @@ function ProofClusterWorkspaceInner({
                   }
                 }
                 const statParts = [t.common.photos(group.items.length)];
-                if (groupBook > 0) statParts.push(p.statInBook(groupBook));
-                if (session?.collaborative && groupAgreed > 0) {
-                  statParts.push(p.statAgreed(groupAgreed));
+                if (!isCollect) {
+                  if (groupBook > 0) statParts.push(p.statInBook(groupBook));
+                  if (session?.collaborative && groupAgreed > 0) {
+                    statParts.push(p.statAgreed(groupAgreed));
+                  }
+                  if (groupNeedsEdit > 0) statParts.push(p.statNeedsEdit(groupNeedsEdit));
                 }
-                if (groupNeedsEdit > 0) statParts.push(p.statNeedsEdit(groupNeedsEdit));
 
                 return (
                   <section
@@ -1505,47 +2500,58 @@ function ProofClusterWorkspaceInner({
                     data-day-key={dayKey}
                     className={`proof-day-group${isOpen ? '' : ' proof-day-group--collapsed'}`}
                   >
-                    <button
-                      type="button"
-                      className="proof-day-group__header"
-                      aria-expanded={isOpen}
-                      onClick={() => {
-                        setCollapsedGroups((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(group.id)) next.delete(group.id);
-                          else next.add(group.id);
-                          return next;
-                        });
-                      }}
-                    >
-                      <span className="proof-day-group__title-wrap">
-                        <span className="proof-day-group__heading">{heading}</span>
-                        <span className="proof-day-group__stats">{statParts.join(' · ')}</span>
-                      </span>
-                      <span className="proof-day-group__meta">
-                        {!isOpen && group.items.length > 0 && (
-                          <span className="proof-day-group__strip" aria-hidden="true">
-                            {group.items.slice(0, 4).map(({ item }) => (
-                              <span key={item.id} className="proof-day-group__thumb">
-                                <Image
-                                  src={item.thumbUrl}
-                                  alt=""
-                                  fill
-                                  loading="lazy"
-                                  sizes="48px"
-                                  style={{ objectFit: 'cover' }}
-                                />
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                        {isOpen ? (
-                          <IconChevronUp size={16} aria-hidden="true" />
-                        ) : (
-                          <IconChevronDown size={16} aria-hidden="true" />
-                        )}
-                      </span>
-                    </button>
+                    <div className="proof-day-group__row">
+                      <button
+                        type="button"
+                        className="proof-day-group__header"
+                        aria-expanded={isOpen}
+                        onClick={() => {
+                          setCollapsedGroups((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(group.id)) next.delete(group.id);
+                            else next.add(group.id);
+                            return next;
+                          });
+                        }}
+                      >
+                        <span className="proof-day-group__title-wrap">
+                          <span className="proof-day-group__heading">{heading}</span>
+                          <span className="proof-day-group__stats">{statParts.join(' · ')}</span>
+                        </span>
+                        <span className="proof-day-group__meta">
+                          {!isOpen && group.items.length > 0 && (
+                            <span className="proof-day-group__strip" aria-hidden="true">
+                              {group.items.slice(0, 4).map(({ item }) => (
+                                <span key={item.id} className="proof-day-group__thumb">
+                                  <Image
+                                    src={item.thumbUrl}
+                                    alt=""
+                                    fill
+                                    loading="lazy"
+                                    sizes="48px"
+                                    style={{ objectFit: 'cover' }}
+                                  />
+                                </span>
+                              ))}
+                            </span>
+                          )}
+                          {isOpen ? (
+                            <IconChevronUp size={16} aria-hidden="true" />
+                          ) : (
+                            <IconChevronDown size={16} aria-hidden="true" />
+                          )}
+                        </span>
+                      </button>
+                      {selectMode && isOpen && (
+                        <button
+                          type="button"
+                          className="proof-day-select-btn"
+                          onClick={() => toggleDaySelection(group.items.map((i) => i.item.id))}
+                        >
+                          {p.selectDay}
+                        </button>
+                      )}
+                    </div>
                     {isOpen && (
                       <div className="proof-day-group__body">
                         <DayPhotoGrid
@@ -1555,8 +2561,15 @@ function ProofClusterWorkspaceInner({
                             groupIndex === 0 || hasActiveFilter || activatedGroups.has(group.id)
                           }
                           session={session}
+                          isCollect={isCollect}
+                          newAssetIds={newAssetIds}
+                          selectMode={selectMode}
+                          selectedForSave={selectedForSave}
+                          savedIds={savedIds}
                           onOpenAsset={handleOpenStageAsset}
                           onToggleVote={handleToggleVote}
+                          onToggleSaveSelect={toggleSaveSelection}
+                          onLongPress={longPressHandler}
                         />
                       </div>
                     )}
@@ -1573,36 +2586,83 @@ function ProofClusterWorkspaceInner({
         <div className="proof-day-groups">
           {flatFilteredAssets.length === 0 ? (
             <div className="empty-state" role="status">
-              <p className="empty-state__text">{p.filterNoMatches}</p>
-              <div className="empty-state__actions">
-                <button type="button" className="empty-state__button" onClick={resetAllFilters}>
-                  {p.filterAll}
-                </button>
-              </div>
+              {images.length === 0 ? (
+                <>
+                  <p className="empty-state__title">
+                    {isCollect ? p.collectEmptyTitle : p.filterNoMatches}
+                  </p>
+                  {isCollect && <p className="empty-state__text">{p.collectEmptyText}</p>}
+                  {session && !session.submitted && session.uploadTargets.length > 0 && (
+                    <div className="empty-state__actions">
+                      <button
+                        type="button"
+                        className="empty-state__button"
+                        onClick={() => setUploadOpen(true)}
+                      >
+                        <IconUpload size={15} aria-hidden="true" />
+                        {p.uploadButton}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="empty-state__text">{p.filterNoMatches}</p>
+                  <div className="empty-state__actions">
+                    <button type="button" className="empty-state__button" onClick={resetAllFilters}>
+                      {p.filterAll}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <>
-              <div className="proof-photo-grid" data-lightbox-group>
-                {flatFilteredAssets.slice(0, flatLimit).map((item, idx) => (
-                  <ProofTile
-                    key={item.id}
-                    asset={item}
-                    indexLabel={assetById.get(item.id)?.position ?? 1}
-                    lightboxIndex={idx}
-                    hasVote={session ? session.hasBookVote(item.id) : false}
-                    voters={session ? (session.bookVotes[item.id] ?? EMPTY_VOTERS) : EMPTY_VOTERS}
-                    reviewerCount={session ? session.reviewers.length : 0}
-                    collaborative={session ? session.collaborative : false}
-                    agreed={session ? session.isAgreed(item.id) : false}
-                    needsEdit={session ? session.isNeedsEdit(item.id) : false}
-                    commentCount={session ? session.getComments(item.id).length : 0}
-                    submitted={session ? session.submitted : false}
-                    showVoteBtn={Boolean(session)}
-                    onOpenAsset={handleOpenFlatAsset}
-                    onToggleVote={handleToggleVote}
-                  />
-                ))}
-              </div>
+              {flatDayTokens ? (
+                <div className="proof-flat-days" data-lightbox-group>
+                  {buildFlatSections(flatFilteredAssets.slice(0, flatLimit)).map((section) => {
+                    const dayTokens = flatDayTokens.get(section.key) ?? [];
+                    const heading = formatDayHeading(
+                      section.key === UNDATED_DAY ? null : section.key,
+                      'all-day',
+                      t.dateLocale,
+                      p,
+                    );
+                    return (
+                      <section
+                        key={`${section.key}-${section.items[0].idx}`}
+                        className="proof-flat-day"
+                        aria-label={heading}
+                      >
+                        <div className="proof-flat-day__header">
+                          <h3 className="proof-flat-day__heading">{heading}</h3>
+                          <span className="proof-flat-day__count">
+                            {t.common.photos(dayTokens.length)}
+                          </span>
+                          {selectMode && canSelectForSave && (
+                            <button
+                              type="button"
+                              className="proof-day-select-btn"
+                              onClick={() => toggleDaySelection(dayTokens)}
+                            >
+                              {p.selectDay}
+                            </button>
+                          )}
+                        </div>
+                        <div className="proof-photo-grid">
+                          {section.items.map(({ item, idx }) => renderFlatTile(item, idx))}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="proof-photo-grid" data-lightbox-group>
+                  {flatFilteredAssets
+                    .slice(0, flatLimit)
+                    .map((item, idx) => renderFlatTile(item, idx))}
+                </div>
+              )}
               {flatFilteredAssets.length > flatLimit && (
                 <div className="proof-load-more">
                   <button
@@ -1621,6 +2681,108 @@ function ProofClusterWorkspaceInner({
 
       <ProofSessionControls hideFilterButton />
 
+      {selectMode && canSelectForSave && (
+        <div className="proof-save-bar" role="region" aria-label={p.selectPhotos}>
+          <div className="proof-save-bar__top">
+            <span className="proof-save-bar__count">{p.selectedCount(selectedForSave.size)}</span>
+            <div className="proof-save-bar__quick">
+              {unsavedCandidates.length > 0 && (
+                <button
+                  type="button"
+                  className="proof-save-bar__link"
+                  onClick={() => {
+                    setSelectedForSave(new Set(unsavedCandidates));
+                    setReadyShareFiles(null);
+                    setSaveError(null);
+                  }}
+                >
+                  {p.selectUnsaved}
+                </button>
+              )}
+              {newAssetIds.size > 0 && (
+                <button
+                  type="button"
+                  className="proof-save-bar__link"
+                  onClick={() => {
+                    setSelectedForSave(new Set(newAssetIds));
+                    setReadyShareFiles(null);
+                    setSaveError(null);
+                  }}
+                >
+                  {p.selectNew}
+                </button>
+              )}
+              {selectedForSave.size > 0 && (
+                <button
+                  type="button"
+                  className="proof-save-bar__link"
+                  onClick={() => {
+                    setSelectedForSave(new Set());
+                    setReadyShareFiles(null);
+                    setSaveError(null);
+                  }}
+                >
+                  {p.selectClear}
+                </button>
+              )}
+              <button type="button" className="proof-save-bar__link" onClick={exitSelectMode}>
+                {p.selectDone}
+              </button>
+            </div>
+          </div>
+          {(saveError || (canSaveToPhotos && selectedForSave.size > MAX_WEB_SHARE_FILES)) && (
+            <p className="proof-save-bar__note" role={saveError ? 'alert' : 'status'}>
+              {saveError ?? p.saveToPhotosLimit(MAX_WEB_SHARE_FILES)}
+            </p>
+          )}
+          <div className="proof-save-bar__actions">
+            {readyShareFiles ? (
+              <button
+                type="button"
+                className="proof-save-bar__btn proof-save-bar__btn--primary"
+                onClick={handleSaveBatchToPhotos}
+              >
+                <IconDownload size={15} aria-hidden="true" />
+                {p.saveToPhotosReady(readyShareFiles.length)}
+              </button>
+            ) : (
+              canSaveToPhotos && (
+                <button
+                  type="button"
+                  className="proof-save-bar__btn proof-save-bar__btn--primary"
+                  disabled={
+                    selectedForSave.size === 0 ||
+                    selectedForSave.size > MAX_WEB_SHARE_FILES ||
+                    Boolean(savingBatchProgress)
+                  }
+                  aria-busy={Boolean(savingBatchProgress) || undefined}
+                  onClick={handleSaveBatchToPhotos}
+                >
+                  <IconDownload size={15} aria-hidden="true" />
+                  {savingBatchProgress
+                    ? p.saveToPhotosPreparing(savingBatchProgress.done, savingBatchProgress.total)
+                    : p.saveToPhotos(selectedForSave.size)}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              className={`proof-save-bar__btn${
+                canSaveToPhotos ? '' : ' proof-save-bar__btn--primary'
+              }`}
+              disabled={
+                selectedForSave.size === 0 || downloadingAll || Boolean(savingBatchProgress)
+              }
+              aria-busy={downloadingAll || undefined}
+              onClick={submitSelectedZip}
+            >
+              <IconDownload size={15} aria-hidden="true" />
+              {downloadingAll ? t.download.preparing : p.downloadSelectedZip(selectedForSave.size)}
+            </button>
+          </div>
+        </div>
+      )}
+
       {session && session.uploadTargets.length > 0 && (
         <ProofUploadDrawer
           open={uploadOpen}
@@ -1629,6 +2791,7 @@ function ProofClusterWorkspaceInner({
           uploadTargets={session.uploadTargets}
           activeReviewer={session.activeReviewer}
           allowOpenGuests={session.allowOpenGuests}
+          mode={session.mode}
           onBatchComplete={() => {
             startRefreshTransition(() => {
               router.refresh();
@@ -1656,6 +2819,7 @@ function ProofClusterWorkspaceInner({
           albumName={albumName}
           watermark={watermark}
           showExifToggle={showExifPanel}
+          onAssetSaved={isCollect ? markSavedOne : undefined}
         />
       )}
     </div>
@@ -1682,6 +2846,7 @@ export function ProofClusterWorkspace(props: ProofClusterWorkspaceProps) {
         validUntil={props.validUntil}
         watermark={props.watermark}
         showExifPanel={props.showExifPanel}
+        assetSignature={props.assetSignature}
       />
     </ProofingProvider>
   );

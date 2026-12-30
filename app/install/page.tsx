@@ -14,6 +14,7 @@ import './install.css';
 export const metadata: Metadata = {
   title: 'Install Immich Folio',
   robots: { index: false, follow: false },
+  referrer: 'no-referrer',
 };
 
 /**
@@ -65,6 +66,7 @@ export default async function InstallPage({
       hasExistingGallery={existing.hasGalleryYaml}
       hasExistingSettings={existing.hasSettingsYaml}
       hasEnvAdminPassword={existing.hasEnvAdminPassword}
+      hasProxyAdminAuth={existing.hasProxyAdminAuth}
       setupToken={token!}
     />
   );
