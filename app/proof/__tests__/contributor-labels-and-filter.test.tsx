@@ -636,8 +636,17 @@ describe('Collect (event / shared upload) mode', () => {
     const newTiles = document.querySelectorAll('.proof-tile__contributor-name');
     expect(Array.from(newTiles).map((el) => el.textContent)).toEqual(['Tom', 'Julia']);
 
+    // Source pills reflect onlyNew counts: Ralf (0 new) disappears, All sources drops to 2.
+    const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
+    expect(within(sourceGroup).getByRole('button', { name: /All sources\s*2/ })).toBeTruthy();
+    expect(within(sourceGroup).queryByRole('button', { name: /Ralf/ })).toBeNull();
+    expect(within(sourceGroup).getByRole('button', { name: /Julia\s*1/ })).toBeTruthy();
+    expect(within(sourceGroup).getByRole('button', { name: /Tom\s*1/ })).toBeTruthy();
+
     fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(document.querySelectorAll('.proof-tile')).toHaveLength(3);
+    expect(within(sourceGroup).getByRole('button', { name: /All sources\s*3/ })).toBeTruthy();
+    expect(within(sourceGroup).getByRole('button', { name: /Ralf\s*1/ })).toBeTruthy();
 
     vi.unstubAllGlobals();
   });

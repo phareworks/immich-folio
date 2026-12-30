@@ -975,10 +975,11 @@ function ProofClusterWorkspaceInner({
 
   const sourceOptions = useMemo(() => {
     if (!hasContributors) return [];
-    const statusScoped =
-      !session || activeFilter === 'all'
-        ? mediaScopedTokens
-        : mediaScopedTokens.filter((tok) => session.matchesFilter(tok, activeFilter));
+    const statusScoped = mediaScopedTokens.filter(
+      (tok) =>
+        (!onlyNew || newAssetIds.has(tok)) &&
+        (!session || activeFilter === 'all' || session.matchesFilter(tok, activeFilter)),
+    );
     let primaryCount = 0;
     const contribCounts = new Map<string, number>();
     for (const tok of statusScoped) {
@@ -1015,6 +1016,8 @@ function ProofClusterWorkspaceInner({
     session,
     activeFilter,
     activeSourceFilter,
+    onlyNew,
+    newAssetIds,
     assetById,
     p,
     contributorLabels,

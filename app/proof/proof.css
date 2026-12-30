@@ -202,6 +202,12 @@
 html:has(.proof-workspace),
 body:has(.proof-workspace) {
   overflow-x: clip;
+  max-width: 100%;
+}
+
+body:has(.proof-workspace) > .main {
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 [data-theme='light'] .proof-workspace {
@@ -227,6 +233,8 @@ body:has(.proof-workspace) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .proof-toolbar__identity {
@@ -354,6 +362,8 @@ body:has(.proof-workspace) {
   display: inline-flex;
   align-items: center;
   gap: 20px;
+  min-width: 0;
+  max-width: 100%;
   padding: 0;
   border: none;
   border-bottom: 1px solid var(--border-subtle);
@@ -398,10 +408,12 @@ body:has(.proof-workspace) {
 
 .proof-stage-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .proof-back-link {
@@ -431,6 +443,8 @@ body:has(.proof-workspace) {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .proof-stage-head {
@@ -440,6 +454,7 @@ body:has(.proof-workspace) {
   justify-content: space-between;
   gap: 8px 16px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .proof-stage-head__text {
@@ -2034,14 +2049,31 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
     gap: 6px;
   }
 
+  .proof-gate__input,
+  .proof-upload-target select,
+  .proof-upload-target input {
+    font-size: 16px;
+  }
+
   .proof-workspace--collect .proof-toolbar__identity {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .proof-workspace--collect .proof-toolbar__identity .proof-upload-trigger {
     flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
     justify-content: center;
+  }
+
+  .proof-workspace--collect .proof-toolbar__identity .proof-select-trigger {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
   }
 
   .proof-reviewer-pill,
@@ -2050,8 +2082,10 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
   .proof-select-trigger,
   .proof-download-trigger {
     min-height: 34px;
-    padding: 5px 12px;
-    font-size: 0.78rem;
+    padding: 5px 10px;
+    gap: 5px;
+    font-size: 0.76rem;
+    max-width: 100%;
   }
 
   .proof-upload-trigger--compact,
@@ -2090,8 +2124,12 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
   }
 
   .proof-filters-top {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     gap: 6px;
@@ -2106,16 +2144,17 @@ body:has(.proof-upload-backdrop) .scroll-to-top {
     padding-bottom: 0;
   }
 
-  .proof-filters--source {
-    flex-wrap: nowrap;
-    overflow-x: visible;
-    flex-shrink: 0;
-  }
-
   .proof-filters {
     flex-wrap: wrap;
     overflow-x: visible;
     gap: 6px;
+  }
+
+  .proof-filters--source {
+    flex-wrap: nowrap;
+    overflow-x: visible;
+    flex-shrink: 0;
+    max-width: none;
   }
 
   .proof-filter-pill,
