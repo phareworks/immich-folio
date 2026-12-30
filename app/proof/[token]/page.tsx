@@ -22,6 +22,7 @@ import {
   findSessionByToken,
   isCollaborative,
   isExpired,
+  isProofZoomAllowed,
   isSubmitAllowed,
   requiresProofGate,
   uploadTargetsForSession,
@@ -106,13 +107,15 @@ export default async function ProofPage({ params }: ProofPageProps) {
   if (!merged) notFound();
   const album = merged.album;
   const media = album.assets.filter((a) => a.type === 'IMAGE' || a.type === 'VIDEO');
+  const allowZoom = isProofZoomAllowed(session, config.zoom);
   const images = toPhotoItems(
     media,
     config.exif.onHover && config.exif.camera,
     config.exif.caption,
     undefined,
     undefined,
-    session.token,
+    allowZoom ? session.token : undefined,
+    true,
   ).map((item, i) => {
     const contributor =
       session.uploadedBy?.[media[i].id] ?? merged.sourceByAssetId.get(media[i].id);
@@ -124,7 +127,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
         : undefined;
     return {
       ...item,
-      thumbUrl: imageUrl(media[i], 'thumbnail'),
+      thumbUrl: imageUrl(media[i], 'thumbnail', { private: true }),
       ...(contributor ? { contributor } : {}),
       ...(uploadedAt ? { uploadedAt } : {}),
       ...(takenAt ? { takenAt } : {}),
@@ -151,7 +154,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
       endDate: c.endDate,
       lat: c.lat,
       lng: c.lng,
-      coverThumbUrl: coverAsset ? imageUrl(coverAsset, 'preview') : null,
+      coverThumbUrl: coverAsset ? imageUrl(coverAsset, 'preview', { private: true }) : null,
       ...(ph ? { coverBlurDataURL: ph.blurDataURL, coverDominantColor: ph.dominantColor } : {}),
       assetCount: c.assetIds.length,
       assetTokens: c.assetIds.map((id) => tokenById.get(id)!).filter(Boolean),

@@ -1,13 +1,46 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 const CONTENT_DIR = path.resolve(process.cwd(), 'content');
 
+/** Generous per-IP limit for favicon revalidations while preventing disk-I/O floods. */
+const FAVICON_RPM = 300;
+
+interface FaviconCache {
+  filePath: string;
+  mtimeMs: number;
+  size: number;
+  bytes: Uint8Array;
+}
+
+const FAVICON_CACHE_KEY = Symbol.for('immich-folio.favicon-cache.v1');
+
+function getFaviconCache(): FaviconCache | null {
+  return (globalThis as Record<symbol, FaviconCache | null | undefined>)[FAVICON_CACHE_KEY] ?? null;
+}
+
+function setFaviconCache(entry: FaviconCache): void {
+  (globalThis as Record<symbol, FaviconCache | undefined>)[FAVICON_CACHE_KEY] = entry;
+}
+
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  const { success, resetAt } = checkRateLimit(`favicon:${ip}`, FAVICON_RPM);
+  if (!success) {
+    return new NextResponse(null, {
+      status: 429,
+      headers: {
+        'Retry-After': String(retryAfterSeconds(resetAt)),
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   // Prefer the uploaded favicon in content/ (writable, mounted volume).
   // Fall back to the bundled default in public/.
   let filePath = path.join(CONTENT_DIR, 'favicon.svg');
@@ -43,6 +76,20 @@ export async function GET(request: Request) {
     return new NextResponse(null, { status: 304, headers });
   }
 
-  const buf = await fs.readFile(filePath);
-  return new NextResponse(new Uint8Array(buf), { status: 200, headers });
+  const cached = getFaviconCache();
+  let bytes: Uint8Array;
+  if (
+    cached &&
+    cached.filePath === filePath &&
+    cached.mtimeMs === stat.mtimeMs &&
+    cached.size === stat.size
+  ) {
+    bytes = cached.bytes;
+  } else {
+    const buf = await fs.readFile(filePath);
+    bytes = new Uint8Array(buf);
+    setFaviconCache({ filePath, mtimeMs: stat.mtimeMs, size: stat.size, bytes });
+  }
+
+  return new NextResponse(bytes as BodyInit, { status: 200, headers });
 }

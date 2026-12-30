@@ -103,7 +103,11 @@ async function fetchLatestVersion(): Promise<string | null> {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       cache: 'no-store',
     });
-    if (response.ok) latest = parseLatestTag(await response.json());
+    if (response.ok) {
+      latest = parseLatestTag(await response.json());
+    } else {
+      await response.body?.cancel().catch(() => {});
+    }
   } catch {
     // Offline, blocked, rate-limited or timed out. The dashboard simply does
     // not mention updates this time.

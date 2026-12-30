@@ -51,13 +51,13 @@ TRUSTED_PROXY_HOPS=2
 
 The client IP is taken that many entries from the **right** of `X-Forwarded-For`. Proxies append the address they actually observed, so everything to the left is client-supplied and ignored — a visitor sending `X-Forwarded-For: 1.1.1.1` cannot influence which bucket they land in.
 
-> ⚠️ **The app must be reachable only through the proxy.** Bind it to localhost (`127.0.0.1:3000`) or keep it on an internal Docker network. If clients can connect directly they control the entire header, and no setting can recover the real IP.
+> ⚠️ **The app must be reachable only through the proxy.** Bind it to localhost (`127.0.0.1:7211`) or keep it on an internal Docker network. If clients can connect directly they control the entire header, and no setting can recover the real IP.
 
 Matching nginx config:
 
 ```nginx
 location / {
-    proxy_pass http://127.0.0.1:3000;
+    proxy_pass http://127.0.0.1:7211;
     proxy_set_header Host              $host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;

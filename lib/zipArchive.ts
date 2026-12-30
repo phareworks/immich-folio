@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { Readable } from 'node:stream';
-import archiver from 'archiver';
+import { ZipArchive, type Archiver } from 'archiver';
 import { immich, type ImmichAsset } from '@/lib/immich';
 import { contentDisposition, editedDownloadName, safeDownloadName } from '@/lib/downloadName';
 import { getClientIp } from '@/lib/rate-limit';
@@ -18,6 +18,48 @@ import { getConfigOrNull } from '@/lib/config';
 import { accentForMode, resolveTheme } from '@/lib/config/theme';
 import { env } from '@/lib/env';
 import { scrubLocationStream } from '@/lib/locationScrub';
+import { parseContentRange, planPlayback } from '@/lib/videoPlayback';
+
+async function archiveVideoHasTimedGpsTrack(assetId: string): Promise<string | null> {
+  if (typeof immich.streamOriginalRange !== 'function') return null;
+  try {
+    const plan = await planPlayback(async (start, end) => {
+      const res = await immich.streamOriginalRange(assetId, `bytes=${start}-${end}`);
+      if (!res) return null;
+      const range = parseContentRange(res.contentRange);
+      if (res.status !== 206 || !range || range.start !== start || range.total <= 0) {
+        await res.stream.cancel().catch(() => {});
+        return null;
+      }
+      const reader = res.stream.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      const wanted = end - start + 1;
+      try {
+        while (total < wanted) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          total += value.length;
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+      const bytes = new Uint8Array(Math.min(total, wanted));
+      let off = 0;
+      for (const c of chunks) {
+        if (off >= bytes.length) break;
+        bytes.set(c.subarray(0, bytes.length - off), off);
+        off += c.length;
+      }
+      return { bytes, total: range.total };
+    });
+    if (!plan.ok && /timed GPS metadata track/i.test(plan.reason)) return plan.reason;
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /** Escape a value interpolated into the refusal page. */
 function escapeHtml(value: string): string {
@@ -284,7 +326,7 @@ export function entryDate(asset: ImmichAsset): Date | undefined {
  * hold its socket out of undici's pool until GC finalises it (#635).
  */
 function appendEntry(
-  archive: archiver.Archiver,
+  archive: Archiver,
   source: Readable,
   name: string,
   date?: Date,
@@ -448,7 +490,7 @@ export function streamArchive(
   assets: ImmichAsset[],
   onDone: () => void = () => {},
 ): NextResponse {
-  const archive = archiver('zip', { store: true });
+  const archive = new ZipArchive({ store: true });
   archive.on('error', (err) => {
     // A visitor cancelling the download is not a failure worth a log line.
     if (err.name === 'AbortError') return;
@@ -533,6 +575,16 @@ export function streamArchive(
           );
           archive.destroy();
           break;
+        }
+        if (asset.type === 'VIDEO') {
+          const timedReason = await archiveVideoHasTimedGpsTrack(asset.id);
+          if (timedReason) {
+            dropped++;
+            console.warn(
+              `[Download] Left video ${asset.id} out of the archive "${albumName}": ${timedReason}.`,
+            );
+            continue;
+          }
         }
         // Edited in Immich: the edit, not the unedited camera file (#831).
         const edited = asset.isEdited === true;

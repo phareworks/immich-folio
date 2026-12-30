@@ -9,6 +9,7 @@ import { albumStructuredData } from '@/lib/structuredData';
 import { absoluteUrl } from '@/lib/siteUrl';
 import type { AppConfig } from '@/lib/config';
 import { getAdminDictionary, resolveAdminLocale } from '@/lib/i18n/admin';
+import { getServerDictionary } from '@/lib/i18n/server';
 import PasswordGate from '@/components/PasswordGate';
 import { AdminDiagnosticBanner } from '@/components/AdminDiagnosticBanner';
 import type { DiagnosticReason } from '../resolvePath';
@@ -91,15 +92,10 @@ export async function getSubpageNeighbours(
 export async function renderLockedGate(
   key: string,
   lockType: 'subpage' | 'album',
-  titleOverride?: string,
 ): Promise<React.ReactElement> {
-  let title = titleOverride || key;
-  if (!titleOverride && lockType === 'subpage') {
-    const subpageData = await immich.getSubpageAlbums(key);
-    const sp = subpageData?.subpage;
-    title = sp ? sp.title || sp.name : key;
-  }
-  return <PasswordGate slug={key} title={title} type={lockType} />;
+  return (
+    <PasswordGate slug={key} title={getServerDictionary().password.protectedPage} type={lockType} />
+  );
 }
 
 /** Render the signed-in admin diagnostic banner for a missing route target. */

@@ -134,6 +134,16 @@ function allowlistKey(config: AppConfig): string {
   return [...config.albums].sort().join(',');
 }
 
+/** Safe Immich identifier (UUID or alphanumeric/dash/underscore test ID); blocks `..`, `/`, `?`, `#`, `%`. */
+const SAFE_IMMICH_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+function assertSafeImmichId(id: string): string {
+  if (!SAFE_IMMICH_ID.test(id)) {
+    throw new Error(`Invalid Immich identifier: ${id.slice(0, 32)}`);
+  }
+  return id;
+}
+
 /**
  * The Immich path for an asset's bytes. `edited=true` is only added when the
  * edit is wanted, so a photo that is not edited is requested exactly as it
@@ -144,7 +154,7 @@ export function assetBinaryPath(
   size: ImageSize | 'fullsize',
   edited = false,
 ): string {
-  const id = encodeURIComponent(assetId);
+  const id = encodeURIComponent(assertSafeImmichId(assetId));
   if (size === 'original') return `/assets/${id}/original${edited ? '?edited=true' : ''}`;
   return `/assets/${id}/thumbnail?size=${size}${edited ? '&edited=true' : ''}`;
 }
@@ -246,6 +256,7 @@ class ImmichClient {
     status: 200 | 206;
   } | null> {
     if (isDemoMode()) return null;
+    if (!SAFE_IMMICH_ID.test(assetId)) return null;
     const config = this.config;
     if (!this.hasCredentials(config)) return null;
 
@@ -327,9 +338,59 @@ class ImmichClient {
     assetId: string,
     size: ImageSize = 'preview',
     edited = false,
+    signal?: AbortSignal,
   ): Promise<{ stream: ReadableStream; contentType: string; contentLength: string | null } | null> {
     if (isDemoMode()) return demoStreamAsset(assetId);
-    return this.streamBinary(assetId, assetBinaryPath(assetId, size, edited), 'follow');
+    if (!SAFE_IMMICH_ID.test(assetId)) return null;
+    return this.streamBinary(assetId, assetBinaryPath(assetId, size, edited), 'follow', signal);
+  }
+
+  /**
+   * Ranged read against an asset's original file (`/assets/:id/original`),
+   * used to inspect MP4 `moov` boxes for timed GPS tracks (`gpmd`/`camm`/`rtmd`)
+   * before starting a video download or ZIP archive entry (F-22).
+   */
+  async streamOriginalRange(
+    assetId: string,
+    rangeHeader: string,
+  ): Promise<{
+    stream: ReadableStream<Uint8Array>;
+    contentLength: string | null;
+    contentRange: string | null;
+    status: 200 | 206;
+  } | null> {
+    if (isDemoMode()) return null;
+    if (!SAFE_IMMICH_ID.test(assetId)) return null;
+    const config = this.config;
+    if (!this.hasCredentials(config)) return null;
+
+    const url = `${config.immich.apiUrl}/assets/${encodeURIComponent(assetId)}/original`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), config.immichTimeoutMs);
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'x-api-key': config.immich.apiKey,
+          Range: rangeHeader,
+        },
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
+        return null;
+      }
+      if (!res.body) return null;
+      return {
+        stream: res.body as ReadableStream<Uint8Array>,
+        contentLength: res.headers.get('content-length'),
+        contentRange: res.headers.get('content-range'),
+        status: res.status === 206 ? 206 : 200,
+      };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -351,15 +412,23 @@ class ImmichClient {
   async streamFullsize(
     assetId: string,
     edited = false,
+    signal?: AbortSignal,
   ): Promise<{ stream: ReadableStream; contentType: string; contentLength: string | null } | null> {
     if (isDemoMode()) return demoStreamAsset(assetId);
-    return this.streamBinary(assetId, assetBinaryPath(assetId, 'fullsize', edited), 'manual');
+    if (!SAFE_IMMICH_ID.test(assetId)) return null;
+    return this.streamBinary(
+      assetId,
+      assetBinaryPath(assetId, 'fullsize', edited),
+      'manual',
+      signal,
+    );
   }
 
   private async streamBinary(
     assetId: string,
     endpoint: string,
     redirect: 'follow' | 'manual',
+    callerSignal?: AbortSignal,
   ): Promise<{ stream: ReadableStream; contentType: string; contentLength: string | null } | null> {
     const config = this.config;
     if (!this.hasCredentials(config)) return null;
@@ -370,6 +439,11 @@ class ImmichClient {
     // photo is legitimately slow to transfer and must not be capped.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.immichTimeoutMs);
+    const onCallerAbort = () => controller.abort();
+    if (callerSignal) {
+      if (callerSignal.aborted) controller.abort();
+      else callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
 
     try {
       const res = await fetch(url, {
@@ -429,6 +503,7 @@ class ImmichClient {
       );
     } finally {
       clearTimeout(timer);
+      callerSignal?.removeEventListener('abort', onCallerAbort);
     }
   }
 
@@ -1008,6 +1083,7 @@ class ImmichClient {
     if (isDemoMode()) {
       return getDemoAsset(assetId);
     }
+    if (!SAFE_IMMICH_ID.test(assetId)) return null;
     const cacheKey = `asset-${assetId}`;
     const cached = cache.get<ImmichAsset | Missing>(cacheKey);
     if (cached) return cached === MISSING ? null : (cached as ImmichAsset);

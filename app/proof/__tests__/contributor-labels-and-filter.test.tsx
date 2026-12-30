@@ -663,7 +663,7 @@ describe('Collect (event / shared upload) mode', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
-        return new Response(new Blob(['img'], { type: 'image/jpeg' }), {
+        return new Response('img', {
           status: 200,
           headers: {
             'Content-Type': 'image/jpeg',
@@ -1006,7 +1006,7 @@ describe('Collect mode ease-of-use (day groups, sort, others, long-press, saved,
       'fetch',
       vi.fn(
         async () =>
-          new Response(new Blob(['img'], { type: 'image/jpeg' }), {
+          new Response('img', {
             status: 200,
             headers: { 'Content-Type': 'image/jpeg' },
           }),

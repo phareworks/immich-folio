@@ -82,6 +82,12 @@ export interface ProofSession {
   download: ProofDownload;
   /** How many ZIP downloads the link allows; absent means unlimited. */
   downloadLimit?: number;
+  /**
+   * Explicit 1:1 original zoom permission for this proofing link. When unset,
+   * zoom is allowed if originals download is enabled (`download !== 'none'`)
+   * or site-wide zoom is enabled (`config.zoom === true`).
+   */
+  allowZoom?: boolean;
   downloadsUsed: number;
   /** Selected Immich asset IDs, in the order the client picked them. */
   selection: string[];
@@ -298,6 +304,15 @@ export function downloadsRemaining(session: ProofSession): number | null {
   return Math.max(0, session.downloadLimit - session.downloadsUsed);
 }
 
+/** Whether 1:1 original zoom is enabled for a proofing session. */
+export function isProofZoomAllowed(
+  session: Pick<ProofSession, 'download' | 'allowZoom'>,
+  siteZoom: boolean,
+): boolean {
+  if (typeof session.allowZoom === 'boolean') return session.allowZoom;
+  return session.download !== 'none' || siteZoom;
+}
+
 /** A 192-bit URL-safe token. */
 export function newToken(): string {
   return crypto.randomBytes(24).toString('base64url');
@@ -330,6 +345,7 @@ export const sessionInputSchema = z.object({
     .optional(),
   download: z.enum(['none', 'selection', 'album']).default('none'),
   downloadLimit: z.number().int().min(1).max(1000).nullable().optional(),
+  allowZoom: z.boolean().optional(),
   reviewers: z.array(z.string().trim().min(1).max(40)).max(MAX_REVIEWERS).optional(),
   allowOpenGuests: z.boolean().optional(),
   allowSubmit: z.boolean().optional(),
@@ -479,6 +495,7 @@ export async function createSession(input: SessionInput): Promise<ProofSession> 
       ...(input.expiresOn ? { expiresOn: input.expiresOn } : {}),
       download: input.download,
       ...(input.downloadLimit ? { downloadLimit: input.downloadLimit } : {}),
+      ...(typeof input.allowZoom === 'boolean' ? { allowZoom: input.allowZoom } : {}),
       downloadsUsed: 0,
       selection: [],
       ...(contributorAlbums ? { contributorAlbums } : {}),
@@ -512,6 +529,7 @@ export async function updateSession(id: string, patch: SessionPatch): Promise<Pr
     else if (patch.expiresOn !== undefined) session.expiresOn = patch.expiresOn;
     if (patch.downloadLimit === null) delete session.downloadLimit;
     else if (patch.downloadLimit !== undefined) session.downloadLimit = patch.downloadLimit;
+    if (patch.allowZoom !== undefined) session.allowZoom = patch.allowZoom;
     if (patch.reviewers === null) {
       delete session.reviewers;
     } else if (patch.reviewers !== undefined) {

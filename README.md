@@ -68,7 +68,7 @@ Prefer a curated visual tour you can flip through offline? The **Immich Folio Sh
 **Try it in 10 seconds (no Immich server required):**
 
 ```bash
-docker run --rm -p 7211:7211 -e DEMO_MODE=true ghcr.io/phareworks/immich-folio:latest
+docker run --rm -p 127.0.0.1:7211:7211 -e DEMO_MODE=true ghcr.io/phareworks/immich-folio:latest
 ```
 
 Open `http://localhost:7211` to browse bundled sample albums, the fullscreen lightbox, EXIF panel, client proofing, and the world map.
@@ -93,7 +93,8 @@ The wizard writes the same files you would write yourself, so the manual route r
 
 ```bash
 cp .env.local.example .env.local
-# Edit .env.local with your Immich server URL and API key
+# Edit .env.local with your Immich server URL, API key, and a generated AUTH_SECRET:
+#   openssl rand -hex 32
 
 cp content/gallery.yaml.example content/gallery.yaml
 # Edit gallery.yaml with your album UUIDs
@@ -116,7 +117,7 @@ services:
     container_name: immich-folio
     restart: unless-stopped
     ports:
-      - '7211:7211'
+      - '127.0.0.1:7211:7211'
     volumes:
       - ./content:/app/content
 ```

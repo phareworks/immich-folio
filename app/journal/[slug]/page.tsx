@@ -9,7 +9,7 @@ import { isAuthenticated, isAuthenticatedWithPassword } from '@/lib/auth';
 import { journalNeighbours } from '@/lib/journalNav';
 import { getConfig } from '@/lib/config';
 import { normalizeSlug } from '@/lib/config/schema';
-import { imageUrl } from '@/lib/urls';
+import { assetCaption, imageUrl } from '@/lib/urls';
 import { decodeAssetId, encodeAssetId } from '@/lib/tokens';
 import { ogPhotoImageUrl } from '@/lib/ogImage';
 import { immich } from '@/lib/immich';
@@ -78,8 +78,11 @@ export async function generateMetadata({
 
   if (validSharedPhotoId) {
     const sharedAsset = await immich.getAssetInfo(validSharedPhotoId).catch(() => null);
-    if (sharedAsset?.exifInfo?.description?.trim()) {
-      description = sharedAsset.exifInfo.description.trim();
+    const sharedCaption = sharedAsset
+      ? assetCaption(sharedAsset, getConfig().exif.caption)
+      : undefined;
+    if (sharedCaption) {
+      description = sharedCaption;
     }
     const siteTitle = getConfig().siteTitle;
     return {
@@ -236,6 +239,7 @@ export default async function JournalDetailPage({ params }: JournalDetailPagePro
     slug,
     allowMap: true,
     coverAssetId: frontmatter.coverAssetId,
+    privateMedia: Boolean(frontmatter.draft || frontmatter.password),
   });
 
   const essayForClient: ParsedJournal = {

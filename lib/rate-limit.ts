@@ -18,28 +18,53 @@
  * multiple nodes, a persistent store like Redis would be required.
  */
 
+import net from 'node:net';
 import { NextRequest } from 'next/server';
 import { env } from './env';
 
 /** Bucket key used when the client cannot be identified with any confidence. */
 const UNIDENTIFIED = 'unknown';
 
-let warnedUnidentified = false;
+interface RateLimitEntry {
+  /** Epoch ms the *current* window started. */
+  windowStart: number;
+  /** Requests counted in the current window. */
+  count: number;
+  /** Requests counted in the window immediately before this one. */
+  prevCount: number;
+}
 
-/**
- * Falling back to the shared bucket is the *correct* behaviour — the
- * alternative is trusting a spoofable header — but it is silent, and silence is
- * the problem. Every unidentified request shares one bucket per endpoint, and
- * this is an image proxy: a single 50-photo grid issues ~50 `/api/image`
- * requests, so the default 1500 rpm is collectively spent by roughly 30 page
- * loads a minute. Visitors then see 429s with nothing in the log pointing at
- * the proxy configuration that caused it.
- *
- * Warn once per process: enough to diagnose, not enough to flood the log.
- */
+interface RateLimitGlobalState {
+  authStore: Map<string, RateLimitEntry>;
+  generalStore: Map<string, RateLimitEntry>;
+  lastCleanup: number;
+  warnedUnidentified: boolean;
+}
+
+const RATE_LIMIT_GLOBAL_KEY = Symbol.for('immich-folio.rate-limit-store.v1');
+
+function rateLimitState(): RateLimitGlobalState {
+  const g = globalThis as Record<symbol, RateLimitGlobalState | undefined>;
+  const existing = g[RATE_LIMIT_GLOBAL_KEY];
+  if (existing) {
+    if (!existing.authStore) existing.authStore = new Map<string, RateLimitEntry>();
+    if (!existing.generalStore) existing.generalStore = new Map<string, RateLimitEntry>();
+    return existing;
+  }
+  const created: RateLimitGlobalState = {
+    authStore: new Map<string, RateLimitEntry>(),
+    generalStore: new Map<string, RateLimitEntry>(),
+    lastCleanup: Date.now(),
+    warnedUnidentified: false,
+  };
+  g[RATE_LIMIT_GLOBAL_KEY] = created;
+  return created;
+}
+
 function unidentified(hops: number, detail: string): string {
-  if (!warnedUnidentified) {
-    warnedUnidentified = true;
+  const state = rateLimitState();
+  if (!state.warnedUnidentified) {
+    state.warnedUnidentified = true;
     console.warn(
       `\n⚠️  Rate limiting cannot identify clients: ${detail}\n` +
         (hops === 0
@@ -58,7 +83,14 @@ function unidentified(hops: number, detail: string): string {
 
 /** Test seam: the warning is once-per-process, which tests need to re-arm. */
 export function __resetProxyWarningForTests(): void {
-  warnedUnidentified = false;
+  rateLimitState().warnedUnidentified = false;
+}
+
+/** Test seam: clear in-memory rate-limit buckets between isolated unit tests. */
+export function __resetRateLimitForTests(): void {
+  const state = rateLimitState();
+  state.authStore.clear();
+  state.generalStore.clear();
 }
 
 /**
@@ -84,13 +116,40 @@ export function __resetProxyWarningForTests(): void {
  * allocation to dodge per-IP rate limits. Also strips IPv4-mapped prefixes.
  */
 export function normalizeClientIp(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return UNIDENTIFIED;
-  const unmapped = trimmed.toLowerCase().replace(/^::ffff:/, '');
-  if (!unmapped.includes(':')) return unmapped;
+  let ip = raw.trim();
+  if (!ip) return UNIDENTIFIED;
+  if (ip.startsWith('[')) {
+    const close = ip.indexOf(']');
+    if (close > 1) ip = ip.slice(1, close);
+  }
+  const zoneIdx = ip.indexOf('%');
+  if (zoneIdx > 0) ip = ip.slice(0, zoneIdx);
+  if (!ip.includes('::') && /^\d+\.\d+\.\d+\.\d+:\d+$/.test(ip)) {
+    ip = ip.slice(0, ip.lastIndexOf(':'));
+  }
 
-  // Strip zone identifier if present (e.g. fe80::1%eth0)
-  const addr = unmapped.split('%')[0];
+  const lower = ip.toLowerCase();
+  if (lower.startsWith('::ffff:')) {
+    const mapped = lower.slice(7);
+    if (net.isIPv4(mapped)) return mapped;
+  }
+  if (net.isIPv4(lower)) return lower;
+  if (!net.isIPv6(lower)) return lower;
+
+  let addr = lower;
+  const lastColon = addr.lastIndexOf(':');
+  if (lastColon !== -1 && addr.slice(lastColon + 1).includes('.')) {
+    const v4 = addr
+      .slice(lastColon + 1)
+      .split('.')
+      .map(Number);
+    if (v4.length === 4 && v4.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+      const hi = ((v4[0] << 8) | v4[1]).toString(16);
+      const lo = ((v4[2] << 8) | v4[3]).toString(16);
+      addr = `${addr.slice(0, lastColon)}:${hi}:${lo}`;
+    }
+  }
+
   const halves = addr.split('::');
   if (halves.length > 2) return addr;
   const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
@@ -177,32 +236,27 @@ export function retryAfterSeconds(resetAt: number): number {
   return Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
 }
 
-interface RateLimitEntry {
-  /** Epoch ms the *current* window started. */
-  windowStart: number;
-  /** Requests counted in the current window. */
-  count: number;
-  /** Requests counted in the window immediately before this one. */
-  prevCount: number;
-}
-
-// Separate auth/mutating buckets from high-volume media buckets so flooding
-// `/api/image` or `/api/exif` cannot evict active brute-force lockouts.
-const authStore = new Map<string, RateLimitEntry>();
-const generalStore = new Map<string, RateLimitEntry>();
-
 // Hard ceiling per store to prevent unbounded memory growth under DDoS conditions
 const MAX_STORE_ENTRIES = 10_000;
 
 // Evict expired entries periodically (every 60s)
-let lastCleanup = Date.now();
 const CLEANUP_INTERVAL = 60_000;
 const WINDOW_MS = 60_000;
 
-const AUTH_PREFIXES = ['admin-auth:', 'auth:', 'proof-auth', 'install:', 'contact:'];
+const AUTH_PREFIXES = [
+  'admin-auth:',
+  'admin-status:',
+  'auth:',
+  'proof-auth',
+  'install',
+  'contact:',
+];
 
 function storeFor(rawKey: string): Map<string, RateLimitEntry> {
-  return AUTH_PREFIXES.some((prefix) => rawKey.startsWith(prefix)) ? authStore : generalStore;
+  const state = rateLimitState();
+  return AUTH_PREFIXES.some((prefix) => rawKey.startsWith(prefix))
+    ? state.authStore
+    : state.generalStore;
 }
 
 function purgeExpired(target: Map<string, RateLimitEntry>, now: number) {
@@ -213,12 +267,13 @@ function purgeExpired(target: Map<string, RateLimitEntry>, now: number) {
 
 function cleanup() {
   const now = Date.now();
-  if (now - lastCleanup < CLEANUP_INTERVAL) return;
-  lastCleanup = now;
+  const state = rateLimitState();
+  if (now - state.lastCleanup < CLEANUP_INTERVAL) return;
+  state.lastCleanup = now;
   // An entry is dead once both its windows have fully elapsed — the previous
   // one no longer contributes any weight to the estimate either.
-  purgeExpired(authStore, now);
-  purgeExpired(generalStore, now);
+  purgeExpired(state.authStore, now);
+  purgeExpired(state.generalStore, now);
 }
 
 /**

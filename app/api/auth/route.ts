@@ -7,34 +7,55 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, isHttpsRequest, type ProtectedType } from '@/lib/auth';
+import { authenticate, isHttpsRequest, siteLockResponse, type ProtectedType } from '@/lib/auth';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
+import { readJsonBodyCapped } from '@/lib/requestBody';
+import { checkWriteOrigin } from '@/lib/originCheck';
 
 /** Tight limit for auth attempts — 10 per minute per IP. */
 const AUTH_RPM = 10;
 
+/** Global ceiling across all IPs to defend against distributed password spraying. */
+const AUTH_GLOBAL_RPM = 60;
+
+/** Auth payloads hold only slug, password and type. */
+const MAX_AUTH_BODY_BYTES = 4 * 1024;
+
 export async function POST(request: NextRequest) {
+  const csrfDenied = checkWriteOrigin(request);
+  if (csrfDenied) return csrfDenied;
+
   // ── Rate limiting (brute-force protection) ──────────
   const ip = getClientIp(request);
   const { success, remaining, resetAt } = checkRateLimit(`auth:${ip}`, AUTH_RPM);
+  const globalRl = success ? checkRateLimit('auth:__global__', AUTH_GLOBAL_RPM) : null;
 
-  if (!success) {
+  if (!success || (globalRl && !globalRl.success)) {
+    const retryReset = !success ? resetAt : globalRl!.resetAt;
     return NextResponse.json(
       { error: 'Too many attempts, try again later' },
       {
         status: 429,
         headers: {
-          'Retry-After': String(retryAfterSeconds(resetAt)),
+          'Retry-After': String(retryAfterSeconds(retryReset)),
           'X-RateLimit-Limit': String(AUTH_RPM),
-          'X-RateLimit-Remaining': String(remaining),
+          'X-RateLimit-Remaining': String(success ? 0 : remaining),
         },
       },
     );
   }
 
   try {
-    const body = await request.json();
-    const { slug, password, type = 'subpage' } = body;
+    const parsed = await readJsonBodyCapped(request, MAX_AUTH_BODY_BYTES);
+    if (!parsed.ok) {
+      return parsed.reason === 'too-large'
+        ? NextResponse.json({ error: 'Payload too large' }, { status: 413 })
+        : NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+    if (!parsed.data || typeof parsed.data !== 'object') {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+    const { slug, password, type = 'subpage' } = parsed.data as Record<string, unknown>;
 
     if (!slug || !password) {
       return NextResponse.json({ error: 'Missing slug or password' }, { status: 400 });
@@ -50,8 +71,15 @@ export async function POST(request: NextRequest) {
     }
 
     const TYPES: ProtectedType[] = ['subpage', 'album', 'journal', 'page', 'site'];
-    if (!TYPES.includes(type)) {
+    if (typeof type !== 'string' || !TYPES.includes(type as ProtectedType)) {
       return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
+    }
+
+    // Only `type: 'site'` may run before the site-wide password gate is unlocked;
+    // strangers must not probe subpage/album/journal/page passwords on a locked site.
+    if (type !== 'site') {
+      const locked = siteLockResponse(request);
+      if (locked) return locked;
     }
 
     // A key with no password (or none at all) answers exactly like a wrong
@@ -59,7 +87,12 @@ export async function POST(request: NextRequest) {
     // password-protected" reply told anyone probing slugs which ones hold a
     // locked entry — including drafts and offline subpages, whose pages answer
     // 404 and so give nothing away themselves.
-    const setCookie = await authenticate(slug, password, type, isHttpsRequest(request));
+    const setCookie = await authenticate(
+      slug,
+      password,
+      type as ProtectedType,
+      isHttpsRequest(request),
+    );
     if (!setCookie) {
       return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
     }

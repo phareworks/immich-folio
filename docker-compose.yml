@@ -4,6 +4,23 @@ services:
       context: .
     container_name: immich-folio
     restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # docker-entrypoint.sh fixes /app/content (and optional CACHE_DIR) ownership
+    # if needed and drops to nextjs:nodejs via su-exec. If you pass
+    # `user: "1001:1001"` on pre-owned volumes, cap_add can be removed.
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+      - /app/.next/cache:size=64m,uid=1001,gid=1001,noexec,nosuid
+    mem_limit: 1g
+    pids_limit: 256
     ports:
       - '${BIND_ADDRESS:-127.0.0.1}:7211:7211'
     env_file:

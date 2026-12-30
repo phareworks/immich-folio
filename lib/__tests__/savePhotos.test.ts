@@ -52,7 +52,7 @@ describe('fetchDownloadBatch', () => {
       'fetch',
       vi.fn(async (url: string) => {
         const name = url.endsWith('/1') ? 'one.jpg' : 'two.jpg';
-        return new Response(new Blob(['abc'], { type: 'image/jpeg' }), {
+        return new Response('abc', {
           status: 200,
           headers: {
             'Content-Type': 'image/jpeg',

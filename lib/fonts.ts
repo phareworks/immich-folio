@@ -51,6 +51,13 @@ const GSTATIC = 'https://fonts.gstatic.com/';
 const FETCH_TIMEOUT_MS = 5000;
 /** How long a failed stylesheet fetch is not retried, so an outage costs one timeout, not one per page. */
 const RETRY_AFTER_MS = 5 * 60 * 1000;
+/** Upper bounds on upstream font responses and on-disk cache size. */
+const MAX_CSS_BYTES = 256 * 1024;
+const MAX_FONT_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_KNOWN_FILES = 512;
+const MAX_FAILED_ENTRIES = 256;
+const MAX_CACHED_FONT_FILES = 250;
+const MAX_CACHED_FONT_BYTES = 32 * 1024 * 1024;
 
 /**
  * Google picks the format by User-Agent. Without a current browser's it
@@ -88,38 +95,47 @@ function googleFamilyCssUrl(family: string, weights: string | null): string {
  * retry cleanly with an unparameterised `family=<Name>` query.
  */
 async function getFamilyCss(family: string): Promise<string | null> {
-  const weights = family in FAMILY_WEIGHTS ? FAMILY_WEIGHTS[family] : FONT_WEIGHTS;
+  const weights = Object.hasOwn(FAMILY_WEIGHTS, family) ? FAMILY_WEIGHTS[family] : FONT_WEIGHTS;
   const cacheKey = weights ? `${family}:${weights}` : family;
   const name = `${sha(cacheKey)}.css`;
+  const state = fontsState();
   const css = await coalesce(`css:${name}`, async () => {
     try {
       return await fs.readFile(path.join(fontsDir(), name), 'utf8');
     } catch {
       // Not cached yet.
     }
-    if ((failedUntil.get(name) ?? 0) > Date.now()) return null;
+    if ((state.failedUntil.get(name) ?? 0) > Date.now()) return null;
     try {
       let res = await fetchWithTimeout(googleFamilyCssUrl(family, weights));
       // Custom fonts may not ship all weights in FONT_WEIGHTS; Google's CSS2
       // API answers 400 in that case, so fall back to the family's default set.
       if (res.status === 400 && weights !== null) {
+        await res.body?.cancel().catch(() => {});
         res = await fetchWithTimeout(googleFamilyCssUrl(family, null));
       }
       if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
         console.warn(`[Folio] fonts: Google answered ${res.status} for ${family}`);
-        failedUntil.set(name, Date.now() + RETRY_AFTER_MS);
+        rememberFailure(name);
         return null;
       }
-      const text = await res.text();
+      const bytes = await readResponseBytesCapped(res, MAX_CSS_BYTES);
+      if (!bytes) {
+        console.warn(`[Folio] fonts: stylesheet exceeded ${MAX_CSS_BYTES} bytes for ${family}`);
+        rememberFailure(name);
+        return null;
+      }
+      const text = new TextDecoder().decode(bytes);
       await store(name, text);
       return text;
     } catch (err) {
       console.warn(`[Folio] fonts: could not reach Google Fonts: ${(err as Error).message}`);
-      failedUntil.set(name, Date.now() + RETRY_AFTER_MS);
+      rememberFailure(name);
       return null;
     }
   });
-  if (css) for (const [file, url] of fileUrls(css)) knownFiles.set(file, url);
+  if (css) for (const [file, url] of fileUrls(css)) rememberKnownFile(file, url);
   return css;
 }
 
@@ -142,13 +158,64 @@ export function rewriteCss(css: string): string {
   );
 }
 
-/** file name → gstatic URL, for every stylesheet fetched so far. */
-const knownFiles = new Map<string, string>();
-/** stylesheet cache name → when to ask Google again. */
-const failedUntil = new Map<string, number>();
-const pending = new Map<string, Promise<unknown>>();
+interface FontsGlobalState {
+  knownFiles: Map<string, string>;
+  failedUntil: Map<string, number>;
+  pending: Map<string, Promise<unknown>>;
+  ogFontCache: Map<string, OgFontData[]>;
+  knownFilesDirPath: string | null;
+  knownFilesDirMtimeMs: number | null;
+  warnedDiskCap: boolean;
+}
+
+/**
+ * Shared across Next.js route bundles via globalThis so /api/fonts/css and
+ * /api/fonts/file/[name] share knownFiles, in-flight coalescing, and backoff.
+ */
+const FONTS_STATE_KEY = Symbol.for('immich-folio.fonts-state.v1');
+
+function fontsState(): FontsGlobalState {
+  const g = globalThis as Record<symbol, FontsGlobalState | undefined>;
+  return (g[FONTS_STATE_KEY] ??= {
+    knownFiles: new Map<string, string>(),
+    failedUntil: new Map<string, number>(),
+    pending: new Map<string, Promise<unknown>>(),
+    ogFontCache: new Map<string, OgFontData[]>(),
+    knownFilesDirPath: null,
+    knownFilesDirMtimeMs: null,
+    warnedDiskCap: false,
+  });
+}
+
+function rememberKnownFile(file: string, url: string): void {
+  const { knownFiles } = fontsState();
+  if (knownFiles.has(file)) knownFiles.delete(file);
+  knownFiles.set(file, url);
+  while (knownFiles.size > MAX_KNOWN_FILES) {
+    const oldest = knownFiles.keys().next().value;
+    if (oldest === undefined) break;
+    knownFiles.delete(oldest);
+  }
+}
+
+function rememberFailure(key: string): void {
+  const { failedUntil } = fontsState();
+  const now = Date.now();
+  if (failedUntil.size >= MAX_FAILED_ENTRIES) {
+    for (const [k, until] of failedUntil) {
+      if (until <= now) failedUntil.delete(k);
+    }
+    while (failedUntil.size >= MAX_FAILED_ENTRIES) {
+      const oldest = failedUntil.keys().next().value;
+      if (oldest === undefined) break;
+      failedUntil.delete(oldest);
+    }
+  }
+  failedUntil.set(key, now + RETRY_AFTER_MS);
+}
 
 function coalesce<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const { pending } = fontsState();
   const existing = pending.get(key);
   if (existing) return existing as Promise<T>;
   const promise = run().finally(() => pending.delete(key));
@@ -163,11 +230,95 @@ async function fetchWithTimeout(url: string): Promise<Response> {
   });
 }
 
-/** Write a cache file. A read-only content/ only costs the cache, not the response. */
+/**
+ * Read a fetch Response body up to `maxBytes`, cancelling the stream if the
+ * upstream payload exceeds the cap. Prevents OOM from oversized upstream bodies.
+ */
+async function readResponseBytesCapped(
+  res: Response,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  const declared = Number(res.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body?.cancel().catch(() => {});
+    return null;
+  }
+  if (!res.body) {
+    const buf = new Uint8Array(await res.arrayBuffer());
+    return buf.byteLength > maxBytes ? null : buf;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch (err) {
+    await reader.cancel().catch(() => {});
+    throw err;
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+/** Check whether `content/.fonts/` has room for one more cached file. */
+async function canStoreInFontsDir(
+  dir: string,
+  name: string,
+  incomingBytes: number,
+): Promise<boolean> {
+  let entries: string[];
+  try {
+    entries = await fs.readdir(dir);
+  } catch {
+    return true;
+  }
+  const visible = entries.filter((e) => !e.endsWith('.tmp'));
+  if (visible.includes(name)) return true;
+  if (visible.length >= MAX_CACHED_FONT_FILES) return false;
+  let totalBytes = incomingBytes;
+  for (const entry of visible) {
+    try {
+      const st = await fs.stat(path.join(dir, entry));
+      totalBytes += st.size;
+      if (totalBytes > MAX_CACHED_FONT_BYTES) return false;
+    } catch {
+      // File removed concurrently.
+    }
+  }
+  return true;
+}
+
+/** Write a cache file. A read-only content/ or full cache only costs the cache, not the response. */
 async function store(name: string, data: string | Uint8Array): Promise<void> {
   try {
-    await fs.mkdir(fontsDir(), { recursive: true });
-    const target = path.join(fontsDir(), name);
+    const dir = fontsDir();
+    await fs.mkdir(dir, { recursive: true });
+    const size = typeof data === 'string' ? Buffer.byteLength(data, 'utf8') : data.byteLength;
+    if (!(await canStoreInFontsDir(dir, name, size))) {
+      const state = fontsState();
+      if (!state.warnedDiskCap) {
+        state.warnedDiskCap = true;
+        console.warn('[Folio] fonts: cache ceiling reached; serving without persisting new files');
+      }
+      return;
+    }
+    const target = path.join(dir, name);
     const tmp = `${target}.${process.pid}.tmp`;
     await fs.writeFile(tmp, data);
     await fs.rename(tmp, target);
@@ -191,22 +342,38 @@ export async function getGoogleCss(families: string[]): Promise<string | null> {
  * After a restart the map is empty until a stylesheet is requested again, and
  * a browser holding a cached stylesheet asks for the files directly. The cached
  * stylesheets on disk name every file that may legitimately be asked for.
+ *
+ * Keyed by `fontsDir()` mtime so repeated 404 probes for unknown hashes do not
+ * re-read and regex-scan every `.css` file on disk.
  */
 async function rebuildKnownFiles(): Promise<void> {
+  const state = fontsState();
+  const dir = fontsDir();
+  let dirMtimeMs: number;
+  try {
+    dirMtimeMs = (await fs.stat(dir)).mtimeMs;
+  } catch {
+    return;
+  }
+  if (state.knownFilesDirPath === dir && state.knownFilesDirMtimeMs === dirMtimeMs) {
+    return;
+  }
   let names: string[];
   try {
-    names = await fs.readdir(fontsDir());
+    names = await fs.readdir(dir);
   } catch {
     return;
   }
   for (const name of names.filter((n) => n.endsWith('.css'))) {
     try {
-      const css = await fs.readFile(path.join(fontsDir(), name), 'utf8');
-      for (const [file, url] of fileUrls(css)) knownFiles.set(file, url);
+      const css = await fs.readFile(path.join(dir, name), 'utf8');
+      for (const [file, url] of fileUrls(css)) rememberKnownFile(file, url);
     } catch {
       // A file that vanished between readdir and read is not worth a warning.
     }
   }
+  state.knownFilesDirPath = dir;
+  state.knownFilesDirMtimeMs = dirMtimeMs;
 }
 
 /** A font file by the name the rewritten stylesheet gave it, or null. */
@@ -220,13 +387,21 @@ export async function getFontFile(name: string): Promise<Uint8Array | null> {
   }
 
   return coalesce(`file:${name}`, async () => {
+    const { knownFiles } = fontsState();
     if (!knownFiles.has(name)) await rebuildKnownFiles();
     const url = knownFiles.get(name);
     if (!url?.startsWith(GSTATIC)) return null;
     try {
       const res = await fetchWithTimeout(url);
-      if (!res.ok) return null;
-      const data = new Uint8Array(await res.arrayBuffer());
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
+        return null;
+      }
+      const data = await readResponseBytesCapped(res, MAX_FONT_FILE_BYTES);
+      if (!data) {
+        console.warn(`[Folio] fonts: font file ${name} exceeded ${MAX_FONT_FILE_BYTES} bytes`);
+        return null;
+      }
       await store(name, data);
       return data;
     } catch (err) {
@@ -238,10 +413,14 @@ export async function getFontFile(name: string): Promise<Uint8Array | null> {
 
 /** Test hook: forget what earlier tests fetched. */
 export function __resetFontsForTests(): void {
-  knownFiles.clear();
-  failedUntil.clear();
-  pending.clear();
-  ogFontCache.clear();
+  const state = fontsState();
+  state.knownFiles.clear();
+  state.failedUntil.clear();
+  state.pending.clear();
+  state.ogFontCache.clear();
+  state.knownFilesDirPath = null;
+  state.knownFilesDirMtimeMs = null;
+  state.warnedDiskCap = false;
 }
 
 /* ── CJK subset font loading for dynamic OG images (Satori / next/og) ── */
@@ -263,8 +442,6 @@ export interface OgFontData {
   weight: 400 | 600;
   style: 'normal';
 }
-
-const ogFontCache = new Map<string, OgFontData[]>();
 
 /** True when `text` contains CJK ideographs, kana, or fullwidth CJK punctuation. */
 export function hasCjk(text: string): boolean {
@@ -289,6 +466,7 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 function rememberOgFonts(key: string, fonts: OgFontData[]): void {
+  const { ogFontCache } = fontsState();
   if (ogFontCache.has(key)) ogFontCache.delete(key);
   ogFontCache.set(key, fonts);
   if (ogFontCache.size > OG_FONT_CACHE_MAX) {
@@ -328,7 +506,8 @@ export async function loadOgCjkFonts(text: string, lang?: string | null): Promis
   const family = selectOgCjkFamily(text, lang);
   const cacheKey = `og-${sha(`${family}:${uniqueText}`)}`;
 
-  const cached = ogFontCache.get(cacheKey);
+  const state = fontsState();
+  const cached = state.ogFontCache.get(cacheKey);
   if (cached) {
     rememberOgFonts(cacheKey, cached);
     return cached;
@@ -349,7 +528,7 @@ export async function loadOgCjkFonts(text: string, lang?: string | null): Promis
       return fromDisk;
     }
 
-    if ((failedUntil.get(cacheKey) ?? 0) > Date.now()) return [];
+    if ((state.failedUntil.get(cacheKey) ?? 0) > Date.now()) return [];
 
     try {
       const encodedFamily = family.replace(/ /g, '+');
@@ -359,14 +538,20 @@ export async function loadOgCjkFonts(text: string, lang?: string | null): Promis
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       if (!cssRes.ok) {
+        await cssRes.body?.cancel().catch(() => {});
         console.warn(`[Folio] fonts: Google answered ${cssRes.status} for OG subset ${family}`);
-        failedUntil.set(cacheKey, Date.now() + RETRY_AFTER_MS);
+        rememberFailure(cacheKey);
         return [];
       }
 
-      const urls = parseOgFontUrls(await cssRes.text());
+      const cssBytes = await readResponseBytesCapped(cssRes, MAX_CSS_BYTES);
+      if (!cssBytes) {
+        rememberFailure(cacheKey);
+        return [];
+      }
+      const urls = parseOgFontUrls(new TextDecoder().decode(cssBytes));
       if (urls.size === 0) {
-        failedUntil.set(cacheKey, Date.now() + RETRY_AFTER_MS);
+        rememberFailure(cacheKey);
         return [];
       }
 
@@ -378,14 +563,18 @@ export async function loadOgCjkFonts(text: string, lang?: string | null): Promis
           headers: { 'User-Agent': TTF_UA },
           signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         });
-        if (!fontRes.ok) continue;
-        const bytes = new Uint8Array(await fontRes.arrayBuffer());
+        if (!fontRes.ok) {
+          await fontRes.body?.cancel().catch(() => {});
+          continue;
+        }
+        const bytes = await readResponseBytesCapped(fontRes, MAX_FONT_FILE_BYTES);
+        if (!bytes) continue;
         await store(`${cacheKey}-${weight}.ttf`, bytes);
         fetched.push({ name: family, data: toArrayBuffer(bytes), weight, style: 'normal' });
       }
 
       if (fetched.length === 0) {
-        failedUntil.set(cacheKey, Date.now() + RETRY_AFTER_MS);
+        rememberFailure(cacheKey);
         return [];
       }
 
@@ -393,7 +582,7 @@ export async function loadOgCjkFonts(text: string, lang?: string | null): Promis
       return fetched;
     } catch (err) {
       console.warn(`[Folio] fonts: could not fetch OG CJK subset: ${(err as Error).message}`);
-      failedUntil.set(cacheKey, Date.now() + RETRY_AFTER_MS);
+      rememberFailure(cacheKey);
       return [];
     }
   });

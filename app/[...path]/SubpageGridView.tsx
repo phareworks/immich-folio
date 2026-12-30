@@ -23,6 +23,10 @@ interface SubpageAlbum {
   previewCovers?: ImageRef[];
   /** EXPERIMENTAL: focal point for the cover crop (CSS object-position) */
   coverPosition?: string;
+  /** True when the album requires a password this visitor has not entered yet. */
+  locked?: boolean;
+  /** True when the album (or its subpage) is password-protected — bypass pull CDN. */
+  privateMedia?: boolean;
 }
 
 interface Placeholder {
@@ -83,14 +87,15 @@ function AlbumGrid({
   return (
     <div className={`subpage-grid${isStyled ? ' subpage-grid--styled' : ''}`} style={gridStyle}>
       {albums.map((album, i) => {
-        const ph = placeholderMap.get(album.id) ?? null;
+        const ph = album.locked ? null : (placeholderMap.get(album.id) ?? null);
         const isPriority = priorityFirstRow && i < 3;
-        const coverRef = album.cover ?? album.albumThumbnailAssetId;
-        const coverSrc = coverRef ? imageUrl(coverRef, 'preview') : null;
-        const ariaLabel = getServerDictionary().subpage.coverAria(
-          album.albumName,
-          photoCount(album.assetCount),
-        );
+        const urlOpts = album.privateMedia ? { private: true } : undefined;
+        const coverRef = album.locked ? null : (album.cover ?? album.albumThumbnailAssetId);
+        const coverSrc = coverRef ? imageUrl(coverRef, 'preview', urlOpts) : null;
+        const countLabel = album.locked
+          ? getServerDictionary().password.protectedPage
+          : photoCount(album.assetCount);
+        const ariaLabel = getServerDictionary().subpage.coverAria(album.albumName, countLabel);
 
         if (isStyled) {
           return (
@@ -101,14 +106,18 @@ function AlbumGrid({
               cardStyle={cardStyle}
               index={i}
               albumName={album.albumName}
-              photoCountText={photoCount(album.assetCount)}
-              assetCount={album.assetCount}
+              photoCountText={countLabel}
+              assetCount={album.locked ? 0 : album.assetCount}
               coverSrc={coverSrc}
               coverBlurDataURL={ph?.blurDataURL}
               coverPosition={album.coverPosition}
               dominantColor={ph?.dominantColor}
               priority={isPriority}
-              previewSrcs={(album.previewCovers ?? []).map((ref) => imageUrl(ref, 'preview'))}
+              previewSrcs={
+                album.locked
+                  ? []
+                  : (album.previewCovers ?? []).map((ref) => imageUrl(ref, 'preview', urlOpts))
+              }
               slideLabelMode={slideLabelMode}
               slideLabelText={slideLabelText}
               siteTitle={siteTitle}
@@ -131,9 +140,9 @@ function AlbumGrid({
               className="subpage-grid__item-media"
               style={ph?.dominantColor ? { backgroundColor: ph.dominantColor } : undefined}
             >
-              {album.albumThumbnailAssetId ? (
+              {coverSrc ? (
                 <Image
-                  src={imageUrl(album.cover ?? album.albumThumbnailAssetId, 'preview')}
+                  src={coverSrc}
                   alt=""
                   fill
                   sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw"
@@ -151,11 +160,11 @@ function AlbumGrid({
                 />
               )}
               <span className="subpage-grid__item-badge" aria-hidden="true">
-                {photoCount(album.assetCount)}
+                {countLabel}
               </span>
               <span className="subpage-grid__item-overlay" aria-hidden="true">
                 <span className="subpage-grid__item-title">{album.albumName}</span>
-                <span className="subpage-grid__item-count">{photoCount(album.assetCount)}</span>
+                <span className="subpage-grid__item-count">{countLabel}</span>
               </span>
             </span>
 
@@ -163,9 +172,7 @@ function AlbumGrid({
             <span className="subpage-grid__item-caption" aria-hidden="true">
               <span className="subpage-grid__item-index">{pad2(i + 1)}</span>
               <span className="subpage-grid__item-caption-title">{album.albumName}</span>
-              <span className="subpage-grid__item-caption-count">
-                {photoCount(album.assetCount)}
-              </span>
+              <span className="subpage-grid__item-caption-count">{countLabel}</span>
             </span>
           </Link>
         );
@@ -196,7 +203,7 @@ export function SubpageGridView({
 
   const t = getServerDictionary();
   const hasSections = sections && sections.length > 0;
-  const totalPhotos = albums.reduce((sum, a) => sum + a.assetCount, 0);
+  const totalPhotos = albums.reduce((sum, a) => sum + (a.locked ? 0 : a.assetCount), 0);
 
   return (
     <div className="subpage-container">

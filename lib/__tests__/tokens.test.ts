@@ -45,7 +45,7 @@ describe('tokens', () => {
       expect(decoded).toBe(SAMPLE_UUID);
     });
 
-    it('round-trips a legacy aes-256-cbc token', async () => {
+    it('rejects legacy aes-256-cbc tokens by default and accepts them only with opt-in', async () => {
       // Manually encode using legacy method
       const crypto = await import('crypto');
       const authSecret = 'test-auth-secret-32-chars-long-min';
@@ -55,8 +55,14 @@ describe('tokens', () => {
       const encrypted = Buffer.concat([cipher.update(SAMPLE_UUID, 'utf8'), cipher.final()]);
       const legacyToken = Buffer.concat([iv, encrypted]).toString('base64url');
 
-      const decoded = decodeAssetId(legacyToken);
-      expect(decoded).toBe(SAMPLE_UUID);
+      expect(decodeAssetId(legacyToken)).toBeNull();
+
+      process.env.ALLOW_LEGACY_CBC_TOKENS = 'true';
+      try {
+        expect(decodeAssetId(legacyToken)).toBe(SAMPLE_UUID);
+      } finally {
+        delete process.env.ALLOW_LEGACY_CBC_TOKENS;
+      }
     });
 
     it('returns null for a garbage string', () => {

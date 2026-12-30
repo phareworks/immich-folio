@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/install', () => ({
+  MIN_ADMIN_PASSWORD_LENGTH: 8,
+  withInstallLock: async <T>(fn: () => Promise<T>) => fn(),
   isInstalled: () => mocks.installed,
   validateSetupToken: (token: string | null) => mocks.validToken && token === 'valid-tok',
   resolveInstallConnection: (apiUrl: string, apiKey: string) => ({

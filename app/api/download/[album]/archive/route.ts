@@ -22,7 +22,8 @@ import { immich, ImmichUnavailableError, type ImmichAsset } from '@/lib/immich';
 import { decodeAssetId } from '@/lib/tokens';
 import { getConfig } from '@/lib/config';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
-import { isAlbumReachable, siteLockResponse } from '@/lib/auth';
+import { isAlbumDownloadReachable, siteLockResponse } from '@/lib/auth';
+import { checkWriteOrigin } from '@/lib/originCheck';
 import { refusal, withArchiveSlot, type ArchiveStreamer } from '@/lib/zipArchive';
 import { readBodyCapped } from '@/lib/requestBody';
 
@@ -79,14 +80,11 @@ async function resolveAlbum(
 
   const config = getConfig();
   if (!config.albums.includes(albumId)) return { error: refusal(request, 404, 'notAvailable') };
-  if (!config.albumSettings[albumId]?.download) {
-    return { error: refusal(request, 404, 'notAvailable') };
-  }
 
-  // Every gate on every route to the album — see the single-asset route.
+  // Every gate on every route to the album, scoped to routes with download: true.
   const cookieStore = await cookies();
   const getCookie = (name: string) => cookieStore.get(name)?.value;
-  if (!isAlbumReachable(albumId, getCookie)) {
+  if (!isAlbumDownloadReachable(albumId, getCookie)) {
     return { error: refusal(request, 404, 'notAvailable') };
   }
 
@@ -153,7 +151,7 @@ export async function GET(
   return withArchiveSlot(request, async (stream) => {
     const resolved = await resolveAlbum(request, { album });
     if ('error' in resolved) return resolved.error;
-    return stream(resolved.albumName, resolved.assets);
+    return stream(resolved.albumName, resolved.assets.slice(0, MAX_SELECTION_ASSETS));
   });
 }
 
@@ -161,6 +159,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ album: string }> },
 ) {
+  const blocked = checkWriteOrigin(request, { allowForm: true });
+  if (blocked) return blocked;
   const { album } = await params;
   return withArchiveSlot(request, (stream) => streamSelection(request, album, stream));
 }

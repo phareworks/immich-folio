@@ -5,6 +5,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import yaml from 'js-yaml';
 import { atomicWrite } from '@/lib/atomicWrite';
+import { isUuid } from '@/lib/uuid';
 import {
   needsBackup,
   VersionConflictError,
@@ -72,6 +73,12 @@ export const PUT = withAdmin(async (request: Request) => {
   // Clean up empty values
   for (const [k, v] of Object.entries(meta)) {
     if (v === '' || v === undefined) delete meta[k as keyof AboutMeta];
+  }
+  if (
+    meta.portrait !== undefined &&
+    (typeof meta.portrait !== 'string' || !isUuid(meta.portrait))
+  ) {
+    return NextResponse.json({ error: 'Invalid portrait asset ID' }, { status: 400 });
   }
   if (meta.gear && meta.gear.length === 0) delete meta.gear;
 
