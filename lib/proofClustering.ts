@@ -514,10 +514,8 @@ export function clusterProofAssets(
 /** Whether the proofing page should land on the Cluster Overview by default. */
 export function shouldDefaultToClusters(
   clusters: readonly Pick<ServerProofCluster | ClientProofCluster, 'id'>[],
-  totalAssets: number,
+  _totalAssets: number,
   mode: ProofClusteringMode = 'auto',
 ): boolean {
-  if (mode === 'off') return false;
-  if (mode === 'always') return clusters.length > 0;
-  return clusters.length >= 2 || totalAssets >= 80;
+  return mode === 'always' && clusters.length > 0;
 }

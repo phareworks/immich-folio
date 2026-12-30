@@ -60,7 +60,7 @@ export const visitors = {
       album: 'Whole album as ZIP',
     },
     clusteringModes: {
-      auto: 'Auto (stages when ≥ 2 places or ≥ 80 photos)',
+      auto: 'Default (All photos first, Stages tab available)',
       always: 'Always show trip stages',
       off: 'Off (flat grid)',
     },

@@ -64,7 +64,7 @@ export const visitors: AdminDictionary['visitors'] = {
       album: 'Álbum completo como ZIP',
     },
     clusteringModes: {
-      auto: 'Automático (etapas con ≥ 2 lugares o ≥ 80 fotos)',
+      auto: 'Predeterminado (Todas las fotos primero, pestaña Etapas disponible)',
       always: 'Mostrar siempre etapas del viaje',
       off: 'Desactivado (cuadrícula plana)',
     },

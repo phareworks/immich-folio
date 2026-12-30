@@ -52,7 +52,7 @@ export const visitors = {
       album: '下载整个相册 (.zip)',
     },
     clusteringModes: {
-      auto: '自动（≥ 2 个地点或 ≥ 80 张照片时按阶段分组）',
+      auto: '默认（优先显示全部照片，可切换行程阶段标签）',
       always: '始终按行程阶段分组',
       off: '关闭（平铺网格）',
     },

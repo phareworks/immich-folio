@@ -349,13 +349,14 @@ describe('clusterProofAssets', () => {
     expect(clusters[0].country).toBe('Qatar');
   });
 
-  it('determines default cluster landing based on mode, cluster count, and album size', () => {
+  it('defaults to All photos unless clustering mode is explicitly set to always', () => {
     const oneCluster = [{ id: 'stage-1' }];
     const twoClusters = [{ id: 'stage-1' }, { id: 'stage-2' }];
     expect(shouldDefaultToClusters(oneCluster, 20, 'auto')).toBe(false);
-    expect(shouldDefaultToClusters(oneCluster, 100, 'auto')).toBe(true);
-    expect(shouldDefaultToClusters(twoClusters, 10, 'auto')).toBe(true);
+    expect(shouldDefaultToClusters(oneCluster, 100, 'auto')).toBe(false);
+    expect(shouldDefaultToClusters(twoClusters, 10, 'auto')).toBe(false);
     expect(shouldDefaultToClusters(twoClusters, 200, 'off')).toBe(false);
     expect(shouldDefaultToClusters(oneCluster, 5, 'always')).toBe(true);
+    expect(shouldDefaultToClusters([], 5, 'always')).toBe(false);
   });
 });

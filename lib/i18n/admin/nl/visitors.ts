@@ -62,7 +62,7 @@ export const visitors: AdminDictionary['visitors'] = {
       album: 'Heel album als ZIP',
     },
     clusteringModes: {
-      auto: 'Auto (etappes bij ≥ 2 locaties of ≥ 80 foto’s)',
+      auto: 'Standaard (Alle foto’s eerst, tabblad Etappes beschikbaar)',
       always: 'Altijd reisetappes tonen',
       off: 'Uit (eenvoudig raster)',
     },

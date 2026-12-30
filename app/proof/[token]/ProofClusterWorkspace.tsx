@@ -1720,6 +1720,17 @@ function ProofClusterWorkspaceInner({
                 <button
                   type="button"
                   className="proof-view-tab"
+                  aria-pressed={viewMode === 'flat'}
+                  onClick={() => {
+                    setViewMode('flat');
+                    if (activeStage) closeStage();
+                  }}
+                >
+                  {p.allPhotosView}
+                </button>
+                <button
+                  type="button"
+                  className="proof-view-tab"
                   aria-pressed={viewMode === 'clusters' && !activeStage}
                   onClick={() => {
                     setViewMode('clusters');
@@ -1728,17 +1739,6 @@ function ProofClusterWorkspaceInner({
                 >
                   <IconGrid size={14} aria-hidden="true" />
                   {p.stagesView}
-                </button>
-                <button
-                  type="button"
-                  className="proof-view-tab"
-                  aria-pressed={viewMode === 'flat'}
-                  onClick={() => {
-                    setViewMode('flat');
-                    if (activeStage) closeStage();
-                  }}
-                >
-                  {p.allPhotosView}
                 </button>
               </div>
             )}

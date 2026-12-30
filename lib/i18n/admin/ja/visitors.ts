@@ -54,7 +54,7 @@ export const visitors = {
       album: 'アルバム全体を ZIP で',
     },
     clusteringModes: {
-      auto: '自動（場所が2か所以上または写真80枚以上で区間表示）',
+      auto: 'デフォルト（すべての写真を最初に表示、区間タブも利用可能）',
       always: '常に旅の区間で表示',
       off: 'オフ（フラットグリッド）',
     },
