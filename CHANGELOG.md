@@ -7,6 +7,118 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases up to and including v0.9.2 are documented in the
 [GitHub releases](https://github.com/phareworks/immich-folio/releases).
 
+## [0.26.0] — 2026-12-30
+
+### Upgrade Notes
+
+- **`AUTH_SECRET` length deprecation (hard-enforced in `v0.27.0`):** Secrets
+  under 32 characters now log a deprecation error at production startup (while
+  16–31 character legacy secrets continue running so `v0.25.0` upgrades stay
+  online). Secrets shorter than 16 characters, missing, or matching example
+  placeholders fail closed with a clear `[Folio] Startup blocked by security
+configuration` message. Rotate with `openssl rand -hex 32`.
+- **`docker-compose.yml` loopback binding:** Port `7211` now binds to
+  `${BIND_ADDRESS:-127.0.0.1}:7211:7211` by default for reverse-proxy safety.
+  Set `BIND_ADDRESS=0.0.0.0` explicitly only if you intentionally expose the
+  container directly on a trusted LAN.
+- **Root / subdomain deployment policy**
+  ([#1021](https://github.com/phareworks/immich-folio/pull/1021)): Immich Folio
+  is designed to run at a domain or subdomain root (not under a subpath).
+- **`albumSettings` config consolidation**
+  ([#1011](https://github.com/phareworks/immich-folio/pull/1011)): Parallel
+  per-album maps in `AppConfig` were consolidated into `AppConfig.albumSettings`
+  (existing `gallery.yaml` files remain supported).
+
+### Added
+
+- **Collaborative photo book proofing & trip clustering**
+  ([#1001](https://github.com/phareworks/immich-folio/pull/1001),
+  [#1017](https://github.com/phareworks/immich-folio/pull/1017),
+  [#1018](https://github.com/phareworks/immich-folio/pull/1018), closes
+  [#986](https://github.com/phareworks/immich-folio/issues/986)). Multi-reviewer
+  photo book voting, consensus filters (`My picks`, `Suggested`, `Agreed`,
+  `Popular`), scalable voter UI & Lightbox voter chips, open multi-guest/wedding
+  mode with per-photo attribution and 429 upload retries, onboarding guide,
+  visual trip/day clustering, notes, edit flags, and JSON/Lightroom export.
+- **Event / Collection mode, mobile UX & searchable `AlbumPicker`**
+  ([#1026](https://github.com/phareworks/immich-folio/pull/1026)). Dedicated
+  upload-browse-download mode for group events alongside Photobook mode, with
+  auto-detected upload-enabled Immich shared albums, guest uploads, "New since
+  last visit" highlights, _All photos_ as the default tab, capture-day sections
+  with _Select day_, newest-first sort toggle, 3-column square mobile grid,
+  _From others_ filter, long-press multi-select, native _Save to Photos_ via Web
+  Share API, device-local saved markers, and a non-disruptive gallery update
+  hint (`/api/proof/[token]/assets-version`).
+- **Kiosk / exhibition mode, crossfade slideshow & swipe-down dismiss**
+  ([#1020](https://github.com/phareworks/immich-folio/pull/1020),
+  [#1025](https://github.com/phareworks/immich-folio/pull/1025),
+  [#1027](https://github.com/phareworks/immich-folio/pull/1027), closes
+  [#886](https://github.com/phareworks/immich-folio/issues/886),
+  [#1022](https://github.com/phareworks/immich-folio/issues/1022)). Special
+  thanks to [@vadintor](https://github.com/vadintor) for the slideshow crossfade,
+  menu/sizing fixes, full-window slideshow display, and still-frame Ken Burns
+  pan/zoom. Adds `?kiosk=1` exhibition launch parameters, museum EXIF placards,
+  offline SVG QR handoff (disabled on proofing links, query params stripped),
+  and Apple-Photos-style swipe-down-to-dismiss with live drag feedback.
+- **Persistent disk image cache & background pre-warming**
+  ([#1006](https://github.com/phareworks/immich-folio/pull/1006),
+  [#1008](https://github.com/phareworks/immich-folio/pull/1008), closes
+  [#490](https://github.com/phareworks/immich-folio/issues/490),
+  [#890](https://github.com/phareworks/immich-folio/issues/890)). Optional
+  `CACHE_DIR` / `CACHE_MAX_MB` persistent cache for thumbnail and preview tiers
+  with LRU eviction plus background pre-warming after startup, reloads, webhooks,
+  and admin saves.
+- **Immich-free Demo Mode**
+  ([#1010](https://github.com/phareworks/immich-folio/pull/1010), closes
+  [#494](https://github.com/phareworks/immich-folio/issues/494)). Run Immich
+  Folio with bundled sample photography via `DEMO_MODE=true` and no Immich
+  server required.
+- **MapLibre 3D globe, custom tile providers & unified map settings UI**
+  ([#946](https://github.com/phareworks/immich-folio/pull/946),
+  [#1009](https://github.com/phareworks/immich-folio/pull/1009), closes
+  [#947](https://github.com/phareworks/immich-folio/issues/947)). Opt-in
+  MapLibre globe renderer for `/map`, custom tile provider support with
+  `MAP_TILE_API_KEY`, and unified map settings in Admin.
+- **Generic reverse-proxy header auth (`ADMIN_AUTH_HEADER`)**
+  ([#1019](https://github.com/phareworks/immich-folio/pull/1019)). Support
+  external SSO proxies (Authelia, Authentik, Traefik, Tailscale, Cloudflare
+  Access) with fail-closed `TRUSTED_PROXY_HOPS >= 1` checks and optional
+  `ADMIN_AUTH_ALLOWED_USERS` allowlist.
+
+### Security
+
+- **Comprehensive OWASP Top 10:2025 hardening**
+  ([#1014](https://github.com/phareworks/immich-folio/pull/1014),
+  [#1028](https://github.com/phareworks/immich-folio/pull/1028)). Strict
+  same-origin CSRF checks (`lib/originCheck.ts`), server-side admin session
+  revocation (`jti`), versioned `scrypt:v2` hashing, hardened `x-nonce`/CSP &
+  `COOP`/`CORP` headers, `publishedAssets` access separation, per-IP and global
+  media/archive/OG/font guards, central SSRF `lib/egressGuard.ts`, expanded
+  MP4/TIFF/HEIF/timed-GPS location scrubbing (including single proofing
+  downloads), `archiver@8` upgrade (**0 `npm audit` vulnerabilities**),
+  hardened `Dockerfile`/`docker-compose.yml`, and SHA-pinned GitHub Actions.
+
+### Changed
+
+- **Core architecture refactors**
+  ([#1011](https://github.com/phareworks/immich-folio/pull/1011),
+  [#1012](https://github.com/phareworks/immich-folio/pull/1012),
+  [#1013](https://github.com/phareworks/immich-folio/pull/1013), closes
+  [#896](https://github.com/phareworks/immich-folio/issues/896),
+  [#897](https://github.com/phareworks/immich-folio/issues/897),
+  [#611](https://github.com/phareworks/immich-folio/issues/611)). Consolidated
+  `AppConfig.albumSettings`, split the catch-all route into a resolver and
+  per-kind renderers, and lifted Lightbox effects into tested hooks.
+- **Performance, UX, accessibility & docs polish**
+  ([#1015](https://github.com/phareworks/immich-folio/pull/1015),
+  [#1016](https://github.com/phareworks/immich-folio/pull/1016)). Disk cache
+  hydration/tracing fixes, proofing polling/rollback hardening, improved modal
+  accessibility and contrast, `vitest.config.ts` fix so
+  `lib/admin/__tests__/publicLink.test.ts` runs in CI, updated 6-language
+  Showbook PDFs, and dependency updates (`maplibre-gl` `6.23.1`
+  [#1023](https://github.com/phareworks/immich-folio/pull/1023), `prettier`
+  `3.10.3` [#1024](https://github.com/phareworks/immich-folio/pull/1024)).
+
 ## [0.25.0] — 2026-12-24
 
 ### Added

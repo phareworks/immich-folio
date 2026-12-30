@@ -17,7 +17,7 @@ A self-hosted portfolio powered by [Immich](https://immich.app). It acts as a **
   <img src="docs/assets/architecture-reverse-proxy.png" width="100%" alt="How Immich Folio works: visitors reach the public portfolio over the internet while Immich Folio talks to your private Immich server on the local network only" />
 </p>
 
-**Latest: v0.25.0** — interactive 3-step Travel Journal Assistant with unlisted stories & chapter jump chips, Japanese (`ja`) & Simplified Chinese (`zh-CN`), Immich 4.0 compatibility, Site URL support for copied links (thanks [@Dracco61](https://github.com/Dracco61)), and a complete Admin, Visitor & Client Proofing UX polish pass. → [Release notes](https://github.com/phareworks/immich-folio/releases/latest)
+**Latest: v0.26.0** — collaborative photobook proofing & Event Collection mode with guest uploads and Save to Photos, persistent disk image cache with background pre-warming, Immich-free `DEMO_MODE`, kiosk/exhibition mode & full-window crossfade slideshow with still-frame Ken Burns (thanks [@vadintor](https://github.com/vadintor)), mobile Lightbox swipe-down-to-dismiss, optional MapLibre 3D globe & custom map tile providers, `ADMIN_AUTH_HEADER` reverse-proxy SSO, core architecture refactors, and comprehensive OWASP 2025 security hardening. → [Release notes](https://github.com/phareworks/immich-folio/releases/latest)
 
 ## Features
 
