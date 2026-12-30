@@ -51,6 +51,7 @@ export async function renderStandaloneAlbum(
       allowMailto={config.proofing.allowMailto}
       encodedMailto={ctx.encodedMailto}
       downloadArchiveUrl={ctx.downloadArchiveUrlFor(album.id)}
+      siteUrl={config.siteUrl}
       {...heroData}
     />
   );

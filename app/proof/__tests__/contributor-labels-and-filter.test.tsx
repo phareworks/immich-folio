@@ -11,6 +11,7 @@ const { refreshMock } = vi.hoisted(() => ({ refreshMock: vi.fn() }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: refreshMock }),
+  usePathname: () => '/proof/tok',
 }));
 
 vi.mock('next/image', () => ({

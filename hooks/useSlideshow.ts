@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, type SetStateAction } from 'react';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { nextSlideshowSpeed, pickRandomNextIndex, type SlideshowSpeed } from '@/lib/slideshow';
 
@@ -11,6 +11,8 @@ export interface UseSlideshowOptions {
   /** Paused, not stopped, while zoomed so the timer resumes on unzoom. */
   paused: boolean;
   initialActive?: boolean;
+  initialSpeed?: Exclude<SlideshowSpeed, null>;
+  initialShuffle?: boolean;
   onNext: () => void;
   onJumpTo?: (index: number) => void;
   formatStopped: string;
@@ -26,21 +28,30 @@ export function useSlideshow({
   isVideo,
   paused,
   initialActive = false,
+  initialSpeed = 5,
+  initialShuffle = false,
   onNext,
   onJumpTo,
   formatStopped,
   formatSpeed,
 }: UseSlideshowOptions) {
   const [seconds, setSeconds] = useState<SlideshowSpeed>(() =>
-    initialActive && assetCount > 1 ? 5 : null,
+    initialActive && assetCount > 1 ? initialSpeed : null,
   );
-  const [shuffle, setShuffle] = useState(false);
+  const [shuffle, setShuffleState] = useState(initialShuffle);
+  const [shuffleRand, setShuffleRand] = useState(() => Math.random());
   const [speedToast, setSpeedToast] = useState<string | null>(null);
   const speedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const upcomingIndex =
+    shuffle && assetCount > 1
+      ? pickRandomNextIndex(currentIndex, assetCount, () => shuffleRand)
+      : null;
 
   const assetCountRef = useRef(assetCount);
   const currentIndexRef = useRef(currentIndex);
   const shuffleRef = useRef(shuffle);
+  const shuffleRandRef = useRef(shuffleRand);
   const secondsRef = useRef(seconds);
   const onNextRef = useRef(onNext);
   const onJumpToRef = useRef(onJumpTo);
@@ -51,6 +62,7 @@ export function useSlideshow({
     assetCountRef.current = assetCount;
     currentIndexRef.current = currentIndex;
     shuffleRef.current = shuffle;
+    shuffleRandRef.current = shuffleRand;
     secondsRef.current = seconds;
     onNextRef.current = onNext;
     onJumpToRef.current = onJumpTo;
@@ -67,6 +79,18 @@ export function useSlideshow({
     },
     [],
   );
+
+  const setShuffle = useCallback((value: SetStateAction<boolean>) => {
+    const prev = shuffleRef.current;
+    const next = typeof value === 'function' ? value(prev) : value;
+    shuffleRef.current = next;
+    setShuffleState(next);
+    if (next && !prev) {
+      const rand = Math.random();
+      shuffleRandRef.current = rand;
+      setShuffleRand(rand);
+    }
+  }, []);
 
   const cycleSpeed = useCallback(() => {
     if (assetCountRef.current <= 1) return;
@@ -89,7 +113,15 @@ export function useSlideshow({
 
   const advance = useCallback(() => {
     if (shuffleRef.current && assetCountRef.current > 1 && onJumpToRef.current) {
-      onJumpToRef.current(pickRandomNextIndex(currentIndexRef.current, assetCountRef.current));
+      const nextIndex = pickRandomNextIndex(
+        currentIndexRef.current,
+        assetCountRef.current,
+        () => shuffleRandRef.current,
+      );
+      const nextRand = Math.random();
+      shuffleRandRef.current = nextRand;
+      setShuffleRand(nextRand);
+      onJumpToRef.current(nextIndex);
       return;
     }
     onNextRef.current();
@@ -104,6 +136,7 @@ export function useSlideshow({
   return {
     seconds,
     shuffle,
+    upcomingIndex,
     speedToast,
     setSeconds,
     setShuffle,

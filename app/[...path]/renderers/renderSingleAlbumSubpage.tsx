@@ -50,6 +50,7 @@ export async function renderSingleAlbumSubpage(
         allowMailto={config.proofing.allowMailto}
         encodedMailto={ctx.encodedMailto}
         downloadArchiveUrl={ctx.downloadArchiveUrlFor(album.id, subpage)}
+        siteUrl={config.siteUrl}
         {...heroData}
       />
       <SubpageFootNav prev={prevSubpage} next={nextSubpage} />

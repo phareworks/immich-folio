@@ -181,4 +181,31 @@ describe('useSlideshow', () => {
     expect(latest.seconds).toBe(5);
     unmount();
   });
+
+  it('respects initialSpeed and initialShuffle and exposes a different upcomingIndex', () => {
+    let latest!: Result;
+    const onJumpTo = vi.fn();
+    const { unmount } = render(
+      <Harness
+        options={baseOptions({
+          initialActive: true,
+          initialSpeed: 10,
+          initialShuffle: true,
+          currentIndex: 2,
+          onJumpTo,
+        })}
+        onState={(s) => (latest = s)}
+      />,
+    );
+
+    expect(latest.seconds).toBe(10);
+    expect(latest.shuffle).toBe(true);
+    expect(latest.upcomingIndex).not.toBeNull();
+    expect(latest.upcomingIndex).not.toBe(2);
+
+    const expectedNext = latest.upcomingIndex;
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onJumpTo).toHaveBeenCalledWith(expectedNext);
+    unmount();
+  });
 });

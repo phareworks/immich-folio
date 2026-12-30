@@ -62,6 +62,7 @@ export async function renderSubpageAlbum(
       allowMailto={config.proofing.allowMailto}
       encodedMailto={ctx.encodedMailto}
       downloadArchiveUrl={ctx.downloadArchiveUrlFor(album.id, subpageData?.subpage)}
+      siteUrl={config.siteUrl}
       {...heroData}
     />
   );

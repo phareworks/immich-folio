@@ -58,6 +58,8 @@ interface AlbumDetailViewProps {
   proofSession?: ProofSessionInit;
   /** Rendered under the title — the proofing link's greeting and notes. */
   intro?: React.ReactNode;
+  /** Optional public base URL (Settings → SEO / `SITE_URL`) for kiosk QR codes. */
+  siteUrl?: string | null;
 }
 
 export function AlbumDetailView({
@@ -82,6 +84,7 @@ export function AlbumDetailView({
   structuredData,
   proofSession,
   intro,
+  siteUrl,
 }: AlbumDetailViewProps) {
   const metaDetail = albumMetaDetail(album, showGear);
   const t = getServerDictionary();
@@ -148,6 +151,7 @@ export function AlbumDetailView({
         encodedMailto={encodedMailto}
         downloadArchiveUrl={downloadArchiveUrl}
         albumName={album.albumName}
+        siteUrl={siteUrl}
         albumId={album.id}
         proofSession={proofSession}
       />
