@@ -413,12 +413,23 @@ export function Lightbox({
     return () => clearTimeout(timer);
   }, [copyState]);
 
-  // While zoomed one finger pans the photo, so it must not also navigate.
-  const { handleTouchStart, handleTouchEnd } = useSwipe({
+  // While zoomed one finger pans the photo, so it must not also navigate or dismiss.
+  const {
+    handleTouchStart,
+    handleTouchMove,
+    handleTouchEnd,
+    handleTouchCancel,
+    dragY,
+    isDragging,
+  } = useSwipe({
     onSwipeLeft: manualNext,
     onSwipeRight: manualPrev,
+    onSwipeDown: onClose,
     enabled: !zoom.zoomed,
+    dismissEnabled:
+      !zoom.zoomed && !showExif && !showComments && !showShortcuts && copyState !== 'manual',
   });
+  const dragProgress = dragY > 0 ? Math.min(1, dragY / 260) : 0;
 
   /*
    * Keyboard control and the scroll lock belong to the lightbox, not to whoever
@@ -597,13 +608,19 @@ export function Lightbox({
         isProofCuration ? styles.overlayProofing : '',
         zoom.requested ? styles.overlayZoom : '',
         chromeHidden ? styles.overlayIdle : '',
+        dragY > 0 ? styles.overlayDragging : '',
       ]
         .filter(Boolean)
         .join(' ')}
       ref={overlayRef}
+      style={
+        dragY > 0 ? ({ '--drag-progress': String(dragProgress) } as React.CSSProperties) : undefined
+      }
       onClick={handleOverlayClick}
       onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
       role="dialog"
       aria-modal="true"
       aria-label={t.lightbox.viewer}
@@ -660,6 +677,11 @@ export function Lightbox({
           canZoom ? styles.zoomable : '',
           zoom.zoomed ? styles.zoomed : '',
           zoom.requested ? styles.zoomEngaged : '',
+          isDragging
+            ? styles.imageContainerDragging
+            : !zoom.zoomed
+              ? styles.imageContainerSnap
+              : '',
         ]
           .filter(Boolean)
           .join(' ')}
@@ -671,6 +693,11 @@ export function Lightbox({
               : undefined,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
+          ...(dragY > 0
+            ? {
+                transform: `translate3d(0, ${dragY}px, 0) scale(${(1 - dragProgress * 0.14).toFixed(3)})`,
+              }
+            : {}),
         }}
       >
         {current.type === 'video' && current.videoUrl ? (
@@ -1206,6 +1233,7 @@ export function Lightbox({
         <div
           className={styles.mobileProofTopBar}
           onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
           onTouchEnd={(e) => e.stopPropagation()}
         >
           <span className={styles.mobileProofCounter} aria-hidden="true">
@@ -1280,6 +1308,7 @@ export function Lightbox({
         <div
           className={styles.mobileProofDock}
           onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
           onTouchEnd={(e) => e.stopPropagation()}
         >
           <div className={styles.mobileProofRow}>
@@ -1394,7 +1423,7 @@ export function Lightbox({
 
       {/* Clipboard unavailable — show the link rather than fail quietly */}
       {copyState === 'manual' && (
-        <div className={styles.copyManual} role="status">
+        <div className={styles.copyManual} role="status" data-swipe-ignore>
           <label className={styles.copyManualLabel} htmlFor="lightbox-permalink">
             {t.lightbox.copyManual}
           </label>
@@ -1412,7 +1441,7 @@ export function Lightbox({
 
       {/* Proofing comments drawer */}
       {showComments && proofSession && current && (
-        <div id="proof-comments-panel" className={styles.commentPanel}>
+        <div id="proof-comments-panel" className={styles.commentPanel} data-swipe-ignore>
           <div className={styles.commentHeader}>
             <span className={styles.shortcutsTitle} style={{ margin: 0 }}>
               {t.proofSession.commentsTitle}
@@ -1489,7 +1518,7 @@ export function Lightbox({
 
       {/* EXIF panel */}
       {showExif && (
-        <div id="exif-panel" className={styles.exifPanel}>
+        <div id="exif-panel" className={styles.exifPanel} data-swipe-ignore>
           {exifLoading ? (
             <div className={styles.exifRow}>
               <span className={styles.exifLabel}>{t.lightbox.loading}</span>
@@ -1563,7 +1592,7 @@ export function Lightbox({
         press them anyway. Whoever tries `?` or `h` finds them.
       */}
       {showShortcuts && (
-        <div id="lightbox-shortcuts" className={styles.shortcutsPanel}>
+        <div id="lightbox-shortcuts" className={styles.shortcutsPanel} data-swipe-ignore>
           <p className={styles.shortcutsTitle}>{t.lightbox.shortcuts}</p>
           <dl className={styles.shortcutsList}>
             {shortcutRows.map((row) => (

@@ -8,6 +8,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: none;
   animation: lightbox-fade-in var(--transition-normal) ease forwards;
 }
 
@@ -55,8 +56,37 @@
 :global(body):has(> .overlay) :global(.header),
 :global(body):has(> .overlay) :global(.proofing-sticky-bar),
 :global(body):has(> .overlay) :global(.scroll-to-top),
-:global(body):has(> .overlay) :global(main) {
+:global(body):has(> .overlay:not(.overlayDragging)) :global(main) {
   visibility: hidden;
+}
+
+.overlayDragging {
+  background: color-mix(
+    in srgb,
+    var(--bg-overlay) calc((1 - var(--drag-progress, 0) * 0.85) * 100%),
+    transparent
+  );
+}
+
+.overlayDragging::before,
+.overlayDragging::after,
+.overlayDragging .close,
+.overlayDragging .nav,
+.overlayDragging .bottomBar,
+.overlayDragging .counter,
+.overlayDragging .mobileProofTopBar,
+.overlayDragging .mobileProofDock {
+  opacity: calc(1 - var(--drag-progress, 0) * 1.8);
+  transition: none;
+}
+
+.imageContainerDragging {
+  will-change: transform;
+  transition: none;
+}
+
+.imageContainerSnap {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* The overlay is dark in both modes — see "Studio-Inspired Lightbox Defaults"
@@ -558,6 +588,7 @@
   padding: 20px;
   min-width: 240px;
   max-width: calc(100vw - 32px);
+  touch-action: pan-y;
   max-height: calc(100vh - 140px);
   max-height: calc(100dvh - 140px);
   overflow-y: auto;
@@ -770,6 +801,7 @@
   gap: 8px;
   overflow-y: auto;
   max-height: 220px;
+  touch-action: pan-y;
 }
 
 .commentItem {
