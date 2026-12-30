@@ -66,11 +66,17 @@ export interface Env {
  * slash there produced IMMICH_API_URL//api and every request 404ed (#634).
  */
 export function normalizeApiUrl(raw: string): string {
+  const value = raw.trim();
+  if (!value) return '';
+  let parsed: URL;
   try {
-    return new URL(raw).toString().replace(/\/+$/, '');
+    parsed = new URL(value);
   } catch {
     return '';
   }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) return '';
+  return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '');
 }
 
 /**
@@ -237,14 +243,14 @@ function parseEnv(): Env {
     // A sub-second budget would abort healthy requests; 0 must not mean "no timeout".
     IMMICH_TIMEOUT_MS: Math.max(1000, timeoutMs),
     RATE_LIMIT_RPM: Math.max(1, rateLimit),
-    AUTH_SECRET: process.env.AUTH_SECRET,
+    AUTH_SECRET: process.env.AUTH_SECRET?.trim() || undefined,
     TRUSTED_PROXY_HOPS: trustedProxyHops,
     TRUSTED_PROXY_HOPS_EXPLICIT: hasExplicitProxyHops,
-    WEBHOOK_SECRET: process.env.WEBHOOK_SECRET || undefined,
-    ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || undefined,
+    WEBHOOK_SECRET: process.env.WEBHOOK_SECRET?.trim() || undefined,
+    ADMIN_PASSWORD: process.env.ADMIN_PASSWORD?.trim() || undefined,
     ADMIN_AUTH_HEADER: adminAuthHeader,
     ADMIN_AUTH_ALLOWED_USERS: adminAuthAllowedUsers.length > 0 ? adminAuthAllowedUsers : undefined,
-    SITE_PASSWORD: process.env.SITE_PASSWORD || undefined,
+    SITE_PASSWORD: process.env.SITE_PASSWORD?.trim() || undefined,
     CONTACT_NOTIFY_URL: process.env.CONTACT_NOTIFY_URL || undefined,
     INSTALL_CONTENT_DIR: process.env.INSTALL_CONTENT_DIR || undefined,
     // On unless switched off: an instance that never learns about a security

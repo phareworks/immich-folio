@@ -42,10 +42,44 @@ const MAX_HELD_BOX = 16 * 1024 * 1024;
 const XMP_UUID = 'be7acfcb97a942e89c71999491e3afac';
 const C2PA_UUID = 'd8fec3d61b0e483c92975828877ec481';
 
-/** Boxes walked into because metadata can sit inside them. */
-const STRUCTURE = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl']);
-/** Metadata containers: anything unreadable inside them is zeroed. */
+/** Boxes walked into because metadata can sit inside them (incl. fragmented MP4 `moof`/`traf` & `meco`). */
+const STRUCTURE = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'moof', 'traf', 'meco']);
+/** Metadata containers: anything unreadable or unrecognised inside them is zeroed. */
 const METADATA = new Set(['udta']);
+/**
+ * Known non-location `udta` child boxes allowed to pass through untouched.
+ * Any other vendor `udta` box (e.g. `GPMF`, `gps `, `Xtra`, `TAGS`, `©XYZ`,
+ * proprietary camera/drone GPS atoms) is zeroed in place.
+ */
+const SAFE_UDTA_BOXES = new Set([
+  'meta',
+  'XMP_',
+  'uuid',
+  'free',
+  'skip',
+  '©mak',
+  '©mod',
+  '©swr',
+  '©nam',
+  '©ART',
+  '©alb',
+  '©day',
+  '©too',
+  '©cmt',
+  '©gen',
+  '©wrt',
+  '©cpy',
+  'cprt',
+  'name',
+  'chpl',
+  'selO',
+  'hnti',
+  'hinf',
+  'WLOC',
+  'LOOP',
+  'AllF',
+  'ptv ',
+]);
 /** Timed metadata track codecs/handlers whose GPS samples live inside mdat. */
 const TIMED_LOCATION_TRACKS = new Set(['gpmd', 'camm', 'rtmd']);
 
@@ -54,11 +88,14 @@ const u32be = (b: Uint8Array, i: number) =>
 const fourcc = (b: Uint8Array, i: number) =>
   String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
 const COPYRIGHT_XYZ = '©xyz';
+const COPYRIGHT_XYZ_UPPER = '©XYZ';
 const FREE = new Uint8Array([0x66, 0x72, 0x65, 0x65]); // "free"
 
 /** A key or item name that pins down where a video was made. */
 export function isLocationKey(name: string): boolean {
-  return /location|gps|iso6709/i.test(name) || name === COPYRIGHT_XYZ;
+  return (
+    /location|gps|iso6709/i.test(name) || name === COPYRIGHT_XYZ || name === COPYRIGHT_XYZ_UPPER
+  );
 }
 
 /**
@@ -235,6 +272,40 @@ export class Mp4LocationScrubber {
     // Items of an ilst: each one is a container of `data` (and for `----`
     // items `mean` and `name`) boxes.
     if (frame.kind === 'ilst') {
+      // Freeform `----` items may place `data` BEFORE `name`; hold the whole
+      // item so we can inspect `name` first and zero every `data` child if it
+      // describes a location, regardless of child ordering.
+      if (type === '----') {
+        if (needWhole() === 'hold') return 'hold';
+        const itemStart = content - base;
+        const itemEnd = Math.min(boxEnd, bufEnd) - base;
+        if (boxEnd - content <= MAX_HELD_BOX && itemEnd > itemStart) {
+          let isLoc = false;
+          const dataRanges: Array<{ s: number; e: number }> = [];
+          let p = itemStart;
+          while (p + 8 <= itemEnd) {
+            const cSize = u32be(buf, p);
+            if (cSize < 8 || p + cSize > itemEnd) {
+              // Malformed freeform item: zero its content fail-closed.
+              buf.fill(0, itemStart, itemEnd);
+              return 'next';
+            }
+            const cType = fourcc(buf, p + 4);
+            if (cType === 'name' && p + 12 <= p + cSize) {
+              const keyName = Buffer.from(buf.subarray(p + 12, p + cSize)).toString('latin1');
+              if (isLocationKey(keyName)) isLoc = true;
+            } else if (cType === 'data' && p + 16 <= p + cSize) {
+              dataRanges.push({ s: p + 16, e: p + cSize });
+            }
+            p += cSize;
+          }
+          if (isLoc) {
+            for (const r of dataRanges) buf.fill(0, r.s, r.e);
+          }
+        }
+        return 'next';
+      }
+
       let name = type;
       const index = u32be(buf, boxStart - base + 4);
       if (frame.keys && index >= 1 && index <= frame.keys.length) name = frame.keys[index - 1];
@@ -300,8 +371,18 @@ export class Mp4LocationScrubber {
       else this.zeroLater(content, frame.end); // keys unknown: no item can be trusted
       return 'next';
     }
+    if (type === 'xml ' && frame.kind === 'meta') {
+      if (needWhole() === 'hold') return 'hold';
+      // ISO `xml ` is a FullBox (4-byte version/flags before the XML payload).
+      if (boxEnd > content + 4) this.scrubXmp(buf, base, content + 4, boxEnd);
+      return 'next';
+    }
+    if (type === 'bxml' && frame.kind === 'meta') {
+      this.zeroLater(content + 4, boxEnd);
+      return 'next';
+    }
 
-    if (type === COPYRIGHT_XYZ || type === 'loci') {
+    if (type === COPYRIGHT_XYZ || type === COPYRIGHT_XYZ_UPPER || type === 'loci') {
       buf.set(FREE, boxStart - base + 4); // the header is in this buffer
       this.zeroLater(content, boxEnd);
       return 'next';
@@ -351,6 +432,12 @@ export class Mp4LocationScrubber {
         if (needWhole() === 'hold') return 'hold';
         this.scrubXmp(buf, base, content + 16, boxEnd);
       }
+      return 'next';
+    }
+    // Fail-closed inside `udta`: zero any unrecognised vendor box (`GPMF`,
+    // `gps `, `Xtra`, `TAGS`, proprietary camera/drone location atoms).
+    if (frame.kind === 'metadata' && !SAFE_UDTA_BOXES.has(type)) {
+      this.zeroLater(content, boxEnd);
       return 'next';
     }
     return 'next';

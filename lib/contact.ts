@@ -16,6 +16,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { validateEgressUrl } from './egressGuard';
 
 export interface ContactMessage {
   id: string;
@@ -159,22 +160,66 @@ export async function listMessages(
   return messages.sort((a, b) => b.id.localeCompare(a.id));
 }
 
+const CONTACT_QUEUE_KEY = Symbol.for('immich-folio.contact-write-queue.v1');
+type ContactQueueState = { queue: Promise<unknown> };
+
+function contactQueueState(): ContactQueueState {
+  const g = globalThis as Record<symbol, ContactQueueState | undefined>;
+  return (g[CONTACT_QUEUE_KEY] ??= { queue: Promise.resolve() });
+}
+
+function serializeContactWrite<T>(fn: () => Promise<T>): Promise<T> {
+  const state = contactQueueState();
+  const run = state.queue.then(fn, fn);
+  state.queue = run.catch(() => {});
+  return run;
+}
+
+/**
+ * Count retained messages by filename without reading and parsing every JSON
+ * file on disk, pruning expired entries along the way.
+ */
+async function countActiveMessages(retentionDays: number, now: number): Promise<number> {
+  let names: string[];
+  try {
+    names = await fs.readdir(messagesDir());
+  } catch {
+    return 0;
+  }
+
+  const cutoff = now - retentionDays * 24 * 60 * 60 * 1000;
+  let count = 0;
+  for (const name of names) {
+    if (!name.endsWith('.json')) continue;
+    const id = name.slice(0, -5);
+    if (!ID_RE.test(id)) continue;
+    if (Number(id.slice(0, 13)) < cutoff) {
+      await fs.rm(path.join(messagesDir(), name), { force: true });
+      continue;
+    }
+    count += 1;
+  }
+  return count;
+}
+
 export async function saveMessage(
   fields: { name: string; email: string; message: string },
   retentionDays: number,
   now = Date.now(),
 ): Promise<ContactMessage | 'full'> {
-  const existing = await listMessages(retentionDays, now);
-  if (existing.length >= MAX_MESSAGES) return 'full';
+  return serializeContactWrite(async () => {
+    const activeCount = await countActiveMessages(retentionDays, now);
+    if (activeCount >= MAX_MESSAGES) return 'full';
 
-  const msg: ContactMessage = {
-    id: `${now}-${crypto.randomBytes(4).toString('hex')}`,
-    receivedAt: new Date(now).toISOString(),
-    ...fields,
-    read: false,
-  };
-  await writeMessage(msg);
-  return msg;
+    const msg: ContactMessage = {
+      id: `${now}-${crypto.randomBytes(4).toString('hex')}`,
+      receivedAt: new Date(now).toISOString(),
+      ...fields,
+      read: false,
+    };
+    await writeMessage(msg);
+    return msg;
+  });
 }
 
 /** Ids come from the admin client; the pattern keeps them inside the directory. */
@@ -244,19 +289,28 @@ export async function notifyNewMessage(
 ): Promise<void> {
   if (!notifyUrl) return;
   try {
+    const check = await validateEgressUrl(notifyUrl, {
+      allowPrivateLan: process.env.ALLOW_PRIVATE_WEBHOOKS === 'true',
+    });
+    if (!check.ok) {
+      console.warn(`[Folio] contact: notification URL blocked (${check.reason})`);
+      return;
+    }
     const headers: Record<string, string> = {
       'Content-Type': 'text/plain; charset=utf-8',
       Title: 'New contact form message',
       Tags: 'envelope',
     };
     if (inboxUrl) headers.Click = inboxUrl;
-    const res = await fetch(notifyUrl, {
+    const res = await fetch(check.url, {
       method: 'POST',
       headers,
       body: 'A new message arrived through the contact form.',
+      redirect: 'error',
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) console.warn(`[Folio] contact: notification answered ${res.status}`);
+    await res.body?.cancel().catch(() => {});
   } catch (err) {
     console.warn(`[Folio] contact: notification failed: ${(err as Error).message}`);
   }

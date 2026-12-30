@@ -30,9 +30,31 @@ updates:
           - 'react-dom'
           - '@types/react*'
     ignore:
-      # Don't auto-update major versions (review manually)
-      - dependency-name: '*'
+      # Review major framework bumps manually while still allowing major
+      # security updates on other runtime/tooling packages.
+      - dependency-name: 'next'
         update-types: ['version-update:semver-major']
+      - dependency-name: 'react'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'react-dom'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'eslint'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+
+  # Docker base images (keeps pinned digests up to date)
+  - package-ecosystem: 'docker'
+    directory: '/'
+    target-branch: 'dev'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'Europe/Berlin'
+    labels:
+      - 'dependencies'
+      - 'docker'
 
   # GitHub Actions
   - package-ecosystem: 'github-actions'

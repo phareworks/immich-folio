@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { isCrossOriginWrite } from '@/lib/originCheck';
+import { checkWriteOrigin } from '@/lib/originCheck';
 import { isAdminAuthenticated, isAdminEnabled } from './auth';
 
 const ADMIN_DEFAULT_HEADERS: ReadonlyArray<readonly [string, string]> = [
   ['Cache-Control', 'private, no-store'],
+  ['Vary', 'Cookie'],
   ['Cross-Origin-Resource-Policy', 'same-origin'],
 ];
 
@@ -57,10 +58,15 @@ export function withAdmin<Args extends unknown[]>(
     }
     // Next passes the request even when the handler declares no parameters.
     const request = args[0];
-    if (request instanceof Request && isCrossOriginWrite(request)) {
-      return applyAdminHeaders(
-        NextResponse.json({ error: 'Cross-origin admin request' }, { status: 403 }),
-      );
+    if (request instanceof Request) {
+      let allowMultipart = false;
+      try {
+        allowMultipart = new URL(request.url).pathname === '/api/admin/favicon';
+      } catch {
+        // Ignore synthetic URLs without a base.
+      }
+      const blocked = checkWriteOrigin(request, { allowMultipart });
+      if (blocked) return applyAdminHeaders(blocked);
     }
     return applyAdminHeaders(await handler(...args));
   };

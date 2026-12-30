@@ -1,4 +1,5 @@
-import { getConfig } from '@/lib/config';
+import { getConfigOrNull } from '@/lib/config';
+import { isAdminAuthenticated, isAdminEnabled } from '@/lib/admin/auth';
 import { isUuid } from '@/lib/uuid';
 import { TravelAssistant } from '../../components/journal/travel/TravelAssistant';
 
@@ -7,7 +8,8 @@ export default async function TravelAssistantPage({
 }: {
   searchParams?: Promise<{ album?: string }>;
 }) {
-  const config = getConfig();
+  const authed = isAdminEnabled() && (await isAdminAuthenticated());
+  const config = authed ? getConfigOrNull() : null;
   const resolved = await searchParams;
   const rawAlbum = resolved?.album;
   const initialAlbumId = rawAlbum && isUuid(rawAlbum) ? rawAlbum : undefined;
@@ -15,8 +17,8 @@ export default async function TravelAssistantPage({
   return (
     <TravelAssistant
       initialAlbumId={initialAlbumId}
-      mapEnabled={config.map}
-      mapTiles={config.mapTiles}
+      mapEnabled={Boolean(config?.map)}
+      mapTiles={config?.mapTiles}
     />
   );
 }

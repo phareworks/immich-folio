@@ -24,7 +24,7 @@ const state = vi.hoisted(() => ({
         essayText: '![album:album-offline-essay](x)',
       },
     ] as Array<{ albumIds: string[]; enabled: boolean; essayText?: string }>,
-    cacheTtl: 300,
+    cacheTtl: 300_000,
   },
   albums: {
     'album-pub': { albumThumbnailAssetId: 'thumb', assets: [{ id: 'a1' }, { id: 'a2' }] },
@@ -87,22 +87,31 @@ vi.mock('../admin/journal-service', () => ({
 }));
 
 vi.mock('../admin/pages-service', () => ({
-  listPages: async () => [{ slug: 'pricing', frontmatter: {} }],
+  listPages: async () => [
+    { slug: 'pricing', frontmatter: {} },
+    { slug: 'draft-page', frontmatter: { draft: true } },
+  ],
   readPage: async (slug: string) => ({
     slug,
     rawMarkdown: '',
-    parsed: {
-      frontmatter: { draft: true },
-      blocks: [
-        { type: 'photo', assetId: 'page-photo', layout: 'wide' },
-        { type: 'album', albumId: 'album-page', layout: 'grid' },
-        {
-          type: 'map',
-          line: true,
-          items: [{ kind: 'photo', assetId: 'page-map-photo' }],
-        },
-      ],
-    },
+    parsed:
+      slug === 'pricing'
+        ? {
+            frontmatter: {},
+            blocks: [
+              { type: 'photo', assetId: 'page-photo', layout: 'wide' },
+              { type: 'album', albumId: 'album-page', layout: 'grid' },
+              {
+                type: 'map',
+                line: true,
+                items: [{ kind: 'photo', assetId: 'page-map-photo' }],
+              },
+            ],
+          }
+        : {
+            frontmatter: { draft: true },
+            blocks: [{ type: 'photo', assetId: 'page-draft-photo', layout: 'wide' }],
+          },
   }),
 }));
 
@@ -125,6 +134,7 @@ vi.mock('../proofSessions', () => ({
     { albumId: 'album-expired', expiresOn: '2000-01-01' },
   ],
   isExpired: (s: { expiresOn?: string }) => s.expiresOn === '2000-01-01',
+  requiresProofGate: () => false,
 }));
 
 vi.mock('fs/promises', () => ({
@@ -151,13 +161,17 @@ describe('isPublishedAsset', () => {
     ['a journal cover', 'j-cover'],
     ['a journal photo block', 'j-photo'],
     ["a journal album block's photo", 'j-album-1'],
-    ['a draft entry photo (its page gate hides it)', 'draft-photo'],
+    ['a draft entry photo (frontmatter without draft:true)', 'draft-photo'],
     ["an inline essay's album block photo", 'essay-1'],
-    ['a content page photo block (draft included)', 'page-photo'],
+    ['a content page photo block', 'page-photo'],
     ["a content page album block's photo", 'page-album-1'],
     ['a photo of an open proofing link', 'proof-1'],
   ])('serves %s', async (_label, id) => {
     expect(await isPublishedAsset(id)).toBe(true);
+  });
+
+  it('refuses a draft content page photo for non-admins (F-03)', async () => {
+    expect(await isPublishedAsset('page-draft-photo')).toBe(false);
   });
 
   it('refuses a photo of an expired proofing link', async () => {

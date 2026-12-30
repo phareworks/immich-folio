@@ -49,6 +49,7 @@ vi.mock('next/headers', () => ({
 
 import { GET, POST, DELETE } from '../auth/route';
 import { MAX_PASSWORD_LENGTH } from '@/lib/admin/auth';
+import { __resetRateLimitForTests } from '@/lib/rate-limit';
 
 let ipSeq = 0;
 function nextIp() {
@@ -66,6 +67,7 @@ function loginReq(body: unknown, headers: Record<string, string> = {}) {
 
 describe('/api/admin/auth', () => {
   beforeEach(() => {
+    __resetRateLimitForTests();
     state.adminPassword = 'super-secret-password';
     state.adminAuthHeader = undefined;
     state.hops = 1;

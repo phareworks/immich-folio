@@ -8,6 +8,7 @@
 import type React from 'react';
 import {
   buildCoverGridVars,
+  resolveDownload,
   resolveProofing,
   resolveZoom,
   type AppConfig,
@@ -31,8 +32,14 @@ export interface PageContext {
     albumId: string,
     subpage?: { zoom?: boolean; albumZoom?: Record<string, boolean> },
   ) => string | undefined;
-  downloadAlbumFor: (albumId: string) => string | undefined;
-  downloadArchiveUrlFor: (albumId: string) => string | undefined;
+  downloadAlbumFor: (
+    albumId: string,
+    subpage?: { albumDownloads?: Record<string, boolean> },
+  ) => string | undefined;
+  downloadArchiveUrlFor: (
+    albumId: string,
+    subpage?: { albumDownloads?: Record<string, boolean> },
+  ) => string | undefined;
   manualOrders: () => Record<string, string[]>;
 }
 
@@ -93,11 +100,16 @@ export function createPageContext(config: AppConfig): PageContext {
     subpage?: { zoom?: boolean; albumZoom?: Record<string, boolean> },
   ): string | undefined => (resolveZoom(config, albumId, subpage) ? albumId : undefined);
 
-  const downloadAlbumFor = (albumId: string): string | undefined =>
-    config.albumSettings[albumId]?.download ? albumId : undefined;
+  const downloadAlbumFor = (
+    albumId: string,
+    subpage?: { albumDownloads?: Record<string, boolean> },
+  ): string | undefined => (resolveDownload(config, albumId, subpage) ? albumId : undefined);
 
-  const downloadArchiveUrlFor = (albumId: string): string | undefined =>
-    config.albumSettings[albumId]?.download ? archiveUrl(albumId) : undefined;
+  const downloadArchiveUrlFor = (
+    albumId: string,
+    subpage?: { albumDownloads?: Record<string, boolean> },
+  ): string | undefined =>
+    resolveDownload(config, albumId, subpage) ? archiveUrl(albumId) : undefined;
 
   const manualOrders = (): Record<string, string[]> =>
     Object.fromEntries(

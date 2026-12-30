@@ -149,7 +149,7 @@ services:
     container_name: immich-folio
     restart: unless-stopped
     ports:
-      - '7211:7211'
+      - '127.0.0.1:7211:7211'
     env_file:
       - path: .env.local
         required: false
@@ -196,7 +196,7 @@ docker compose up -d --build
 docker run -d \
   --name immich-folio \
   --restart unless-stopped \
-  -p 7211:7211 \
+  -p 127.0.0.1:7211:7211 \
   -v ./content:/app/content \
   ghcr.io/phareworks/immich-folio:latest
 ```

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import AdminLogin from './components/AdminLogin';
 import AdminDashboard from './components/AdminDashboard';
 import { SESSION_EXPIRED_EVENT } from './components/sessionExpiry';
@@ -15,6 +16,7 @@ import { rich, useAdminDictionary } from './components/AdminI18n';
  * and the header mounted instead of re-running them per route.
  */
 export default function AdminShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const t = useAdminDictionary().shell.gate;
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [enabled, setEnabled] = useState(true);
@@ -101,6 +103,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           setAuthMethod('password');
           setProxyUser(null);
           setAuthenticated(true);
+          router.refresh();
         }}
       />
     );

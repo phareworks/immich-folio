@@ -55,6 +55,16 @@ export interface ImmichRequestOptions {
  * Immich cannot serve us *right now*, and rendering those as a missing album
  * would tell visitors and crawlers the content no longer exists.
  */
+/** Strip credentials, query string and fragment before logging an upstream URL. */
+function safeLogUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return '[invalid-url]';
+  }
+}
+
 export async function requestJson<T>({
   apiUrl,
   apiKey,
@@ -79,7 +89,7 @@ export async function requestJson<T>({
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    console.error(`[Immich] Failed to reach ${url}:`, error);
+    console.error(`[Immich] Failed to reach ${safeLogUrl(url)}:`, error);
     throw new ImmichUnavailableError(
       isTimeout(error)
         ? `Immich did not respond within ${timeoutMs}ms for ${endpoint}`
@@ -119,12 +129,12 @@ export async function requestJson<T>({
   } catch (error) {
     // The timeout also covers the body read, so an abort can surface here.
     if (isTimeout(error)) {
-      console.error(`[Immich] Timed out reading ${url}`);
+      console.error(`[Immich] Timed out reading ${safeLogUrl(url)}`);
       throw new ImmichUnavailableError(
         `Immich did not respond within ${timeoutMs}ms for ${endpoint}`,
       );
     }
-    console.error(`[Immich] Malformed JSON from ${url}:`, error);
+    console.error(`[Immich] Malformed JSON from ${safeLogUrl(url)}:`, error);
     throw new ImmichUnavailableError(`Immich returned malformed JSON for ${endpoint}`);
   }
 }

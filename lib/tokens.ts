@@ -10,14 +10,17 @@ import crypto from 'crypto';
 import { getConfig } from './config';
 import { isUuid } from './uuid';
 
-let _key: Buffer | null = null;
+let cachedKey: { secret: string; key: Buffer } | null = null;
 
 function getKey(): Buffer {
-  if (!_key) {
-    const authSecret = getConfig().authSecret;
-    _key = crypto.createHash('sha256').update(authSecret).digest();
+  const authSecret = getConfig().authSecret;
+  if (!cachedKey || cachedKey.secret !== authSecret) {
+    cachedKey = {
+      secret: authSecret,
+      key: crypto.createHash('sha256').update(authSecret).digest(),
+    };
   }
-  return _key;
+  return cachedKey.key;
 }
 
 /**
@@ -65,8 +68,9 @@ export function decodeAssetId(token: string): string | null {
       const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
       decipher.setAuthTag(authTag);
       decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
-    } else {
-      // Legacy aes-256-cbc fallback
+    } else if (process.env.ALLOW_LEGACY_CBC_TOKENS === 'true') {
+      // Unauthenticated AES-256-CBC legacy tokens are disabled by default to
+      // avoid sharing the AES-GCM key with an unauthenticated cipher mode.
       const data = Buffer.from(token, 'base64url');
       if (data.length < 17) return null; // iv(16) + at least 1 byte
 
@@ -74,6 +78,8 @@ export function decodeAssetId(token: string): string | null {
       const encrypted = data.subarray(16);
       const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
       decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
+    } else {
+      return null;
     }
 
     // Validate it looks like a UUID

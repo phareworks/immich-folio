@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConfig } from '@/lib/config';
+import { resolveTheme } from '@/lib/config/theme';
 import { getGoogleCss, parseFamilies, rewriteCss } from '@/lib/fonts';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
+
+/** Dedicated font stylesheet limit (a browser caches this for 24 h). */
+const FONTS_CSS_RPM = 60;
 
 /**
  * The theme's font stylesheet, fetched from Google by the server and served
@@ -11,8 +15,10 @@ import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit
  * theme's fonts, and a stylesheet naming three public fonts gives nothing away.
  */
 export async function GET(request: NextRequest) {
+  const config = getConfig();
   const ip = getClientIp(request);
-  const { success, resetAt } = checkRateLimit(`fonts:${ip}`, getConfig().rateLimitRpm);
+  const limit = Math.min(config.rateLimitRpm ?? FONTS_CSS_RPM, FONTS_CSS_RPM);
+  const { success, resetAt } = checkRateLimit(`fonts-css:${ip}`, limit);
   if (!success) {
     return new NextResponse(null, {
       status: 429,
@@ -26,6 +32,22 @@ export async function GET(request: NextRequest) {
       status: 400,
       headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' },
     });
+  }
+
+  // Outside dev mode (where DevToolbar previews other presets), only serve
+  // font families actually configured on this site's active theme so strangers
+  // cannot abuse this endpoint as an open Google Fonts disk-fill proxy.
+  if (process.env.NODE_ENV !== 'development') {
+    const theme = config.theme ?? resolveTheme();
+    const allowed = new Set(
+      [theme.fonts.heading, theme.fonts.body, theme.fonts.caption].filter(Boolean),
+    );
+    if (!families.every((family) => allowed.has(family))) {
+      return new NextResponse('/* font family not configured */', {
+        status: 400,
+        headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
   }
 
   const css = await getGoogleCss(families);

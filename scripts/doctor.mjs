@@ -17,7 +17,7 @@ if (major < 22 || (major === 22 && minor < 18)) {
       `It runs TypeScript directly, which older versions cannot do.\n\n` +
       `The same checks are in the admin panel: /admin → the status badge → Diagnostics.\n` +
       `The shipped Docker image already has a new enough Node:\n` +
-      `  docker compose exec folio npm run doctor\n\n`,
+      `  docker compose exec -u nextjs lightbox npm run doctor\n\n`,
   );
   process.exit(3);
 }

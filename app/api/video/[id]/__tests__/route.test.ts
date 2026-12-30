@@ -23,7 +23,16 @@ import { clearPlaybackPlans } from '@/lib/videoPlayback';
 
 vi.mock('@/lib/config', () => ({ getConfig: vi.fn(() => ({ rateLimitRpm: 1000 })) }));
 vi.mock('@/lib/tokens', () => ({ decodeAssetId: vi.fn((t: string) => t.replace('tok-', '')) }));
-vi.mock('@/lib/publishedAssets', () => ({ isPublishedAsset: vi.fn(async () => true) }));
+vi.mock('@/lib/publishedAssets', () => {
+  const isPublishedAsset = vi.fn(async (_id?: string) => true);
+  return {
+    isPublishedAsset,
+    checkAssetAccess: vi.fn(async (id: string) => {
+      const ok = await isPublishedAsset(id);
+      return { allowed: ok, isPublic: ok };
+    }),
+  };
+});
 vi.mock('@/lib/admin/auth', () => ({ isAdminAuthenticated: vi.fn(async () => false) }));
 vi.mock('@/lib/auth', () => ({ siteLockResponse: vi.fn(() => null) }));
 vi.mock('@/lib/rate-limit', () => ({

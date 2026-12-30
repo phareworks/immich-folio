@@ -35,10 +35,16 @@ beforeEach(() => {
 });
 
 describe('proof token zoom & status routes (#932)', () => {
-  it('streams zoom for an asset belonging to the proofing session album', async () => {
+  it('streams zoom for an asset when allowZoom is enabled on the proofing session', async () => {
     const asset = makeAsset(ASSET_ID);
     resolveProofAccessMock.mockResolvedValue({
-      session: { token: TOKEN, submittedAt: null, download: 'none', downloadLimit: null },
+      session: {
+        token: TOKEN,
+        submittedAt: null,
+        download: 'none',
+        downloadLimit: null,
+        allowZoom: true,
+      },
       albumName: 'Wedding',
       assets: [asset],
     });
@@ -50,12 +56,38 @@ describe('proof token zoom & status routes (#932)', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(serveZoomAssetMock).toHaveBeenCalledWith(asset);
+    expect(serveZoomAssetMock).toHaveBeenCalledWith(asset, {
+      ip: expect.any(String),
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('refuses zoom when download is none and zoom is not enabled', async () => {
+    const asset = makeAsset(ASSET_ID);
+    resolveProofAccessMock.mockResolvedValue({
+      session: { token: TOKEN, submittedAt: null, download: 'none', downloadLimit: null },
+      albumName: 'Wedding',
+      assets: [asset],
+    });
+
+    const res = await zoomGET(
+      new NextRequest(`http://localhost/api/proof/${TOKEN}/zoom/${encodeAssetId(ASSET_ID)}`),
+      { params: Promise.resolve({ token: TOKEN, id: encodeAssetId(ASSET_ID) }) },
+    );
+
+    expect(res.status).toBe(404);
+    expect(serveZoomAssetMock).not.toHaveBeenCalled();
   });
 
   it('refuses zoom for an asset outside the proofing session album', async () => {
     resolveProofAccessMock.mockResolvedValue({
-      session: { token: TOKEN, submittedAt: null, download: 'none', downloadLimit: null },
+      session: {
+        token: TOKEN,
+        submittedAt: null,
+        download: 'album',
+        downloadLimit: null,
+        allowZoom: true,
+      },
       albumName: 'Wedding',
       assets: [makeAsset(ASSET_ID)],
     });

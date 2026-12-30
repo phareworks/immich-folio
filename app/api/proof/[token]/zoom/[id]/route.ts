@@ -8,6 +8,9 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveProofAccess } from '@/lib/proofAccess';
+import { isProofZoomAllowed } from '@/lib/proofSessions';
+import { getConfigOrNull } from '@/lib/config';
+import { getClientIp } from '@/lib/rate-limit';
 import { decodeAssetId } from '@/lib/tokens';
 import { serveZoomAsset } from '@/lib/zoomResponse';
 
@@ -29,11 +32,14 @@ export async function GET(
   const access = await resolveProofAccess(request, token, 'proof-zoom', ZOOM_RPM);
   if ('error' in access) return access.error;
 
+  const siteZoom = getConfigOrNull()?.zoom === true;
+  if (!isProofZoomAllowed(access.session, siteZoom)) return notFound();
+
   const assetId = decodeAssetId(assetToken);
   if (!assetId) return notFound();
 
   const asset = access.assets.find((candidate) => candidate.id === assetId);
   if (!asset) return notFound();
 
-  return serveZoomAsset(asset);
+  return serveZoomAsset(asset, { ip: getClientIp(request), signal: request.signal });
 }

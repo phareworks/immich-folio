@@ -43,6 +43,8 @@ interface EssayPayloadOptions {
   allowMap: boolean;
   /** Raw asset id of a cover photo, shown in the lightbox sequence. */
   coverAssetId?: string;
+  /** Keep media URLs off any configured pull CDN (draft or password-protected). */
+  privateMedia?: boolean;
 }
 
 /**
@@ -72,7 +74,7 @@ export async function loadAlbumBlocks(
 
 export async function buildEssayPayload(
   authoredBlocks: JournalBlock[],
-  { logTag, slug, allowMap, coverAssetId }: EssayPayloadOptions,
+  { logTag, slug, allowMap, coverAssetId, privateMedia = false }: EssayPayloadOptions,
 ): Promise<EssayPayload & { coverToken?: string }> {
   const config = getConfig();
   const mapAllowed = allowMap && config.map;
@@ -180,12 +182,13 @@ export async function buildEssayPayload(
           : undefined;
       const caption = assetCaption(a, config.exif.caption);
       const isVideo = a.type === 'VIDEO';
+      const urlOpts = privateMedia ? { private: true } : undefined;
       return {
         id: encodeAssetId(a.id),
         type: isVideo ? 'video' : 'image',
-        thumbUrl: imageUrl(a, 'preview'),
-        previewUrl: imageUrl(a, 'preview'),
-        ...(isVideo ? { videoUrl: videoUrl(a.id) } : {}),
+        thumbUrl: imageUrl(a, 'preview', urlOpts),
+        previewUrl: imageUrl(a, 'preview', urlOpts),
+        ...(isVideo ? { videoUrl: videoUrl(a.id, urlOpts) } : {}),
         exifUrl: exifUrl(a.id),
         ...(ph ? { blurDataURL: ph.blurDataURL, dominantColor: ph.dominantColor } : {}),
         ...(exif ?? {}),

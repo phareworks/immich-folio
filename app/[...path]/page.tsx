@@ -22,6 +22,7 @@ import { immich, type ImmichAsset } from '@/lib/immich';
 import { resolveEssayFile } from '@/lib/essaySource';
 import { ogImageUrl, ogPhotoImageUrl } from '@/lib/ogImage';
 import { encodeAssetId, decodeAssetId } from '@/lib/tokens';
+import { assetCaption } from '@/lib/urls';
 import { getConfig, normalizeSlug } from '@/lib/config';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { getServerDictionary } from '@/lib/i18n/server';
@@ -164,7 +165,7 @@ export async function generateMetadata({ params, searchParams }: PathPageProps):
   // but the description prefers the photo's own caption, and the image is
   // a signed 1200×630 social card featuring the photo itself.
   const ogDescription =
-    photoAsset?.exifInfo?.description?.trim() ||
+    (photoAsset ? assetCaption(photoAsset, config.exif.caption) : undefined) ||
     description ||
     (subtitle ? `${title} — ${subtitle}` : undefined);
   const ogImage = photoAsset
@@ -246,7 +247,7 @@ async function PathContent({ params, searchParams }: PathPageProps) {
       }
       notFound();
     case 'locked':
-      return renderLockedGate(target.key, target.lockType, target.title);
+      return renderLockedGate(target.key, target.lockType);
     case 'content-page':
       if (target.content === 'not-found') notFound();
       return target.content;

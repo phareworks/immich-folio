@@ -19,6 +19,15 @@ export function AdminDiagnosticBanner({
   dict = adminEn.diagnostics.banner,
 }: AdminDiagnosticBannerProps) {
   const pathLabel = subpageName ? `/${slug} (“${subpageName}”)` : `/${slug}`;
+  // Encode each path segment individually and strip empty segments so a
+  // percent-decoded leading slash (e.g. `/%2Fattacker.example` → `/attacker.example`)
+  // can never turn `/${slug}` into a protocol-relative open redirect `//attacker.example`.
+  const safePath = slug
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const reloadHref = safePath ? `/${safePath}?fresh=1` : '/?fresh=1';
 
   return (
     <div className="admin-diagnostic-banner" role="region" aria-label={dict.heading}>
@@ -66,7 +75,7 @@ export function AdminDiagnosticBanner({
       </div>
 
       <div className="admin-diagnostic-banner__actions">
-        <a href={`/${slug}?fresh=1`} className="empty-state__button">
+        <a href={reloadHref} className="empty-state__button">
           <IconRefresh size={14} aria-hidden="true" /> {dict.reloadFresh}
         </a>
         <Link href="/admin/pages" className="empty-state__button empty-state__button--quiet">

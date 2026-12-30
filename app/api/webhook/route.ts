@@ -24,11 +24,27 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { immich } from '@/lib/immich';
 import { schedulePrewarmAlbum, schedulePrewarmPublished } from '@/lib/diskCachePrewarm';
 import { env } from '@/lib/env';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 import { readBytesCapped } from '@/lib/requestBody';
+import { invalidatePublishedAssets } from '@/lib/publishedAssets';
 
 // Tight rate limit — webhooks should come from one trusted source only
 const WEBHOOK_RPM = 60;
+
+/** Max clock skew accepted when `x-immich-timestamp` is provided (5 minutes). */
+const MAX_TIMESTAMP_SKEW_SEC = 300;
+const MAX_REPLAY_ENTRIES = 2000;
+
+const WEBHOOK_REPLAY_KEY = Symbol.for('immich-folio.webhook-replay.v1');
+function replayCache(): Map<string, number> {
+  const g = globalThis as Record<symbol, Map<string, number> | undefined>;
+  return (g[WEBHOOK_REPLAY_KEY] ??= new Map<string, number>());
+}
+
+/** Test seam: clear webhook replay cache between tests. */
+export function __resetWebhookReplayForTests(): void {
+  replayCache().clear();
+}
 
 /**
  * Largest body the route reads before the signature is checked. The payload
@@ -56,9 +72,18 @@ export async function POST(request: NextRequest) {
 
   // ── Rate limiting ──────────────────────────────────
   const ip = getClientIp(request);
-  const { success } = checkRateLimit(`webhook:${ip}`, WEBHOOK_RPM);
-  if (!success) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  const rl = checkRateLimit(`webhook:${ip}`, WEBHOOK_RPM);
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: 'Too many requests' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(retryAfterSeconds(rl.resetAt)),
+          'Cache-Control': 'no-store',
+        },
+      },
+    );
   }
 
   // ── Body size ──────────────────────────────────────
@@ -80,14 +105,36 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Payload too large' }, { status: 413 });
   }
 
-  // ── Signature verification ─────────────────────────
+  // ── Signature & optional replay protection ─────────
   const signature = request.headers.get('x-immich-signature');
   if (!signature) {
     console.warn('[Webhook] ⚠️ Missing x-immich-signature header');
     return NextResponse.json({ error: 'Missing signature' }, { status: 401 });
   }
 
-  const expected = createHmac('sha256', env.WEBHOOK_SECRET).update(rawBody).digest('hex');
+  const tsHeader = request.headers.get('x-immich-timestamp')?.trim();
+  const requireTimestamp = process.env.WEBHOOK_REQUIRE_TIMESTAMP?.trim().toLowerCase() === 'true';
+  if (requireTimestamp && !tsHeader) {
+    return NextResponse.json({ error: 'Missing timestamp' }, { status: 401 });
+  }
+
+  let expected: string;
+  if (tsHeader) {
+    if (!/^\d{1,12}$/.test(tsHeader)) {
+      return NextResponse.json({ error: 'Invalid timestamp' }, { status: 401 });
+    }
+    const tsSec = Number(tsHeader);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!Number.isFinite(tsSec) || Math.abs(nowSec - tsSec) > MAX_TIMESTAMP_SKEW_SEC) {
+      return NextResponse.json({ error: 'Stale timestamp' }, { status: 401 });
+    }
+    expected = createHmac('sha256', env.WEBHOOK_SECRET)
+      .update(`${tsHeader}.`)
+      .update(rawBody)
+      .digest('hex');
+  } else {
+    expected = createHmac('sha256', env.WEBHOOK_SECRET).update(rawBody).digest('hex');
+  }
 
   // Anything but a 64-character hex digest is refused before decoding, so a
   // malformed or over-long header gets the same answer as a wrong one.
@@ -98,6 +145,23 @@ export async function POST(request: NextRequest) {
   if (!signatureValid) {
     console.warn(`[Webhook] ⚠️ Invalid signature from ${ip}`);
     return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  }
+
+  if (tsHeader) {
+    const cache = replayCache();
+    const nowMs = Date.now();
+    for (const [key, exp] of cache) {
+      if (exp <= nowMs) cache.delete(key);
+    }
+    const replayKey = `${tsHeader}:${signature.toLowerCase()}`;
+    if (cache.has(replayKey)) {
+      return NextResponse.json({ error: 'Replayed webhook request' }, { status: 409 });
+    }
+    if (cache.size >= MAX_REPLAY_ENTRIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(replayKey, nowMs + MAX_TIMESTAMP_SKEW_SEC * 1000);
   }
 
   // ── Parse payload ──────────────────────────────────
@@ -117,6 +181,7 @@ export async function POST(request: NextRequest) {
   // ── Cache invalidation ─────────────────────────────
   if (ALBUM_EVENTS.has(event) && albumId && typeof albumId === 'string') {
     immich.invalidateAlbum(albumId);
+    invalidatePublishedAssets();
     if (event !== 'album.assetRemoved') {
       schedulePrewarmAlbum(albumId, `webhook:${event}`);
     }
@@ -125,6 +190,7 @@ export async function POST(request: NextRequest) {
 
   // Any unrecognised event → full cache clear
   immich.invalidateAll();
+  invalidatePublishedAssets();
   schedulePrewarmPublished(`webhook:${event}`);
   return NextResponse.json({ ok: true, invalidated: 'all' });
 }

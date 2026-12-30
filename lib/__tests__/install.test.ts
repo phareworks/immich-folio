@@ -258,7 +258,7 @@ describe('completeInstall', () => {
     // Stored as a hash, never as typed — an admin password is the one
     // credential here a person picked and may have reused elsewhere.
     expect(creds.adminPassword).not.toBe('hunter2');
-    expect(creds.adminPassword).toMatch(/^scrypt:[0-9a-f]+:[0-9a-f]+$/);
+    expect(creds.adminPassword).toMatch(/^scrypt:(?:v2:\d+:\d+:\d+:)?[0-9a-f]+:[0-9a-f]+$/);
     const { verifyScrypt } = await import('@/lib/password');
     expect(await verifyScrypt('hunter2', creds.adminPassword)).toBe(true);
     expect(await verifyScrypt('wrong', creds.adminPassword)).toBe(false);

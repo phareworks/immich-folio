@@ -225,6 +225,7 @@ export async function restorePageBackup(backupFilename: string): Promise<string>
   try {
     await fs.access(target);
     await snapshotMarkdownFile(backupDir(), target, `${slug}.md`, 'pre-restore');
+    await pruneMarkdownBackups(backupDir(), `${slug}.md`);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
   }

@@ -75,7 +75,7 @@ describe('planPlayback', () => {
   it('gives an empty plan for a file that is not MP4', async () => {
     const webm = cat(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]), ascii('webm and more bytes...'));
     const result = await planPlayback(fetcherFor(webm).fetch);
-    expect(result).toEqual({ ok: true, plan: { total: webm.length, patches: [] } });
+    expect(result).toEqual({ ok: true, plan: { total: webm.length, isMp4: false, patches: [] } });
   });
 
   it('refuses an MP4 it cannot walk', async () => {

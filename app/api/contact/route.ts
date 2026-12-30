@@ -10,6 +10,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getConfig } from '@/lib/config';
 import { notifyNewMessage, saveMessage, validateContact } from '@/lib/contact';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
+import { readJsonBodyCapped } from '@/lib/requestBody';
+import { checkWriteOrigin } from '@/lib/originCheck';
 
 /** A person sends one message, maybe a correction. Three a minute is generous. */
 const CONTACT_RPM = 3;
@@ -18,6 +20,9 @@ const CONTACT_RPM = 3;
 const MAX_BODY_BYTES = 16 * 1024;
 
 export async function POST(request: NextRequest) {
+  const csrfDenied = checkWriteOrigin(request);
+  if (csrfDenied) return csrfDenied;
+
   const config = getConfig();
   if (!config.contact.enabled) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -37,18 +42,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: 'Too large' }, { status: 413 });
+  const parsed = await readJsonBodyCapped(request, MAX_BODY_BYTES);
+  if (!parsed.ok) {
+    return parsed.reason === 'too-large'
+      ? NextResponse.json({ error: 'Too large' }, { status: 413 })
+      : NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
+  const body = parsed.data && typeof parsed.data === 'object' ? parsed.data : {};
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
-  }
-
-  const result = validateContact((body ?? {}) as Record<string, unknown>);
+  const result = validateContact(body as Record<string, unknown>);
   if (!result.ok) {
     // A bot gets the same answer as a person, so it has nothing to tune against.
     if (result.reason === 'spam') return NextResponse.json({ ok: true });
@@ -69,7 +71,10 @@ export async function POST(request: NextRequest) {
   }
 
   const inboxUrl = config.siteUrl ? `${config.siteUrl.replace(/\/$/, '')}/admin/messages` : null;
-  await notifyNewMessage(config.contact.notifyUrl, inboxUrl);
+  // Fire-and-forget so a slow or unreachable webhook never blocks the visitor's response.
+  void notifyNewMessage(config.contact.notifyUrl, inboxUrl).catch((err) => {
+    console.warn('[Folio] contact: notification failed:', (err as Error).message);
+  });
 
   return NextResponse.json({ ok: true });
 }

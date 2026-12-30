@@ -82,6 +82,7 @@ export async function restoreJournalBackup(backupFilename: string): Promise<stri
   try {
     await fs.access(target);
     await snapshotMarkdownFile(backupDir(), target, filename, 'pre-restore');
+    await pruneMarkdownBackups(backupDir(), filename);
   } catch (err) {
     // No current file is fine — that is the deleted-entry case. A failed
     // snapshot of an existing file is not.

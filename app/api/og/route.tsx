@@ -16,12 +16,20 @@ import { ImageResponse } from 'next/og';
 import { NextRequest, NextResponse } from 'next/server';
 import { getConfig } from '@/lib/config';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
-import { siteLockResponse } from '@/lib/auth';
+import { requestCookieGetter, siteLockResponse } from '@/lib/auth';
 import { detectImageOrientation, verifiedOgPhoto, verifiedOgText } from '@/lib/ogImage';
 import { decodeAssetId } from '@/lib/tokens';
-import { isPublishedAsset } from '@/lib/publishedAssets';
+import { checkAssetAccess } from '@/lib/publishedAssets';
 import { immich } from '@/lib/immich';
 import { hasCjk, loadOgCjkFonts } from '@/lib/fonts';
+import {
+  acquireOgRenderSlot,
+  getCachedOgCard,
+  getInFlightOgRender,
+  setCachedOgCard,
+  trackInFlightOgRender,
+  type CachedOgCard,
+} from '@/lib/ogCache';
 
 const MAX_PHOTO_OG_BYTES = 8 * 1024 * 1024;
 
@@ -63,10 +71,13 @@ async function readStreamUpTo(
       }
       chunks.push(value);
     }
+    return Buffer.concat(chunks, total);
   } catch {
+    await reader.cancel().catch(() => {});
     return null;
+  } finally {
+    reader.releaseLock();
   }
-  return Buffer.concat(chunks, total);
 }
 
 function supportedOgMime(contentType: string, buf: Buffer): string | null {
@@ -81,10 +92,100 @@ function supportedOgMime(contentType: string, buf: Buffer): string | null {
 /**
  * OG image rendering runs satori + resvg per request and each unique ?title
  * misses every cache tier, so this is far more expensive than an image proxy
- * hit. It must not inherit RATE_LIMIT_RPM (default 1500) — that turns the
- * endpoint into an unauthenticated CPU amplifier.
+ * hit. Tightly rate-limited, concurrency-capped, and canonical-key cached.
  */
-const OG_RPM = 30;
+const OG_RPM = 15;
+
+function busyResponse(): NextResponse {
+  return new NextResponse('Service busy', {
+    status: 503,
+    headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' },
+  });
+}
+
+function cachedResponse(card: CachedOgCard): NextResponse {
+  return new NextResponse(card.bytes as BodyInit, {
+    status: 200,
+    headers: {
+      'Content-Type': card.contentType,
+      'Cache-Control': card.cacheControl,
+    },
+  });
+}
+
+/**
+ * Execute an `ImageResponse` render under the global concurrency cap.
+ * For public cards with a real `Response`-compatible `ImageResponse`, bytes
+ * are materialised, cached by canonical key, and coalesced across concurrent
+ * callers (ignoring arbitrary cache-busting query params like `&cb=...`).
+ */
+async function renderOgCard(options: {
+  cacheKey: string | null;
+  cacheControl: string;
+  render: () => Promise<Response>;
+}): Promise<Response> {
+  const { cacheKey, cacheControl, render } = options;
+
+  if (cacheKey) {
+    const cached = getCachedOgCard(cacheKey);
+    if (cached) return cachedResponse(cached);
+
+    const pending = getInFlightOgRender(cacheKey);
+    if (pending) {
+      const coalesced = await pending;
+      if (coalesced) return cachedResponse(coalesced);
+    }
+  }
+
+  const release = acquireOgRenderSlot();
+  if (!release) return busyResponse();
+
+  if (!cacheKey) {
+    try {
+      const res = await render();
+      if (typeof (res as { arrayBuffer?: unknown }).arrayBuffer === 'function') {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        return new NextResponse(bytes as BodyInit, {
+          status: res.status || 200,
+          headers: res.headers,
+        });
+      }
+      return res;
+    } finally {
+      release();
+    }
+  }
+
+  let fallbackRes: Response | null = null;
+  const task = trackInFlightOgRender(
+    cacheKey,
+    (async (): Promise<CachedOgCard | null> => {
+      try {
+        const res = await render();
+        if (typeof (res as { arrayBuffer?: unknown }).arrayBuffer !== 'function') {
+          fallbackRes = res;
+          return null;
+        }
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const card: CachedOgCard = {
+          bytes,
+          contentType: res.headers.get('content-type') || 'image/png',
+          cacheControl,
+          cachedAt: Date.now(),
+        };
+        setCachedOgCard(cacheKey, card);
+        return card;
+      } finally {
+        release();
+      }
+    })(),
+  );
+
+  const rendered = await task;
+  if (rendered) return cachedResponse(rendered);
+  if (fallbackRes) return fallbackRes;
+  return busyResponse();
+}
 
 export async function GET(request: NextRequest) {
   const ip = getClientIp(request);
@@ -114,10 +215,24 @@ export async function GET(request: NextRequest) {
   // photograph inside a 1200×630 editorial card (uncropped for portrait).
   const photoCard = verifiedOgPhoto(request.nextUrl.searchParams, authSecret);
   const photoAssetId = photoCard ? decodeAssetId(photoCard.token) : null;
-  const photoPublished = photoAssetId ? await isPublishedAsset(photoAssetId) : false;
+  const photoAccess = photoAssetId
+    ? await checkAssetAccess(photoAssetId, requestCookieGetter(request))
+    : { allowed: false, isPublic: false };
+  const photoPublished = photoAccess.allowed;
+  const photoIsPrivate = isPrivate || !photoAccess.isPublic;
   if (photoCard && photoAssetId && photoPublished) {
+    const photoCacheControl = 'public, max-age=3600, stale-while-revalidate=86400';
+    const photoCacheKey = photoIsPrivate
+      ? null
+      : `photo:${photoAssetId}:${photoCard.title}:${photoCard.subtitle}:${theme.accent}:${lang ?? ''}`;
+
+    if (photoCacheKey) {
+      const hit = getCachedOgCard(photoCacheKey);
+      if (hit) return cachedResponse(hit);
+    }
+
     try {
-      const asset = await immich.streamAsset(photoAssetId, 'preview', true);
+      const asset = await immich.streamAsset(photoAssetId, 'preview', true, request.signal);
       if (asset) {
         const buf = await readStreamUpTo(
           asset.stream as ReadableStream<Uint8Array>,
@@ -128,106 +243,112 @@ export async function GET(request: NextRequest) {
           const portrait = detectImageOrientation(buf, mime) === 'portrait';
           const dataUri = `data:${mime};base64,${buf.toString('base64')}`;
           const photoText = `${photoCard.title}${photoCard.subtitle}`;
-          const photoCjkFonts = await loadOgCjkFonts(photoText, lang);
-          const photoFontFamily = photoCjkFonts.length
-            ? `'${photoCjkFonts[0].name}', system-ui, -apple-system, sans-serif`
-            : 'system-ui, -apple-system, sans-serif';
-          return new ImageResponse(
-            <div
-              style={{
-                width: '100%',
-                height: '100%',
-                display: 'flex',
-                position: 'relative',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: '#0a0a0a',
-                fontFamily: photoFontFamily,
-                overflow: 'hidden',
-              }}
-            >
-              {portrait && backdropUri && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={backdropUri}
-                  alt=""
+          return await renderOgCard({
+            cacheKey: photoCacheKey,
+            cacheControl: photoCacheControl,
+            render: async () => {
+              const photoCjkFonts = await loadOgCjkFonts(photoText, lang);
+              const photoFontFamily = photoCjkFonts.length
+                ? `'${photoCjkFonts[0].name}', system-ui, -apple-system, sans-serif`
+                : 'system-ui, -apple-system, sans-serif';
+              return new ImageResponse(
+                <div
                   style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
                     width: '100%',
                     height: '100%',
-                    objectFit: 'cover',
-                  }}
-                />
-              )}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={dataUri}
-                alt=""
-                style={
-                  portrait
-                    ? { position: 'relative', height: '100%', objectFit: 'contain' }
-                    : { width: '100%', height: '100%', objectFit: 'cover' }
-                }
-              />
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'flex-end',
-                  padding: '64px 56px 42px',
-                  background:
-                    'linear-gradient(to top, rgba(10,10,10,0.88) 0%, rgba(10,10,10,0.45) 55%, rgba(10,10,10,0) 100%)',
-                }}
-              >
-                <div
-                  style={{
-                    width: '44px',
-                    height: '3px',
-                    backgroundColor: theme.accent,
-                    marginBottom: '14px',
-                  }}
-                />
-                <div
-                  style={{
-                    fontSize: '36px',
-                    fontWeight: 600,
-                    color: '#f5f5f5',
-                    letterSpacing: '0.01em',
-                    lineHeight: 1.2,
+                    display: 'flex',
+                    position: 'relative',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: '#0a0a0a',
+                    fontFamily: photoFontFamily,
+                    overflow: 'hidden',
                   }}
                 >
-                  {photoCard.title}
-                </div>
-                {photoCard.subtitle && (
+                  {portrait && backdropUri && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={backdropUri}
+                      alt=""
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                      }}
+                    />
+                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={dataUri}
+                    alt=""
+                    style={
+                      portrait
+                        ? { position: 'relative', height: '100%', objectFit: 'contain' }
+                        : { width: '100%', height: '100%', objectFit: 'cover' }
+                    }
+                  />
                   <div
                     style={{
-                      fontSize: '20px',
-                      fontWeight: 400,
-                      color: '#cccccc',
-                      marginTop: '6px',
-                      letterSpacing: hasCjk(photoCard.subtitle) ? '0.02em' : '0.04em',
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'flex-end',
+                      padding: '64px 56px 42px',
+                      background:
+                        'linear-gradient(to top, rgba(10,10,10,0.88) 0%, rgba(10,10,10,0.45) 55%, rgba(10,10,10,0) 100%)',
                     }}
                   >
-                    {photoCard.subtitle}
+                    <div
+                      style={{
+                        width: '44px',
+                        height: '3px',
+                        backgroundColor: theme.accent,
+                        marginBottom: '14px',
+                      }}
+                    />
+                    <div
+                      style={{
+                        fontSize: '36px',
+                        fontWeight: 600,
+                        color: '#f5f5f5',
+                        letterSpacing: '0.01em',
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {photoCard.title}
+                    </div>
+                    {photoCard.subtitle && (
+                      <div
+                        style={{
+                          fontSize: '20px',
+                          fontWeight: 400,
+                          color: '#cccccc',
+                          marginTop: '6px',
+                          letterSpacing: hasCjk(photoCard.subtitle) ? '0.02em' : '0.04em',
+                        }}
+                      >
+                        {photoCard.subtitle}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            </div>,
-            {
-              width: 1200,
-              height: 630,
-              ...(photoCjkFonts.length ? { fonts: photoCjkFonts } : {}),
-              headers: isPrivate
-                ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
-                : { 'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400' },
+                </div>,
+                {
+                  width: 1200,
+                  height: 630,
+                  ...(photoCjkFonts.length ? { fonts: photoCjkFonts } : {}),
+                  headers: photoIsPrivate
+                    ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
+                    : { 'Cache-Control': photoCacheControl },
+                },
+              );
             },
-          );
+          });
         }
       }
     } catch {
@@ -246,111 +367,122 @@ export async function GET(request: NextRequest) {
   const typoBackdropUri = getOgBackdropDataUri(isLight ? 'light' : 'dark');
   const typoAccent = (isLight ? theme.accentLight : theme.accentDark) ?? theme.accent;
   const cardText = `${title}${subtitle}`;
-  const cjkFonts = await loadOgCjkFonts(cardText, lang);
-  const typoFontFamily = cjkFonts.length
-    ? `'${cjkFonts[0].name}', system-ui, -apple-system, sans-serif`
-    : 'system-ui, -apple-system, sans-serif';
+  const typoCacheControl = 'public, max-age=86400, s-maxage=86400';
+  const typoCacheKey = isPrivate
+    ? null
+    : `typo:${title}:${subtitle}:${typoAccent}:${isLight ? 'l' : 'd'}:${lang ?? ''}`;
 
-  return new ImageResponse(
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        position: 'relative',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: isLight ? '#f5f4f0' : '#0a0a0a',
-        fontFamily: typoFontFamily,
-        padding: '60px',
-        overflow: 'hidden',
-      }}
-    >
-      {typoBackdropUri && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={typoBackdropUri}
-          alt=""
+  return renderOgCard({
+    cacheKey: typoCacheKey,
+    cacheControl: typoCacheControl,
+    render: async () => {
+      const cjkFonts = await loadOgCjkFonts(cardText, lang);
+      const typoFontFamily = cjkFonts.length
+        ? `'${cjkFonts[0].name}', system-ui, -apple-system, sans-serif`
+        : 'system-ui, -apple-system, sans-serif';
+
+      return new ImageResponse(
+        <div
           style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
             width: '100%',
             height: '100%',
-            objectFit: 'cover',
-          }}
-        />
-      )}
-
-      <div
-        style={{
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {/* Decorative top line */}
-        <div
-          style={{
-            width: '60px',
-            height: '2px',
-            backgroundColor: typoAccent,
-            marginBottom: '40px',
-          }}
-        />
-
-        {/* Title */}
-        <div
-          style={{
-            fontSize: '64px',
-            fontWeight: 600,
-            color: isLight ? '#141414' : '#f0f0f0',
-            letterSpacing: hasCjk(title) ? '0.01em' : '0.02em',
-            textAlign: 'center',
-            lineHeight: 1.2,
-            maxWidth: '900px',
+            display: 'flex',
+            position: 'relative',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: isLight ? '#f5f4f0' : '#0a0a0a',
+            fontFamily: typoFontFamily,
+            padding: '60px',
+            overflow: 'hidden',
           }}
         >
-          {title}
-        </div>
+          {typoBackdropUri && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={typoBackdropUri}
+              alt=""
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+              }}
+            />
+          )}
 
-        {/* Subtitle — printed as the locale spells it. A lowercase transform
-            turned German "25 Fotos" into "25 fotos". */}
-        {subtitle && (
           <div
             style={{
-              fontSize: '24px',
-              color: isLight ? '#555555' : '#999999',
-              fontWeight: 300,
-              marginTop: '16px',
-              letterSpacing: hasCjk(subtitle) ? '0.02em' : '0.08em',
+              position: 'relative',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            {subtitle}
-          </div>
-        )}
+            {/* Decorative top line */}
+            <div
+              style={{
+                width: '60px',
+                height: '2px',
+                backgroundColor: typoAccent,
+                marginBottom: '40px',
+              }}
+            />
 
-        {/* Bottom decorative line */}
-        <div
-          style={{
-            width: '60px',
-            height: '2px',
-            backgroundColor: typoAccent,
-            marginTop: '40px',
-          }}
-        />
-      </div>
-    </div>,
-    {
-      width: 1200,
-      height: 630,
-      ...(cjkFonts.length ? { fonts: cjkFonts } : {}),
-      headers: isPrivate
-        ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
-        : { 'Cache-Control': 'public, max-age=86400, s-maxage=86400' },
+            {/* Title */}
+            <div
+              style={{
+                fontSize: '64px',
+                fontWeight: 600,
+                color: isLight ? '#141414' : '#f0f0f0',
+                letterSpacing: hasCjk(title) ? '0.01em' : '0.02em',
+                textAlign: 'center',
+                lineHeight: 1.2,
+                maxWidth: '900px',
+              }}
+            >
+              {title}
+            </div>
+
+            {/* Subtitle — printed as the locale spells it. A lowercase transform
+                turned German "25 Fotos" into "25 fotos". */}
+            {subtitle && (
+              <div
+                style={{
+                  fontSize: '24px',
+                  color: isLight ? '#555555' : '#999999',
+                  fontWeight: 300,
+                  marginTop: '16px',
+                  letterSpacing: hasCjk(subtitle) ? '0.02em' : '0.08em',
+                }}
+              >
+                {subtitle}
+              </div>
+            )}
+
+            {/* Bottom decorative line */}
+            <div
+              style={{
+                width: '60px',
+                height: '2px',
+                backgroundColor: typoAccent,
+                marginTop: '40px',
+              }}
+            />
+          </div>
+        </div>,
+        {
+          width: 1200,
+          height: 630,
+          ...(cjkFonts.length ? { fonts: cjkFonts } : {}),
+          headers: isPrivate
+            ? { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
+            : { 'Cache-Control': typoCacheControl },
+        },
+      );
     },
-  );
+  });
 }
