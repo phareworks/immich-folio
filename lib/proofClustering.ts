@@ -84,6 +84,14 @@ function captureIso(asset: ImmichAsset): string {
   return asset.localDateTime || asset.exifInfo?.dateTimeOriginal || asset.fileCreatedAt || '';
 }
 
+/**
+ * Local capture timestamp (no timezone conversion) — the same source the
+ * stage/day clustering uses, so flat-view day groups match the stage days.
+ */
+export function proofCaptureIso(asset: ImmichAsset): string {
+  return captureIso(asset);
+}
+
 function parseTimestamp(asset: ImmichAsset): number | null {
   const raw = captureIso(asset);
   if (!raw) return null;

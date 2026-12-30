@@ -28,9 +28,11 @@ import {
 } from '@/lib/proofSessions';
 import {
   clusterProofAssets,
+  proofCaptureIso,
   shouldDefaultToClusters,
   type ClientProofCluster,
 } from '@/lib/proofClustering';
+import { proofAssetSignature } from '@/lib/proofAssetSignature';
 import { assetPlaceholder, imageUrl } from '@/lib/urls';
 import { toPhotoItems } from '../../[...path]/photoItems';
 import { ProofReviewerGate } from './ProofReviewerGate';
@@ -115,6 +117,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
     const contributor =
       session.uploadedBy?.[media[i].id] ?? merged.sourceByAssetId.get(media[i].id);
     const uploadedAt = session.uploadedAt?.[media[i].id] ?? media[i].createdAt;
+    const takenAt = proofCaptureIso(media[i]);
     const downloadUrl =
       session.download === 'album' && downloadsRemaining(session) !== 0
         ? `/api/proof/${encodeURIComponent(session.token)}/download/${encodeURIComponent(item.id)}`
@@ -124,6 +127,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
       thumbUrl: imageUrl(media[i], 'thumbnail'),
       ...(contributor ? { contributor } : {}),
       ...(uploadedAt ? { uploadedAt } : {}),
+      ...(takenAt ? { takenAt } : {}),
       ...(downloadUrl ? { downloadUrl } : {}),
     };
   });
@@ -185,6 +189,7 @@ export default async function ProofPage({ params }: ProofPageProps) {
       validUntil={validUntil}
       watermark={config.watermark}
       showExifPanel={hasExifPanelContent(config.exif)}
+      assetSignature={proofAssetSignature(media.map((a) => a.id))}
       proofSession={{
         token: session.token,
         selected: snapshot.selection,

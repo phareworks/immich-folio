@@ -75,6 +75,12 @@ interface LightboxProps {
    * entries, where a technical data panel interrupts the story.
    */
   showExifToggle?: boolean;
+  /**
+   * Called when the visitor saved/downloaded the current asset (Web Share
+   * success or native download link). Collect sessions use it for the
+   * device-local "already saved" marker.
+   */
+  onAssetSaved?: (assetId: string) => void;
 }
 
 const COARSE_POINTER = '(pointer: coarse)';
@@ -131,6 +137,7 @@ export function Lightbox({
   albumName,
   watermark,
   showExifToggle = true,
+  onAssetSaved,
 }: LightboxProps) {
   const t = useDictionary();
   const [showExif, setShowExif] = useState(false);
@@ -168,12 +175,18 @@ export function Lightbox({
   const activeReadySingle = readySingle && readySingle.id === current.id ? readySingle.file : null;
   const handleDownloadClick = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {
-      if (!canSaveToPhotos || !current?.downloadUrl) return;
+      if (!current?.downloadUrl) return;
+      const savedId = current.id;
+      if (!canSaveToPhotos) {
+        onAssetSaved?.(savedId);
+        return;
+      }
       e.preventDefault();
       if (activeReadySingle) {
         setReadySingle(null);
         void shareFilesToPhotos([activeReadySingle]).then((result) => {
           if (result === 'unsupported') window.location.href = current.downloadUrl!;
+          else if (result === 'shared') onAssetSaved?.(savedId);
         });
         return;
       }
@@ -187,6 +200,8 @@ export function Lightbox({
             setReadySingle({ id: current.id, file });
           } else if (result === 'unsupported') {
             window.location.href = current.downloadUrl!;
+          } else if (result === 'shared') {
+            onAssetSaved?.(savedId);
           }
         })
         .catch(() => {
@@ -196,7 +211,7 @@ export function Lightbox({
           setSavingSingle(false);
         });
     },
-    [canSaveToPhotos, current, currentIndex, activeReadySingle, savingSingle],
+    [canSaveToPhotos, current, currentIndex, activeReadySingle, savingSingle, onAssetSaved],
   );
   const zoomable =
     current.type === 'image' &&

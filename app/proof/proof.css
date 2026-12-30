@@ -2469,3 +2469,158 @@ body:has(.proof-save-bar) .proof-workspace {
     font-size: 0.76rem;
   }
 }
+
+/* ── Collect mode: day sections, sort toggle, saved marker, long-press ───── */
+
+.proof-view-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.proof-sort-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.proof-sort-toggle:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.proof-flat-days {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.proof-flat-day {
+  min-width: 0;
+}
+
+.proof-flat-day__header {
+  position: sticky;
+  top: var(--header-height, 64px);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0 8px;
+  margin-bottom: 8px;
+  background: color-mix(in srgb, var(--bg-primary) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.proof-flat-day__heading {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+.proof-flat-day__count {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.proof-flat-day__header .proof-day-select-btn {
+  margin-left: auto;
+}
+
+.proof-tile__badge--saved {
+  padding: 3px 5px;
+  background: rgba(21, 128, 61, 0.92);
+}
+
+.proof-workspace--collect .proof-tile {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.proof-workspace--collect .proof-tile img {
+  -webkit-user-drag: none;
+}
+
+@media (max-width: 640px) {
+  .proof-view-row {
+    width: 100%;
+  }
+
+  .proof-view-row .proof-view-tabs {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  .proof-flat-day__header {
+    padding: 8px 0 6px;
+    margin-bottom: 4px;
+  }
+
+  .proof-flat-day__heading {
+    font-size: 0.95rem;
+  }
+
+  /* Three square tiles per row, Apple Photos style. */
+  .proof-workspace--collect .proof-photo-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .proof-workspace--collect .proof-tile {
+    border-radius: 4px;
+    border: none;
+  }
+
+  .proof-workspace--collect .proof-tile__trigger {
+    aspect-ratio: 1;
+  }
+
+  .proof-workspace--collect .proof-tile__overlay-top {
+    top: 4px;
+    right: 4px;
+    left: 4px;
+  }
+
+  .proof-workspace--collect .proof-tile__badge {
+    padding: 1px 5px;
+    font-size: 0.6rem;
+  }
+
+  .proof-workspace--collect .proof-tile__select-check {
+    width: 22px;
+    height: 22px;
+  }
+
+  .proof-workspace--collect .proof-tile__contributor {
+    bottom: 4px;
+    right: 4px;
+    left: auto;
+    max-width: calc(100% - 8px);
+    padding: 1px 5px;
+    font-size: 0.6rem;
+  }
+}

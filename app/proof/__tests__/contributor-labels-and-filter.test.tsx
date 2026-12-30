@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within, act } from '@testing-library/react';
 import type { PhotoItem } from '@/app/[...path]/PhotoGrid';
 import type { ClientProofCluster } from '@/lib/proofClustering';
 import { ProofClusterWorkspace } from '../[token]/ProofClusterWorkspace';
 import { Lightbox } from '@/components/Lightbox';
 import { ProofingProvider } from '@/components/ProofingContext';
 
+const { refreshMock } = vi.hoisted(() => ({ refreshMock: vi.fn() }));
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: refreshMock }),
 }));
 
 vi.mock('next/image', () => ({
@@ -838,5 +840,218 @@ describe('Collect (event / shared upload) mode', () => {
     expect(within(stageSourceGroup).getByRole('button', { name: /Julia\s*1/ })).toBeTruthy();
     expect(within(stageSourceGroup).queryByRole('button', { name: /Clood/ })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /Hide videos/ })).toBeNull();
+  });
+});
+
+describe('Collect mode ease-of-use (day groups, sort, others, long-press, saved, updates)', () => {
+  const COLLECT_IMAGES: PhotoItem[] = [
+    {
+      ...photo('d1', 'Ralf'),
+      takenAt: '2026-12-28T10:00:00.000Z',
+      downloadUrl: '/api/proof/collect-token/download/d1',
+    },
+    {
+      ...photo('d2', 'Julia'),
+      takenAt: '2026-12-29T09:00:00.000Z',
+      downloadUrl: '/api/proof/collect-token/download/d2',
+    },
+    {
+      ...photo('d3', 'Tom'),
+      takenAt: '2026-12-29T18:00:00.000Z',
+      downloadUrl: '/api/proof/collect-token/download/d3',
+    },
+  ];
+
+  let store: Map<string, string>;
+
+  beforeEach(() => {
+    store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, String(value));
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    });
+    refreshMock.mockClear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function renderCollect(
+    overrides: { activeReviewer?: string; assetSignature?: string; images?: PhotoItem[] } = {},
+  ) {
+    return render(
+      <ProofClusterWorkspace
+        albumName="DK 2026 Silvester"
+        images={overrides.images ?? COLLECT_IMAGES}
+        clusters={[]}
+        defaultToClusters={false}
+        showClusteringControls={false}
+        clientName="DK 2026 Silvester"
+        validUntil={null}
+        showExifPanel={false}
+        assetSignature={overrides.assetSignature}
+        proofSession={{
+          token: 'collect-token',
+          mode: 'collect',
+          selected: [],
+          submitted: false,
+          download: 'album',
+          downloadsRemaining: null,
+          useAtomic: true,
+          collaborative: true,
+          allowOpenGuests: true,
+          allowSubmit: false,
+          reviewers: [],
+          activeReviewer: overrides.activeReviewer ?? 'Ralf',
+          bookVotes: {},
+          needsEdit: [],
+          comments: {},
+          revision: 1,
+          uploadTargets: [{ id: 't1', label: 'DK 2026 Silvester' }],
+        }}
+      />,
+    );
+  }
+
+  const tileNames = () =>
+    Array.from(document.querySelectorAll('.proof-tile__contributor-name')).map(
+      (el) => el.textContent,
+    );
+
+  it('groups All photos by capture day, sorts newest first, toggles and persists the order, and selects whole days', () => {
+    renderCollect();
+
+    expect(document.querySelectorAll('.proof-flat-day')).toHaveLength(2);
+    expect(tileNames()).toEqual(['Tom', 'Julia', 'Ralf']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort: Newest' }));
+    expect(tileNames()).toEqual(['Ralf', 'Julia', 'Tom']);
+    expect(store.get('immich-folio:proof-sort:collect-token')).toBe('oldest');
+    expect(screen.getByRole('button', { name: 'Sort: Oldest' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save photos' }));
+    const dayButtons = screen.getAllByRole('button', { name: 'Select day' });
+    expect(dayButtons).toHaveLength(2);
+    fireEvent.click(dayButtons[0]);
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    fireEvent.click(dayButtons[1]);
+    expect(screen.getByText('3 selected')).toBeTruthy();
+  });
+
+  it('offers a "From others" source chip that hides my own uploads, only when I have uploads', () => {
+    const { unmount } = renderCollect();
+    const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
+    const others = within(sourceGroup).getByRole('button', { name: /From others\s*2/ });
+    fireEvent.click(others);
+    expect(tileNames()).toEqual(['Tom', 'Julia']);
+    unmount();
+
+    renderCollect({ activeReviewer: 'Anna' });
+    const group = screen.getByRole('group', { name: 'Filter by source' });
+    expect(within(group).queryByRole('button', { name: /From others/ })).toBeNull();
+  });
+
+  it('starts multi-select with a long press without opening the lightbox', () => {
+    vi.useFakeTimers();
+    renderCollect();
+    const tile = screen.getByRole('button', { name: 'View photo 3' });
+
+    fireEvent.pointerDown(tile, {
+      clientX: 10,
+      clientY: 10,
+      isPrimary: true,
+      pointerType: 'touch',
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.pointerUp(tile);
+    fireEvent.click(tile);
+
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(tile.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('cancels the long press when the finger moves (scrolling)', () => {
+    vi.useFakeTimers();
+    renderCollect();
+    const tile = screen.getByRole('button', { name: 'View photo 3' });
+
+    fireEvent.pointerDown(tile, {
+      clientX: 10,
+      clientY: 10,
+      isPrimary: true,
+      pointerType: 'touch',
+    });
+    fireEvent.pointerMove(tile, { clientX: 10, clientY: 40 });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(screen.queryByText(/selected/)).toBeNull();
+  });
+
+  it('marks photos saved after a successful share and selects only unsaved ones', async () => {
+    const shareMock = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { share: shareMock, canShare: vi.fn(() => true) });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(new Blob(['img'], { type: 'image/jpeg' }), {
+            status: 200,
+            headers: { 'Content-Type': 'image/jpeg' },
+          }),
+      ),
+    );
+    window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia;
+
+    renderCollect();
+    fireEvent.click(screen.getByRole('button', { name: 'Save photos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View photo 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save to photos (1)' }));
+
+    // Selected tiles keep the check circle; the saved marker shows once deselected.
+    fireEvent.click(await screen.findByRole('button', { name: 'Select unsaved' }));
+    expect(JSON.parse(store.get('immich-folio:proof-saved:collect-token') ?? '[]')).toEqual(['d3']);
+    expect(screen.getByText('2 selected')).toBeTruthy();
+    expect(screen.getByTitle('Saved')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View photo 3' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+  });
+
+  it('shows a "new photos" hint when the album fingerprint changed and reloads only on tap', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = vi.fn(async () =>
+      Response.json({ count: 4, signature: 'sig-new' }, { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderCollect({ assetSignature: 'sig-old' });
+    expect(screen.queryByText('1 new photo')).toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/proof/collect-token/assets-version',
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+    expect(screen.getByText('1 new photo')).toBeTruthy();
+    expect(refreshMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('1 new photo')).toBeNull();
   });
 });
