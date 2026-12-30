@@ -29,7 +29,7 @@ A self-hosted portfolio powered by [Immich](https://immich.app). It acts as a **
 - **Client work & group events** — password-protected pages, collaborative photobook proofing (multi-reviewer votes, consensus filters, notes, Lightroom/JSON export), event & trip collection links with guest uploads, and originals as single files or ZIP
 - **Admin panel** — visual page builder, journal studio, settings editor, backups and diagnostics at `/admin` ([guide](docs/admin-panel.md))
 - **Private by design** — your Immich URL and API key never reach the browser, asset IDs are encrypted into opaque tokens, and only the albums you list are reachable
-- **Eight interface languages**, cookieless analytics and dynamic social preview images
+- **Nine interface languages**, cookieless analytics and dynamic social preview images
 
 <p align="center">
   <img src="docs/screenshots/grid-masonry.png" width="49%" alt="Masonry grid layout" />

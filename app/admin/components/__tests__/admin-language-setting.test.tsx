@@ -45,6 +45,8 @@ describe('Settings › General › Admin panel language', () => {
       expect(jaOptions[0].textContent).toBe('日本語 (Japanese)');
       const zhOption = options.find((o) => o.value === 'zh-CN');
       expect(zhOption?.textContent).toBe('简体中文 (Chinese Simplified)');
+      const ruOption = options.find((o) => o.value === 'ru');
+      expect(ruOption?.textContent).toBe('Русский (RU)');
     }
   });
 

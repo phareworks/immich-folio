@@ -17,6 +17,7 @@ import { it as itIT } from '../i18n/locales/it';
 import { nl } from '../i18n/locales/nl';
 import { ja } from '../i18n/locales/ja';
 import { zhCN } from '../i18n/locales/zh-CN';
+import { ru } from '../i18n/locales/ru';
 import type { Dictionary } from '../i18n';
 
 describe('resolveLocale', () => {
@@ -36,6 +37,8 @@ describe('resolveLocale', () => {
     expect(resolveLocale('nl-BE')).toBe('nl');
     expect(resolveLocale('ja-JP')).toBe('ja');
     expect(resolveLocale('ja_JP')).toBe('ja');
+    expect(resolveLocale('ru-RU')).toBe('ru');
+    expect(resolveLocale('ru_RU')).toBe('ru');
     expect(resolveLocale('zh')).toBe('zh-CN');
     expect(resolveLocale('zh-CN')).toBe('zh-CN');
     expect(resolveLocale('zh-cn')).toBe('zh-CN');
@@ -78,6 +81,7 @@ describe('getDictionary', () => {
     expect(dictionaryFor('de-DE')).toBe(de);
     expect(dictionaryFor('fr-FR')).toBe(fr);
     expect(dictionaryFor('ja')).toBe(ja);
+    expect(dictionaryFor('ru-RU')).toBe(ru);
     expect(dictionaryFor('zh-CN')).toBe(zhCN);
     expect(dictionaryFor('zh')).toBe(zhCN);
     expect(dictionaryFor('ko')).toBe(en);
@@ -169,6 +173,7 @@ const TRANSLATIONS: [string, Dictionary, string[]][] = [
   ],
   ['ja', ja, []],
   ['zh-CN', zhCN, []],
+  ['ru', ru, []],
 ];
 
 describe('supported locales', () => {
@@ -232,6 +237,7 @@ describe.each(TRANSLATIONS)('dictionary parity: %s', (code, dict, sharedKeys) =>
     expect(dict.dateLocale.split('-')[0]).toBe(code.split('-')[0]);
     if (code === 'ja') expect(dict.dateLocale).toBe('ja-JP');
     if (code === 'zh-CN') expect(dict.dateLocale).toBe('zh-CN');
+    if (code === 'ru') expect(dict.dateLocale).toBe('ru-RU');
   });
 });
 
@@ -377,6 +383,22 @@ const PLURAL_TABLE: [string, Dictionary, Record<CountedKey, [string, string, str
       downloadsLeft: ['剩余下载次数：0', '剩余下载次数：1', '剩余下载次数：2'],
     },
   ],
+  [
+    'ru',
+    ru,
+    {
+      photos: ['0 фото', '1 фото', '2 фото'],
+      albums: ['0 альбомов', '1 альбом', '2 альбома'],
+      collections: ['0 коллекций', '1 коллекция', '2 коллекции'],
+      selected: ['Выбрано: 0', 'Выбрано: 1', 'Выбрано: 2'],
+      mailSubject: [
+        'Отбор фотографий (0 шт.)',
+        'Отбор фотографий (1 шт.)',
+        'Отбор фотографий (2 шт.)',
+      ],
+      downloadsLeft: ['Осталось скачиваний: 0', 'Осталось скачиваний: 1', 'Осталось скачиваний: 2'],
+    },
+  ],
 ];
 
 describe('plural forms at 0, 1 and 2', () => {
@@ -399,9 +421,31 @@ describe('plural forms at 0, 1 and 2', () => {
     ['nl', nl, [' 0 dagen verwijderd.', ' 1 dag verwijderd.', ' 2 dagen verwijderd.']],
     ['ja', ja, ['0日後に削除されます。', '1日後に削除されます。', '2日後に削除されます。']],
     ['zh-CN', zhCN, ['0 天后删除。', '1 天后删除。', '2 天后删除。']],
+    ['ru', ru, ['через 0 дней.', 'через 1 день.', 'через 2 дня.']],
   ] as const)('contact retention days in %s', (_code, dict, endings) => {
     const got = [0, 1, 2].map((n) => dict.contact.privacy(n));
     got.forEach((text, i) => expect(text.endsWith(endings[i]), text).toBe(true));
+  });
+
+  it('handles Russian 3-form plurals across teens and twenties', () => {
+    expect([1, 2, 5, 11, 21, 22, 25].map((n) => ru.common.albums(n))).toEqual([
+      '1 альбом',
+      '2 альбома',
+      '5 альбомов',
+      '11 альбомов',
+      '21 альбом',
+      '22 альбома',
+      '25 альбомов',
+    ]);
+    expect([1, 2, 5, 11, 21, 22, 25].map((n) => ru.common.collections(n))).toEqual([
+      '1 коллекция',
+      '2 коллекции',
+      '5 коллекций',
+      '11 коллекций',
+      '21 коллекция',
+      '22 коллекции',
+      '25 коллекций',
+    ]);
   });
 });
 

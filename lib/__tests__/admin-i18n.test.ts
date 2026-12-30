@@ -17,6 +17,7 @@ import { adminIt } from '../i18n/admin/it';
 import { adminNl } from '../i18n/admin/nl';
 import { adminJa } from '../i18n/admin/ja';
 import { adminZhCN } from '../i18n/admin/zh-CN';
+import { adminRu } from '../i18n/admin/ru';
 import { LIGHTBOX_SHORTCUTS } from '../lightboxShortcuts';
 import { COLLISION_TEXT_EN, describeCollision, type SlugCollision } from '../pages';
 
@@ -28,6 +29,7 @@ describe('resolveAdminLocale', () => {
     expect(resolveAdminLocale('zh', 'en')).toBe('zh-CN');
     expect(resolveAdminLocale('zh-Hans', 'en')).toBe('zh-CN');
     expect(resolveAdminLocale('zh-SG', 'en')).toBe('zh-CN');
+    expect(resolveAdminLocale('ru-RU', 'en')).toBe('ru');
   });
 
   it('follows the site language when adminLang is unset or blank', () => {
@@ -37,6 +39,7 @@ describe('resolveAdminLocale', () => {
     expect(resolveAdminLocale('   ', 'es')).toBe('es');
     expect(resolveAdminLocale(undefined, 'ja')).toBe('ja');
     expect(resolveAdminLocale(undefined, 'zh-CN')).toBe('zh-CN');
+    expect(resolveAdminLocale(undefined, 'ru')).toBe('ru');
   });
 
   it('falls back to English for a language without a dictionary', () => {
@@ -377,6 +380,27 @@ const TRANSLATIONS: [string, AdminDictionary, string[]][] = [
       'pages.essay.uuidN',
     ],
   ],
+  [
+    'ru',
+    adminRu,
+    [
+      'diagnostics.vitals.immich',
+      'settings.editor.sections.seo',
+      'settings.footer.instagram',
+      'settings.footer.linkUrl',
+      'journal.studio.create.slugFallback',
+      'pages.newPage.slugPlaceholder',
+      'pages.newPage.slugFallback',
+      'pages.newPage.url',
+      'pages.pagePanel.url',
+      'pages.essay.uuidN',
+      'system.backups.files.gallery',
+      'system.backups.files.settings',
+      'system.backups.files.about',
+      'system.backups.files.privacy',
+      'system.backups.tabLabel',
+    ],
+  ],
 ];
 
 describe('admin dictionaries', () => {
@@ -518,5 +542,6 @@ describe('admin dateLocale', () => {
     }
     expect(adminJa.dateLocale).toBe('ja-JP');
     expect(adminZhCN.dateLocale).toBe('zh-CN');
+    expect(adminRu.dateLocale).toBe('ru-RU');
   });
 });

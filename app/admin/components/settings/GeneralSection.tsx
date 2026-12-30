@@ -37,6 +37,7 @@ const LOCALE_NAMES: Record<Locale, string> = {
   nl: 'Nederlands (NL)',
   ja: '日本語 (Japanese)',
   'zh-CN': '简体中文 (Chinese Simplified)',
+  ru: 'Русский (RU)',
 };
 
 export default function GeneralSection({

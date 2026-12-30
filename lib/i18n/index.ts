@@ -16,6 +16,7 @@ import { it } from './locales/it';
 import { nl } from './locales/nl';
 import { ja } from './locales/ja';
 import { zhCN } from './locales/zh-CN';
+import { ru } from './locales/ru';
 import { DEFAULT_LOCALE, resolveLocale, type Dictionary, type Locale } from './locales';
 
 export {
@@ -28,7 +29,7 @@ export {
   type Dictionary,
 } from './locales';
 
-const DICTIONARIES: Record<Locale, Dictionary> = { en, de, fr, es, it, nl, ja, 'zh-CN': zhCN };
+const DICTIONARIES: Record<Locale, Dictionary> = { en, de, fr, es, it, nl, ja, 'zh-CN': zhCN, ru };
 
 /** Dictionary for a locale (already resolved). */
 export function getDictionary(locale: Locale): Dictionary {

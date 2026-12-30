@@ -9,7 +9,7 @@
 import type { en } from './locales/en';
 
 /** Locales with a dictionary. Anything else falls back to English. */
-export const SUPPORTED_LOCALES = ['en', 'de', 'fr', 'es', 'it', 'nl', 'ja', 'zh-CN'] as const;
+export const SUPPORTED_LOCALES = ['en', 'de', 'fr', 'es', 'it', 'nl', 'ja', 'zh-CN', 'ru'] as const;
 
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
@@ -28,6 +28,7 @@ export const GALLERY_FALLBACK_TITLES: Record<Locale, string> = {
   nl: 'Galerie',
   ja: 'ギャラリー',
   'zh-CN': '画廊',
+  ru: 'Галерея',
 };
 
 /**
@@ -81,6 +82,8 @@ export async function loadDictionary(locale: Locale): Promise<Dictionary> {
       return (await import('./locales/ja')).ja;
     case 'zh-CN':
       return (await import('./locales/zh-CN')).zhCN;
+    case 'ru':
+      return (await import('./locales/ru')).ru;
     default:
       return (await import('./locales/en')).en;
   }

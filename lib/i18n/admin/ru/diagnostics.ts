@@ -1,0 +1,135 @@
+export const diagnostics = {
+  groups: {
+    connection: 'Подключение',
+    security: 'Безопасность',
+    content: 'Контент',
+  },
+  levels: {
+    ok: 'ОК',
+    warn: 'Проверка',
+    error: 'Проблема',
+  },
+  fixes: {
+    howToSetIt: 'Как настроить',
+    cdnSetup: 'Настройка CDN',
+    openSettings: 'Открыть настройки',
+    openPages: 'Открыть страницы',
+    openInPages: 'Открыть в Страницах',
+    howToFix: 'Как исправить',
+    howToSetUp: 'Как настроить',
+    apiKeyPermissions: 'Права API-ключа',
+  },
+  altText: {
+    captionsOffTitle: 'Описания фото не используются как alt-текст',
+    captionsOffDetail:
+      'Пункт «Описание снимка» отключён в Настройки → Общие, поэтому alt-текст у всех фото пустой.',
+    unreadable: (n: number) => ` Не удалось прочитать альбомов: ${n}.`,
+    allTitle: (total: number) => `У всех ${total} опубликованных фото есть alt-текст`,
+    allDetail: (unreadable: string) => `Каждое фото использует описание из Immich.${unreadable}`,
+    missingTitle: (n: number) => `У ${n} опубликованных фото нет alt-текста`,
+    missingDetail: (unreadable: string) =>
+      `Folio использует описание из Immich как alt-текст для доступности и SEO.${unreadable}`,
+    pendingTitle: 'Проверка alt-текста…',
+    pendingDetail: 'Чтение опубликованных альбомов; для больших библиотек нужно немного времени.',
+    failedTitle: 'Не удалось проверить alt-текст',
+    failedDetail: 'Альбомы не загрузились. Проверьте подключение к Immich и повторите.',
+    coverage: (described: number, total: number, percent: number) =>
+      `Заполнено ${described} из ${total} · ${percent}%`,
+    albumMissing: (missing: number, total: number) => `Не хватает ${missing} из ${total}`,
+    openInImmich: (fileName: string) => `${fileName} — открыть в Immich`,
+    more: (n: number) => `ещё +${n}`,
+    showPhotos: 'Показать фото',
+    hidePhotos: 'Скрыть фото',
+    noteAdd: 'Добавьте описание в Immich, затем нажмите «Обновить кэш» в боковом меню.',
+    noteExternal: 'Фотографии открываются по внешнему адресу Immich: {url}.',
+    noteInternal:
+      'Фотографии открываются по внутреннему адресу {url}. Укажите {setting} в настройках Immich.',
+    externalDomain: 'Внешний домен',
+  },
+  header: {
+    kicker: 'Система',
+    checking: 'Проверка…',
+    allClear: 'Всё в порядке, действий не требуется',
+    attention: (n: number, total: number) => `Требуют внимания: ${n} из ${total} проверок`,
+    lastRun: (date: string) => `Последняя проверка: ${date}`,
+    running: 'Выполнение проверок…',
+    runAgain: 'Проверить снова',
+    copyTitle: 'Markdown, готовый для вставки в отчёт об ошибке',
+    copy: 'Копировать отчёт',
+    copied: 'Скопировано',
+  },
+  errors: {
+    failed: (reason: string) => `Ошибка диагностики. ${reason}`,
+    copyFailed: 'Не удалось скопировать — браузер запретил доступ к буферу обмена.',
+  },
+  report: {
+    heading: 'Диагностика Immich Folio',
+    version: (version: string) => `Версия ${version}`,
+  },
+  vitals: {
+    aria: 'Обзор',
+    immich: 'Immich',
+    connected: 'Подключено',
+    disconnected: 'Нет подключения',
+    config: 'Конфигурация',
+    valid: 'Корректно',
+    invalid: 'С ошибками',
+    notSetUp: 'Не настроено',
+    backups: 'Резервные копии',
+    latest: (date: string) => `последняя: ${date}`,
+    noneYet: 'пока нет',
+    version: 'Версия',
+    available: (version: string) => `Доступна версия ${version}`,
+    upToDate: 'актуально',
+  },
+  needsAttention: 'Требует внимания',
+  storage: {
+    title: 'Хранилище и кэш',
+    backupsTitle: (n: number) => `Резервных копий: ${n}`,
+    backupsDetail: 'Создаются перед каждым сохранением в админке, до 10 штук на файл.',
+    manageBackups: 'Управление бэкапами',
+    cacheTitle: (n: number) => `Элементов в кэше памяти: ${n}`,
+    cacheDetail: 'Списки альбомов и метаданные из Immich. Очистка перечитает конфигурацию с диска.',
+    diskCacheOffTitle: 'Кэш изображений на диске выключен',
+    diskCacheOffDetail:
+      'Задайте CACHE_DIR, чтобы сохранять проксированные миниатюры и превью на диске между перезапусками.',
+    diskCacheTitle: (entries: number, usedMb: string, maxMb: string) =>
+      `Изображений в кэше на диске: ${entries} (${usedMb} / ${maxMb} МБ)`,
+    diskCacheDetail: (hits: number, misses: number) =>
+      hits + misses > 0
+        ? `Попаданий: ${Math.round((hits / (hits + misses)) * 100)}% (${hits} попало, ${misses} промахов). Очищается вместе с кэшем памяти при перезагрузке.`
+        : 'Миниатюры и превью кэшируются на диске. Очищается вместе с кэшем памяти при перезагрузке.',
+    diskCachePrewarming: (warmed: number, queued: number) =>
+      `Прогрев в фоне (готово: ${warmed}, в очереди: ${queued}).`,
+    diskCachePrewarmed: (warmed: number, skipped: number) =>
+      `Последний прогрев: добавлено ${warmed}, уже в кэше ${skipped}.`,
+    diskCachePrewarmFailed: (failed: number) => `Ошибок при прогреве: ${failed}.`,
+    clearing: 'Перезагрузка…',
+    clearCache: 'Очистить кэш',
+    clearCacheSuccess: 'Кэш очищен, настройки перезагружены.',
+    clearCacheFailed: (status: number) => `Не удалось очистить кэш (HTTP ${status}).`,
+    clearCacheNetworkError: 'Не удалось связаться с сервером для очистки кэша.',
+  },
+  banner: {
+    heading: 'Диагностика: страница загрузилась без фото (0)',
+    leadPath: (path: string) => `Страница ${path} активна в конфигурации`,
+    leadAlbums: (count: number) => ` (альбомов: ${count})`,
+    leadEnd: ', но Immich не вернул доступных альбомов или снимков.',
+    checklistTitle: 'Возможные причины и проверка:',
+    causeVisibilityTitle: 'Доступ к альбому в Immich:',
+    causeVisibilityDetail:
+      'Проверьте, что альбомы существуют в Immich и доступны текущему API-ключу.',
+    causeCacheTitle: 'Задержка кэша:',
+    causeCacheDetail: 'Если альбом добавлен только что, нажмите «Принудительно обновить» ниже.',
+    causeUuidTitle: 'UUID альбома:',
+    causeUuidDetail: 'Проверьте в конструкторе страниц, что UUID совпадает с ID альбома в Immich.',
+    reloadFresh: 'Принудительно обновить (?fresh=1)',
+    openPages: 'Открыть конструктор страниц',
+    backToGallery: 'Вернуться в галерею',
+    reasonAlbumNotFound: (albumSlug: string) => `Альбом «${albumSlug}» не найден или пуст.`,
+    reasonSingleAlbumEmpty: (albumName: string) =>
+      `Альбом «${albumName}» не найден или содержит 0 фото.`,
+    reasonStandaloneNotFound: (slug: string) =>
+      `Отдельный альбом «${slug}» не найден среди опубликованных.`,
+  },
+};

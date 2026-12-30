@@ -1,0 +1,92 @@
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export const pickers = {
+  albumPicker: {
+    title: 'Выбор альбома',
+    searchPlaceholder: 'Поиск альбома по названию или UUID...',
+    empty: 'Альбомы не найдены. Проверьте подключение к Immich и права доступа.',
+    photoCount: (count: number) => `${count} фото`,
+    notShared: 'Не расшарен в Immich',
+    inUse: 'Используется',
+    select: 'Выбрать',
+    multiTitle: 'Выбор альбомов',
+    pickAlbums: 'Выбрать альбомы',
+    selectedCount: (count: number) => `Выбрано: ${count}`,
+    clear: 'Очистить',
+    addAlbums: (count: number) => (count > 1 ? `Добавить альбомы (${count})` : 'Добавить альбом'),
+    selectedBadge: 'Выбрано',
+    pinned: 'Закреплено',
+  },
+  assetPicker: {
+    defaultTitle: 'Выбор фотографии',
+    tabs: {
+      albums: 'Альбомы',
+      thisAlbum: 'Этот альбом',
+      favorites: 'Избранное',
+      allPhotos: 'Все фото',
+    },
+    filterAlbumPlaceholder: 'Фильтр по имени файла…',
+    searchPlaceholder: 'Поиск по имени файла, описанию или дате (2024-05)…',
+    searchLabel: 'Поиск фото',
+    gridLabel: 'Фотографии',
+    noMatch: (query: string) => `Нет фото по запросу «${query}».`,
+    noFavorites:
+      'В избранном Immich нет фото. Отметьте снимки сердечком в Immich или откройте «Все фото».',
+    noPhotos: 'Фотографии не найдены.',
+    tileLabel: (fileName: string, date: string, used: boolean) =>
+      `${fileName}, ${date}${used ? ' (уже добавлено)' : ''}`,
+    pickAtLeast: (min: number) => `Выберите минимум ${min} фото`,
+    pickUpTo: (max: number) => `Выберите не более ${max} фото`,
+    pickPhotos: 'Выбрать фото',
+    selectedCount: (count: number, max: number | null, missing: number | null) =>
+      `Выбрано: ${count}${max !== null ? ` из ${max}` : ''}${missing !== null ? ` — выберите ещё минимум ${missing}` : ''}`,
+    clear: 'Очистить',
+    addPhotos: (count: number) => (count > 1 ? `Добавить фото (${count})` : 'Добавить фото'),
+    uuidPlaceholder: 'Или вставьте UUID ассета напрямую...',
+    uuidLabel: 'UUID ассета',
+    invalidUuid: 'Неверный формат UUID',
+    smartSearchToggle: 'Умный поиск',
+    smartSearchHint: 'Поиск по сюжету через нейросеть Immich CLIP (например: «закат над морем»)',
+    smartSearchPlaceholder: 'Опишите сцену (например: «закат на пляже», «собака в снегу»)…',
+    smartSearchFallback: 'Умный поиск недоступен — показаны совпадения по имени файла и описанию.',
+  },
+  orderEditor: {
+    title: (albumName: string) => `Порядок фото — ${albumName}`,
+    dropped: (count: number) =>
+      `Закреплённых фото удалено из альбома в Immich: ${count}. Они будут убраны при сохранении.`,
+    pinned: (count: number) => `Закреплено (${count})`,
+    unpinAll: 'Открепить все',
+    nothingPinned:
+      'Пока ничего не закреплено — фото идут в порядке Immich. Закрепите снимки, которые должны идти первыми.',
+    following: (count: number) => `Далее автоматически (${count})`,
+    pinAll: 'Закрепить все',
+    followingHint:
+      'Эти фото идут после закреплённых в порядке Immich. Нажмите на фото, чтобы закрепить.',
+    unpinTitle: 'Открепить — вернуть в общий порядок',
+    unpin: (fileName: string) => `Открепить ${fileName}`,
+    pin: (fileName: string) => `Закрепить ${fileName}`,
+    apply: 'Применить порядок',
+  },
+  sortable: {
+    dragToReorder: 'Перетащите для изменения порядка',
+  },
+  badges: {
+    paragraph: 'Текст',
+    heading: 'Заголовок',
+    quote: 'Цитата',
+    photo: 'Фото',
+    photoPair: 'Пара фото',
+    photoGrid: 'Сетка фото',
+    facts: 'Факты',
+    map: 'Карта',
+    album: 'Альбом',
+  },
+  dnd: {
+    pickedUp: (item: string) => `Взято: ${item}.`,
+    over: (item: string, target: string) => `${capitalise(item)} на позиции ${target}.`,
+    notOver: (item: string) => `${capitalise(item)} вне списка.`,
+    dropped: (item: string, target: string) => `${capitalise(item)} помещено на позицию ${target}.`,
+    droppedOutside: (item: string) => `${capitalise(item)} перемещено.`,
+    cancelled: (item: string) => `Перемещение ${item} отменено.`,
+  },
+};

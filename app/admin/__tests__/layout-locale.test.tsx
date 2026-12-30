@@ -71,4 +71,9 @@ describe('AdminLayout locale', () => {
     config.current = { lang: 'zh-CN' };
     expect(renderLayout()).toEqual({ lang: 'zh-CN', locale: 'zh-CN' });
   });
+
+  it('supports Russian', () => {
+    config.current = { lang: 'ru' };
+    expect(renderLayout()).toEqual({ lang: 'ru', locale: 'ru' });
+  });
 });

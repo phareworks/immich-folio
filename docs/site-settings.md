@@ -239,9 +239,10 @@ lightbox, the password gate, the proofing dialog, the legal notice, error pages
 | `nl`    | Dutch              |
 | `ja`    | Japanese           |
 | `zh-CN` | Chinese Simplified |
+| `ru`    | Russian            |
 
 Region subtags are accepted and dropped for the interface (`fr-CA` → French,
-`nl-BE` → Dutch, `ja-JP` → Japanese), while the full value still reaches
+`nl-BE` → Dutch, `ja-JP` → Japanese, `ru-RU` → Russian), while the full value still reaches
 `<html lang>`. For Chinese, `zh`, `zh-Hans`, and `zh-SG` resolve to `zh-CN`,
 leaving `zh-TW` / `zh-Hant` / `zh-HK` / `zh-MO` distinct for future Traditional
 Chinese support.
