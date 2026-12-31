@@ -196,7 +196,7 @@ Spam protection works without a captcha: a hidden field only bots fill in, a min
 - **"In use" badge** for albums already assigned somewhere
 - Sorted configured-first, then alphabetically
 
-**Asset Picker** — browses your full Immich library for hero images, album covers, journal photos and the about-page portrait. It uses `POST /search/metadata`, which is covered by the `asset.read` permission your API key already needs.
+**Asset Picker** — browses your full Immich library, including photos in albums shared with the API key's user (Immich 3.2 or newer), for hero images, album covers, journal photos and the about-page portrait. It uses `GET /albums` and `POST /search/metadata`, covered by the `album.read` and `asset.read` permissions your API key already needs. **Favorites** lists only photos that user has starred: Immich does not pass on other users' favorites.
 
 ## Security
 

@@ -2,13 +2,19 @@
  * Admin API: browse and search Immich assets for the asset picker.
  * Supports pagination, favourites and a free-text search (#602).
  *
- * Read-only against Immich: every call is `POST /search/metadata`, a query
- * despite the verb.
+ * Without `favorites`, the photos in albums shared with the API key's user are
+ * included. Favourites stay limited to the user's own: Immich never reports
+ * another user's stars.
+ *
+ * Read-only against Immich: `GET /albums` and `POST /search/*`, queries despite
+ * the verb.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAdmin';
-import { getConfig } from '@/lib/config';
+import { cache } from '@/lib/cache';
+import { getConfig, type AppConfig } from '@/lib/config';
+import { libraryFilter, understandsFilter } from '@/lib/admin/assetSearch';
 
 interface ImmichSearchResult {
   assets: {
@@ -59,6 +65,46 @@ function dateRange(q: string): { takenAfter: string; takenBefore: string } | nul
   return { takenAfter: start.toISOString(), takenBefore: end.toISOString() };
 }
 
+/** Long enough for a scroll or a typed query, short enough to notice a new share. */
+const SHARED_ALBUMS_TTL_MS = 60_000;
+
+/**
+ * Albums other people can see, which includes those shared with this user.
+ * Cached, since every scrolled page and typed query asks for them. When the
+ * list cannot be read the last known one is used, or none: the user's own
+ * photos still work then.
+ */
+async function sharedAlbumIds(cacheKey: string, config: AppConfig): Promise<string[]> {
+  const cached = cache.get<string[]>(cacheKey);
+  if (cached) return cached;
+  try {
+    const res = await fetch(`${config.immich.apiUrl}/albums`, {
+      headers: { 'x-api-key': config.immich.apiKey, Accept: 'application/json' },
+      signal: AbortSignal.timeout(config.immichTimeoutMs ?? 15_000),
+    });
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      throw new ImmichStatusError(res.status);
+    }
+    const albums = (await res.json()) as Array<{ id: string; shared?: boolean }>;
+    const ids = albums.filter((album) => album.shared).map((album) => album.id);
+    cache.set(cacheKey, ids, SHARED_ALBUMS_TTL_MS);
+    return ids;
+  } catch (err) {
+    console.error('[Admin] Failed to list shared albums for the asset picker:', err);
+    return cache.getStale<string[]>(cacheKey) ?? [];
+  }
+}
+
+function toPickerAsset(asset: ImmichSearchResult['assets']['items'][number]) {
+  return {
+    id: asset.id,
+    originalFileName: asset.originalFileName,
+    fileCreatedAt: asset.fileCreatedAt,
+    isFavorite: asset.isFavorite,
+  };
+}
+
 /** GET: browse (`?page=&favorites=`) or search (`&q=`) the library. */
 export const GET = withAdmin(async (request: NextRequest) => {
   const config = getConfig();
@@ -93,7 +139,67 @@ export const GET = withAdmin(async (request: NextRequest) => {
   }
   const smartRequested = searchParams.get('mode') === 'smart' && q.length > 0;
 
+  const range = q ? dateRange(q) : null;
+
   let smartFallback = false;
+  const sharedKey = `admin-shared-albums:${config.immich.apiUrl}`;
+  // A later page without a cursor continues a list from an Immich before 3.2.
+  const ownOnly = favoritesOnly || (page > 1 && !cursor);
+  const shared = ownOnly ? [] : await sharedAlbumIds(sharedKey, config);
+  if (shared.length > 0) {
+    const search = async (endpoint: string, body: Record<string, unknown>) => {
+      const res = await fetch(`${config.immich.apiUrl}${endpoint}`, {
+        method: 'POST',
+        headers: {
+          'x-api-key': config.immich.apiKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ ...body, size: PAGE_SIZE, ...(cursor ? { cursor } : {}) }),
+        signal: AbortSignal.timeout(config.immichTimeoutMs ?? 15_000),
+      });
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
+        throw new ImmichStatusError(res.status);
+      }
+      return ((await res.json()) as ImmichSearchResult).assets;
+    };
+
+    try {
+      let found: ImmichSearchResult['assets'] | null = null;
+      if (smartRequested) {
+        try {
+          // Immich 3.x has no cursor here, so it only offers the best matches.
+          found = await search('/search/smart', { query: q, filter: libraryFilter(shared) });
+        } catch {
+          smartFallback = true;
+        }
+      }
+      found ??= await search('/search/metadata', {
+        filter: libraryFilter(shared, range ? { range } : { text: q }),
+      });
+      if (understandsFilter(found)) {
+        const nextCursor = found.nextCursor || null;
+        return NextResponse.json({
+          assets: found.items.map(toPickerAsset),
+          nextPage: nextCursor ? page + 1 : null,
+          nextCursor,
+          ...(smartFallback ? { smartFallback: true } : {}),
+        });
+      }
+      // Older than 3.2: only the user's own library can be searched, below.
+      // Remembered, so the next queries do not try the filter again first.
+      cache.set(sharedKey, [], SHARED_ALBUMS_TTL_MS);
+      smartFallback = false;
+    } catch (err) {
+      if (err instanceof ImmichStatusError) {
+        return NextResponse.json({ error: `Immich API returned ${err.status}` }, { status: 502 });
+      }
+      console.error('[Admin] Failed to fetch assets from Immich:', err);
+      return NextResponse.json({ error: 'Failed to connect to Immich' }, { status: 502 });
+    }
+  }
+
   if (smartRequested) {
     try {
       const smartBody: Record<string, unknown> = {
@@ -120,12 +226,7 @@ export const GET = withAdmin(async (request: NextRequest) => {
       });
       if (smartRes.ok) {
         const smartData = (await smartRes.json()) as ImmichSearchResult;
-        const assets = (smartData.assets?.items ?? []).map((asset) => ({
-          id: asset.id,
-          originalFileName: asset.originalFileName,
-          fileCreatedAt: asset.fileCreatedAt,
-          isFavorite: asset.isFavorite,
-        }));
+        const assets = (smartData.assets?.items ?? []).map(toPickerAsset);
         const nextCursor =
           typeof smartData.assets?.nextCursor === 'string' && smartData.assets.nextCursor.length > 0
             ? smartData.assets.nextCursor
@@ -153,7 +254,6 @@ export const GET = withAdmin(async (request: NextRequest) => {
 
   // Immich's metadata search ANDs its fields, so "filename or description"
   // takes two searches whose pages are merged.
-  const range = q ? dateRange(q) : null;
   const bodies: Record<string, unknown>[] = range
     ? [{ ...base, ...range }]
     : q
@@ -202,12 +302,7 @@ export const GET = withAdmin(async (request: NextRequest) => {
         seen.add(a.id);
         return true;
       })
-      .map((asset) => ({
-        id: asset.id,
-        originalFileName: asset.originalFileName,
-        fileCreatedAt: asset.fileCreatedAt,
-        isFavorite: asset.isFavorite,
-      }));
+      .map(toPickerAsset);
 
     const singleCursor =
       bodies.length === 1 &&
