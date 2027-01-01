@@ -148,6 +148,24 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearCacheNetworkError: 'No se pudo conectar con el servidor para vaciar la caché.',
   },
 
+  uploadLogs: {
+    title: 'Subidas de invitados',
+    summaryTitle: (succeeded: number, duplicates: number, failed: number) =>
+      `Subidas de invitados: ${succeeded} subidas, ${duplicates} duplicadas, ${failed} fallidas`,
+    emptyDetail: 'No se han registrado errores de subida desde que arrancó el servidor.',
+    recentDetail: (shown: number) =>
+      `Mostrando los últimos ${shown} intento(s) fallido(s) en memoria. Los registros completos también se escriben en stdout/stderr del contenedor.`,
+    showLog: 'Mostrar errores',
+    hideLog: 'Ocultar errores',
+    clear: 'Limpiar registro',
+    clearing: 'Limpiando…',
+    clearSuccess: 'Registro de subidas limpiado.',
+    clearFailed: (status: number) => `No se pudo limpiar el registro (HTTP ${status}).`,
+    clearNetworkError: 'No se pudo conectar con el servidor para limpiar el registro de subidas.',
+    networkError: 'Red',
+    reportHeading: 'Errores recientes en subidas de invitados',
+  },
+
   banner: {
     heading: 'Diagnóstico admin: página cargada con 0 fotos',
     leadPath: (path: string) => `La página ${path} está activa en la configuración de la galería`,

@@ -10,6 +10,7 @@
 import { getConfig } from './config';
 import { isDemoMode } from './demoData';
 import { safeDownloadName } from './downloadName';
+import type { ProofUploadLogStage } from './proofUploadLog';
 import { isUuid } from './uuid';
 
 export const MAX_PROOF_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB per file
@@ -58,14 +59,42 @@ export interface ShareUploadResult {
   status: 'created' | 'duplicate';
 }
 
+export interface ProofUploadErrorMeta {
+  stage?: ProofUploadLogStage;
+  upstreamStatus?: number;
+  upstreamDetail?: string;
+}
+
 export class ProofUploadError extends Error {
   constructor(
     public readonly statusCode: number,
     message: string,
+    public readonly meta?: ProofUploadErrorMeta,
   ) {
     super(message);
     this.name = 'ProofUploadError';
   }
+}
+
+async function readImmichErrorDetail(res: Response): Promise<string | undefined> {
+  const raw = await res.text().catch(() => '');
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = JSON.parse(trimmed) as { message?: unknown; error?: unknown };
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
+      return parsed.message.trim().slice(0, 200);
+    }
+    if (Array.isArray(parsed.message) && parsed.message.length > 0) {
+      return parsed.message.map(String).join('; ').trim().slice(0, 200);
+    }
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
+      return parsed.error.trim().slice(0, 200);
+    }
+  } catch {
+    // Plain text error body.
+  }
+  return trimmed.slice(0, 200);
 }
 
 /**
@@ -383,7 +412,9 @@ export async function uploadFileViaShareLink(
       : null;
 
   if (!cred) {
-    throw new ProofUploadError(403, 'Upload link credentials are not configured for this album.');
+    throw new ProofUploadError(403, 'Upload link credentials are not configured for this album.', {
+      stage: 'validate',
+    });
   }
 
   const filename = options.file.name || 'photo.jpg';
@@ -391,6 +422,7 @@ export async function uploadFileViaShareLink(
     throw new ProofUploadError(
       options.file.size > MAX_PROOF_UPLOAD_BYTES ? 413 : 400,
       'Unsupported file type or file exceeds 100 MB limit.',
+      { stage: 'validate' },
     );
   }
   const safeFilename = safeDownloadName(filename, 'photo.jpg');
@@ -421,25 +453,58 @@ export async function uploadFileViaShareLink(
       signal: AbortSignal.timeout(60_000),
     });
   } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('[ProofUpload] Immich upload request failed:', err);
-    throw new ProofUploadError(502, 'Immich upload failed.');
+    throw new ProofUploadError(502, 'Immich upload failed.', {
+      stage: 'immich-upload',
+      upstreamDetail: err instanceof Error ? err.message : String(err),
+    });
   }
 
   if (uploadRes.status === 401 || uploadRes.status === 403) {
-    throw new ProofUploadError(403, 'Immich rejected the upload link for this album.');
+    const upstreamDetail = await readImmichErrorDetail(uploadRes);
+    throw new ProofUploadError(403, 'Immich rejected the upload link for this album.', {
+      stage: 'immich-upload',
+      upstreamStatus: uploadRes.status,
+      upstreamDetail,
+    });
   }
   if (!uploadRes.ok) {
-    throw new ProofUploadError(502, `Immich upload failed with HTTP ${uploadRes.status}.`);
+    const upstreamDetail = await readImmichErrorDetail(uploadRes);
+    throw new ProofUploadError(502, `Immich upload failed with HTTP ${uploadRes.status}.`, {
+      stage: 'immich-upload',
+      upstreamStatus: uploadRes.status,
+      upstreamDetail,
+    });
   }
 
   const uploaded = (await uploadRes.json()) as ImmichUploadResponse;
   if (!uploaded.id || !isUuid(uploaded.id)) {
-    throw new ProofUploadError(502, 'Immich returned an invalid asset ID.');
+    throw new ProofUploadError(502, 'Immich returned an invalid asset ID.', {
+      stage: 'immich-upload',
+      upstreamStatus: uploadRes.status,
+    });
   }
   const status: 'created' | 'duplicate' = uploaded.status === 'duplicate' ? 'duplicate' : 'created';
 
-  // Ensure the asset is linked to the contributor album (also handles duplicates).
+  // Modern Immich auto-links both created and duplicate assets inside POST /assets?key=...
+  // while PUT /albums/:id/assets rejects shared-link auth with 403 (no sharedLink: true).
+  // Verify membership via GET /assets/:id?key=... first (supports sharedLink: true).
+  let verifiedInShare = false;
+  try {
+    const verifyRes = await fetchFn(`${base}/assets/${encodeURIComponent(uploaded.id)}?${qs}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    verifiedInShare = verifyRes.ok;
+  } catch {
+    verifiedInShare = false;
+  }
+
+  if (verifiedInShare) {
+    return { assetId: uploaded.id, status };
+  }
+
+  // Fallback for older Immich versions where POST /assets did not auto-link into the album.
   try {
     const albumRes = await fetchFn(
       `${base}/albums/${encodeURIComponent(options.albumId)}/assets?${qs}`,
@@ -457,17 +522,24 @@ export async function uploadFileViaShareLink(
       !albumRes.ok &&
       (status === 'duplicate' || (albumRes.status !== 401 && albumRes.status !== 403))
     ) {
+      const upstreamDetail = await readImmichErrorDetail(albumRes);
       const statusCode = albumRes.status === 401 || albumRes.status === 403 ? 403 : 502;
       throw new ProofUploadError(
         statusCode,
         `Could not link uploaded photo to contributor album (HTTP ${albumRes.status}).`,
+        {
+          stage: 'immich-link',
+          upstreamStatus: albumRes.status,
+          upstreamDetail,
+        },
       );
     }
   } catch (err) {
     if (err instanceof ProofUploadError) throw err;
-    // eslint-disable-next-line no-console
-    console.error('[ProofUpload] Could not link uploaded photo to contributor album:', err);
-    throw new ProofUploadError(502, 'Could not link uploaded photo to contributor album.');
+    throw new ProofUploadError(502, 'Could not link uploaded photo to contributor album.', {
+      stage: 'immich-link',
+      upstreamDetail: err instanceof Error ? err.message : String(err),
+    });
   }
 
   return { assetId: uploaded.id, status };

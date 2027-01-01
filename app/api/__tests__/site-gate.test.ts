@@ -241,6 +241,14 @@ const GATED: { name: string; call: () => Promise<Response> }[] = [
       ),
   },
   {
+    name: 'POST /api/proof/[token]/upload-error',
+    call: async () =>
+      (await import('../proof/[token]/upload-error/route')).POST(
+        new NextRequest('http://localhost/api/proof/tok/upload-error', { method: 'POST' }) as never,
+        { params: Promise.resolve({ token: 'tok' }) } as never,
+      ),
+  },
+  {
     // Writes visitor-chosen paths into content/analytics.json. It used to be
     // OPEN "to count the gate", but the layout mounts no tracker on the gate.
     name: 'POST /api/analytics/track',

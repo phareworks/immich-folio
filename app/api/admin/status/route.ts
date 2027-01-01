@@ -5,6 +5,7 @@ import { getConfig } from '@/lib/config';
 import { cache } from '@/lib/cache';
 import { diskImageCache } from '@/lib/diskCache';
 import { getPrewarmStatus } from '@/lib/diskCachePrewarm';
+import { getProofUploadLogSnapshot } from '@/lib/proofUploadLog';
 import { listBackups, readGalleryYaml, readSettingsYaml } from '@/lib/admin/yaml-service';
 import { getUpdateStatus } from '@/lib/updateCheck';
 
@@ -83,6 +84,7 @@ export const GET = withAdmin(async () => {
       count: backupCount,
       lastBackup,
     },
+    proofUploads: getProofUploadLogSnapshot(),
     update,
   });
 });

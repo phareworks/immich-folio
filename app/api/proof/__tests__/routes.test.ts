@@ -98,9 +98,11 @@ import { POST as authPost, DELETE as authDelete } from '../[token]/auth/route';
 import { PATCH as assetPatch } from '../[token]/asset/route';
 import { GET as stateGet } from '../[token]/state/route';
 import { POST as uploadPost } from '../[token]/upload/route';
+import { POST as uploadErrorPost } from '../[token]/upload-error/route';
 import { immich } from '@/lib/immich';
 import { getConfig } from '@/lib/config';
-import { uploadFileViaShareLink } from '@/lib/proofUpload';
+import { ProofUploadError, uploadFileViaShareLink } from '@/lib/proofUpload';
+import { clearProofUploadLog, getProofUploadLogSnapshot } from '@/lib/proofUploadLog';
 import { markPublishedAsset } from '@/lib/publishedAssets';
 import { notifySubmitted } from '@/lib/proofWebhook';
 import { siteLockResponse } from '@/lib/auth';
@@ -575,6 +577,7 @@ describe('POST upload', () => {
   });
 
   it('records uploaderName in session.uploadedBy on successful guest upload', async () => {
+    clearProofUploadLog();
     const s = await session({
       allowOpenGuests: true,
       contributorAlbums: [
@@ -598,6 +601,146 @@ describe('POST upload', () => {
     expect(res.status).toBe(201);
     const updated = await getSessionById(s.id);
     expect(updated?.uploadedBy?.['asset-guest-1']).toBe('Lisa & Tom');
+    expect(getProofUploadLogSnapshot().counts.succeeded).toBe(1);
+  });
+
+  it('logs ProofUploadError details and unexpected server errors in proofUploadLog', async () => {
+    clearProofUploadLog();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const s = await session({
+      allowOpenGuests: true,
+      contributorAlbums: [
+        {
+          albumId: INBOX_ALBUM_ID,
+          label: 'Wedding Guests',
+          shareKey: 'GuestShareKey123',
+        },
+      ],
+    });
+
+    mockUploadViaShare.mockRejectedValueOnce(
+      new ProofUploadError(403, 'Could not link uploaded photo to contributor album (HTTP 403).', {
+        stage: 'immich-link',
+        upstreamStatus: 403,
+        upstreamDetail: 'Forbidden',
+      }),
+    );
+    const form1 = new FormData();
+    form1.set('file', new File(['img'], 'sixth.heic', { type: 'image/heic' }));
+    const res1 = await uploadPost(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/upload`, {
+        method: 'POST',
+        body: form1,
+      }),
+      ctx(s.token),
+    );
+    expect(res1.status).toBe(403);
+
+    mockUploadViaShare.mockRejectedValueOnce(new Error('disk full'));
+    const form2 = new FormData();
+    form2.set('file', new File(['img'], 'seventh.jpg', { type: 'image/jpeg' }));
+    const res2 = await uploadPost(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/upload`, {
+        method: 'POST',
+        body: form2,
+      }),
+      ctx(s.token),
+    );
+    expect(res2.status).toBe(500);
+
+    const snap = getProofUploadLogSnapshot();
+    expect(snap.counts.failed).toBe(2);
+    expect(snap.recentErrors[0]).toMatchObject({
+      source: 'server',
+      stage: 'server',
+      statusCode: 500,
+      fileName: 'seventh.jpg',
+      upstreamDetail: 'disk full',
+    });
+    expect(snap.recentErrors[1]).toMatchObject({
+      source: 'server',
+      stage: 'immich-link',
+      statusCode: 403,
+      upstreamStatus: 403,
+      upstreamDetail: 'Forbidden',
+      fileName: 'sixth.heic',
+    });
+  });
+
+  it('POST /upload-error records client errors and enforces upload gate and size limit', async () => {
+    clearProofUploadLog();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const s = await session({
+      allowOpenGuests: true,
+      contributorAlbums: [
+        {
+          albumId: INBOX_ALBUM_ID,
+          label: 'Wedding Guests',
+          shareKey: 'GuestShareKey123',
+        },
+      ],
+    });
+
+    const okRes = await uploadErrorPost(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/upload-error`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          fileName: 'IMG_6000.HEIC',
+          fileSize: 4200000,
+          fileType: 'image/heic',
+          statusCode: 0,
+          message: 'Connection interrupted — tap retry',
+          attempts: 4,
+          uploaderName: 'Lisa',
+        }),
+      }),
+      ctx(s.token),
+    );
+    expect(okRes.status).toBe(204);
+    expect(getProofUploadLogSnapshot().recentErrors[0]).toMatchObject({
+      source: 'client',
+      stage: 'client',
+      statusCode: 0,
+      fileName: 'IMG_6000.HEIC',
+      fileSize: 4200000,
+      attempts: 4,
+      uploader: 'Lisa',
+    });
+
+    const badJson = await uploadErrorPost(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/upload-error`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{invalid',
+      }),
+      ctx(s.token),
+    );
+    expect(badJson.status).toBe(400);
+
+    const tooBig = await uploadErrorPost(
+      new NextRequest(`https://folio.example/api/proof/${s.token}/upload-error`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: 'x'.repeat(5000) }),
+      }),
+      ctx(s.token),
+    );
+    expect(tooBig.status).toBe(413);
+
+    const noUploadsSession = await session();
+    const denied = await uploadErrorPost(
+      new NextRequest(`https://folio.example/api/proof/${noUploadsSession.token}/upload-error`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: 'nope' }),
+      }),
+      ctx(noUploadsSession.token),
+    );
+    expect(denied.status).toBe(403);
   });
 
   it('returns 429 from /auth when the failed-attempts bucket is exhausted', async () => {

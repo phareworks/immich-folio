@@ -7,6 +7,7 @@ import * as Icons from './Icons';
 import { DOCTOR_LEVEL_EVENT } from './systemHealth';
 import type { DoctorFinding, DoctorLevel } from '@/lib/admin/doctor';
 import type { AltTextReport } from '@/lib/admin/alt-text';
+import type { ProofUploadLogSnapshot } from '@/lib/proofUploadLog';
 import PageHeader from './PageHeader';
 import { rich, useAdminDictionary } from './AdminI18n';
 import { adminGet, adminMutate } from './useAdminFetch';
@@ -54,7 +55,15 @@ interface StatusData {
     };
   };
   backups?: { count: number; lastBackup: string | null };
+  proofUploads?: ProofUploadLogSnapshot;
   update?: { current: string; latest?: string; updateAvailable?: boolean };
+}
+
+function formatUploadBytes(bytes: number | undefined): string | null {
+  if (bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return null;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
 }
 
 function formatMegabytes(bytes: number): string {
@@ -178,6 +187,8 @@ export default function DiagnosticsView() {
   const [copied, setCopied] = useState(false);
   const [showBackups, setShowBackups] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [uploadLogOpen, setUploadLogOpen] = useState(false);
+  const [clearingUploadLog, setClearingUploadLog] = useState(false);
   const [altTextOpen, setAltTextOpen] = useState(false);
   const [expandedAlbums, setExpandedAlbums] = useState<Set<string>>(new Set());
 
@@ -244,6 +255,29 @@ export default function DiagnosticsView() {
     }
   }
 
+  async function clearUploadLog() {
+    setClearingUploadLog(true);
+    try {
+      const r = await adminMutate('/api/admin/upload-logs', { method: 'DELETE' }, dict.shell);
+      if (r.error !== null) {
+        notify(
+          'error',
+          r.status === null
+            ? t.uploadLogs.clearNetworkError
+            : r.status === 401
+              ? dict.shell.gate.sessionExpired
+              : t.uploadLogs.clearFailed(r.status),
+        );
+        return;
+      }
+      setUploadLogOpen(false);
+      await fetchStatus();
+      notify('success', t.uploadLogs.clearSuccess);
+    } finally {
+      setClearingUploadLog(false);
+    }
+  }
+
   const all: DoctorFinding[] = [
     ...(findings ?? []),
     ...(altText ? [altTextFinding(altText, t)] : []),
@@ -258,8 +292,30 @@ export default function DiagnosticsView() {
       .map((f) => `- **${t.levels[f.level]}** — ${f.title}\n  ${f.detail}`)
       .join('\n');
     const version = status?.update?.current ? `\n${t.report.version(status.update.current)}\n` : '';
+    const uploadErrors = status?.proofUploads?.recentErrors ?? [];
+    const uploadSection =
+      uploadErrors.length > 0
+        ? `\n### ${t.uploadLogs.reportHeading}\n\n${uploadErrors
+            .map((e) => {
+              const statusLabel = e.statusCode ? `HTTP ${e.statusCode}` : t.uploadLogs.networkError;
+              const meta = [
+                e.stage,
+                formatUploadBytes(e.fileSize),
+                e.fileType,
+                e.upstreamStatus ? `upstream ${e.upstreamStatus}` : null,
+                e.attempts && e.attempts > 1 ? `${e.attempts} attempts` : null,
+              ]
+                .filter(Boolean)
+                .join(', ');
+              const detail = e.upstreamDetail ? ` (${e.upstreamDetail})` : '';
+              return `- **${statusLabel}** [${e.timestamp}] (${meta}) — ${e.message}${detail}`;
+            })
+            .join('\n')}\n`
+        : '';
     try {
-      await navigator.clipboard.writeText(`### ${t.report.heading}\n${version}\n${body}\n`);
+      await navigator.clipboard.writeText(
+        `### ${t.report.heading}\n${version}\n${body}\n${uploadSection}`,
+      );
       setCopied(true);
     } catch {
       setError(t.errors.copyFailed);
@@ -681,6 +737,109 @@ export default function DiagnosticsView() {
                   </div>
                 </div>
               </li>
+              {(() => {
+                const proofUploads = status?.proofUploads;
+                const counts = proofUploads?.counts ?? { succeeded: 0, duplicates: 0, failed: 0 };
+                const recentErrors = proofUploads?.recentErrors ?? [];
+                const hasAny =
+                  recentErrors.length > 0 ||
+                  counts.succeeded + counts.duplicates + counts.failed > 0;
+                return (
+                  <li
+                    className={`diag-check ${
+                      counts.failed > 0 ? 'diag-check--warn' : 'diag-check--ok'
+                    }`}
+                  >
+                    <div className="diag-check-row">
+                      <span className="diag-dot" aria-hidden="true" />
+                      <div className="diag-check-body">
+                        <span className="diag-check-title">
+                          {t.uploadLogs.summaryTitle(
+                            counts.succeeded,
+                            counts.duplicates,
+                            counts.failed,
+                          )}
+                        </span>
+                        <span className="diag-check-detail">
+                          {recentErrors.length > 0
+                            ? t.uploadLogs.recentDetail(recentErrors.length)
+                            : t.uploadLogs.emptyDetail}
+                        </span>
+                      </div>
+                      <div className="diag-check-side">
+                        {recentErrors.length > 0 && (
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-sm"
+                            aria-expanded={uploadLogOpen}
+                            aria-controls="diag-upload-log"
+                            onClick={() => setUploadLogOpen(!uploadLogOpen)}
+                          >
+                            {uploadLogOpen ? t.uploadLogs.hideLog : t.uploadLogs.showLog}
+                          </button>
+                        )}
+                        {hasAny && (
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-sm"
+                            onClick={clearUploadLog}
+                            disabled={clearingUploadLog}
+                          >
+                            {clearingUploadLog ? t.uploadLogs.clearing : t.uploadLogs.clear}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {recentErrors.length > 0 && uploadLogOpen && (
+                      <ul className="diag-upload-log" id="diag-upload-log">
+                        {recentErrors.map((entry) => {
+                          const sizeLabel = formatUploadBytes(entry.fileSize);
+                          return (
+                            <li key={entry.id} className="diag-upload-log-item">
+                              <div className="diag-upload-log-meta">
+                                <span className="diag-upload-log-badge">
+                                  {entry.statusCode
+                                    ? `HTTP ${entry.statusCode}`
+                                    : t.uploadLogs.networkError}
+                                </span>
+                                <span className="diag-upload-log-stage">{entry.stage}</span>
+                                <span className="diag-upload-log-time">
+                                  {new Date(entry.timestamp).toLocaleString(dict.dateLocale)}
+                                </span>
+                                {entry.fileName && (
+                                  <span className="diag-upload-log-file">
+                                    {entry.fileName}
+                                    {sizeLabel ? ` (${sizeLabel})` : ''}
+                                  </span>
+                                )}
+                                {(entry.uploader || entry.sessionLabel) && (
+                                  <span className="diag-upload-log-who">
+                                    {[entry.uploader, entry.sessionLabel]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </span>
+                                )}
+                                {entry.attempts && entry.attempts > 1 && (
+                                  <span className="diag-upload-log-who">
+                                    {`×${entry.attempts}`}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="diag-upload-log-msg">{entry.message}</div>
+                              {entry.upstreamDetail && (
+                                <div className="diag-upload-log-detail">
+                                  {entry.upstreamStatus ? `[${entry.upstreamStatus}] ` : ''}
+                                  {entry.upstreamDetail}
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })()}
             </ul>
           </section>
         </>
