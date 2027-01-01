@@ -305,6 +305,73 @@
   font-size: 0.72rem;
 }
 
+.diag-upload-log {
+  margin: 0;
+  padding: 0 1rem 0.9rem 2.25rem;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.diag-upload-log-item {
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+}
+
+.diag-upload-log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--admin-text-muted);
+  font-size: 0.72rem;
+}
+
+.diag-upload-log-badge,
+.diag-upload-log-stage {
+  padding: 0.08rem 0.38rem;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.diag-upload-log-badge {
+  background: color-mix(in srgb, var(--admin-warning) 18%, transparent);
+  color: var(--admin-warning);
+}
+
+.diag-upload-log-stage {
+  background: var(--admin-bg-raised);
+  border: 1px solid var(--admin-border);
+  color: var(--admin-text-muted);
+}
+
+.diag-upload-log-file {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--admin-text);
+  word-break: break-all;
+}
+
+.diag-upload-log-msg {
+  color: var(--admin-text);
+  line-height: 1.4;
+}
+
+.diag-upload-log-detail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: var(--admin-text-muted);
+  word-break: break-word;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .diag-thumb img {
     transition: none;

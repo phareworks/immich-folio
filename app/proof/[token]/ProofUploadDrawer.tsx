@@ -40,7 +40,7 @@ function isTransientNetworkError(err: unknown): boolean {
 }
 
 function isTransientStatus(status: number): boolean {
-  return status === 502 || status === 503 || status === 504;
+  return status === 408 || status === 502 || status === 503 || status === 504;
 }
 
 function transientDelayMs(attempt: number): number {
@@ -227,6 +227,9 @@ export function ProofUploadDrawer({
 
           const ac = new AbortController();
           abortControllersRef.current.add(ac);
+          let totalAttempts = 0;
+          let lastStatus = 0;
+          let serverReported = false;
 
           try {
             let res: Response | null = null;
@@ -243,6 +246,7 @@ export function ProofUploadDrawer({
                 form.set('lastModified', String(entry.file.lastModified));
               }
 
+              totalAttempts += 1;
               try {
                 res = await fetch(uploadUrl, {
                   method: 'POST',
@@ -261,6 +265,7 @@ export function ProofUploadDrawer({
                 throw fetchErr;
               }
 
+              lastStatus = res.status;
               if (res.status === 429 && rateLimitAttempts < MAX_429_RETRIES) {
                 rateLimitAttempts += 1;
                 await sleepWithSignal(retryDelayMs(res, rateLimitAttempts), ac.signal);
@@ -280,6 +285,7 @@ export function ProofUploadDrawer({
               status?: 'created' | 'duplicate';
             };
             if (!res.ok) {
+              serverReported = typeof data.error === 'string' && data.error.length > 0;
               throw new Error(data.error || `HTTP ${res.status}`);
             }
 
@@ -299,12 +305,39 @@ export function ProofUploadDrawer({
               prev.map((q) => (q.id === entry.id ? { ...q, status: nextStatus } : q)),
             );
           } catch (err) {
-            const message =
-              (err as Error).name === 'AbortError'
-                ? p.uploadCancel
-                : isTransientNetworkError(err)
-                  ? p.uploadNetworkError
-                  : (err as Error).message || p.uploadStatusFailed;
+            const isAbort = (err as Error).name === 'AbortError';
+            const message = isAbort
+              ? p.uploadCancel
+              : isTransientNetworkError(err)
+                ? p.uploadNetworkError
+                : (err as Error).message || p.uploadStatusFailed;
+            if (!isAbort) {
+              // eslint-disable-next-line no-console
+              console.warn('[ProofUpload] File upload failed:', {
+                fileName: entry.file.name,
+                fileSize: entry.file.size,
+                fileType: entry.file.type,
+                status: lastStatus,
+                attempts: totalAttempts,
+                message,
+              });
+              if (!serverReported) {
+                void fetch(`/api/proof/${encodeURIComponent(token)}/upload-error`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  keepalive: true,
+                  body: JSON.stringify({
+                    fileName: entry.file.name,
+                    fileSize: entry.file.size,
+                    fileType: entry.file.type,
+                    statusCode: lastStatus,
+                    message,
+                    attempts: totalAttempts,
+                    ...(trimmedUploader ? { uploaderName: trimmedUploader } : {}),
+                  }),
+                }).catch(() => {});
+              }
+            }
             setQueue((prev) =>
               prev.map((q) => (q.id === entry.id ? { ...q, status: 'error', error: message } : q)),
             );

@@ -136,6 +136,24 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearCacheNetworkError: 'Kan de server niet bereiken om de cache te legen.',
   },
 
+  uploadLogs: {
+    title: 'Gastuploads',
+    summaryTitle: (succeeded: number, duplicates: number, failed: number) =>
+      `Gastuploads: ${succeeded} geüpload, ${duplicates} duplicaat, ${failed} mislukt`,
+    emptyDetail: 'Geen uploadfouten geregistreerd sinds het starten van de server.',
+    recentDetail: (shown: number) =>
+      `Toont de laatste ${shown} mislukte uploadpoging(en) in het geheugen. Volledige logs staan ook in stdout/stderr van de container.`,
+    showLog: 'Fouten tonen',
+    hideLog: 'Fouten verbergen',
+    clear: 'Log wissen',
+    clearing: 'Wissen…',
+    clearSuccess: 'Uploadlog gewist.',
+    clearFailed: (status: number) => `Kon uploadlog niet wissen (HTTP ${status}).`,
+    clearNetworkError: 'Kan de server niet bereiken om het uploadlog te wissen.',
+    networkError: 'Netwerk',
+    reportHeading: 'Recente fouten bij gastuploads',
+  },
+
   banner: {
     heading: 'Beheerdersdiagnose: pagina geladen met 0 foto’s',
     leadPath: (path: string) => `De pagina ${path} is actief in je galerijconfiguratie`,

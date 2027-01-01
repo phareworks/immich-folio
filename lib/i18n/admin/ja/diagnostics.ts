@@ -127,6 +127,24 @@ export const diagnostics = {
     clearCacheNetworkError: 'サーバーに接続できなかったため、キャッシュを消去できませんでした。',
   },
 
+  uploadLogs: {
+    title: 'ゲストアップロード',
+    summaryTitle: (succeeded: number, duplicates: number, failed: number) =>
+      `ゲストアップロード: 成功 ${succeeded}・重複 ${duplicates}・失敗 ${failed}`,
+    emptyDetail: 'サーバー起動以降、アップロードエラーは記録されていません。',
+    recentDetail: (shown: number) =>
+      `メモリ内の直近 ${shown} 件の失敗履歴を表示しています。完全なログはコンテナの stdout/stderr にも出力されます。`,
+    showLog: 'エラーを表示',
+    hideLog: 'エラーを非表示',
+    clear: 'ログを消去',
+    clearing: '消去中…',
+    clearSuccess: 'アップロードログを消去しました。',
+    clearFailed: (status: number) => `アップロードログを消去できませんでした (HTTP ${status})。`,
+    clearNetworkError: 'サーバーに接続できなかったため、アップロードログを消去できませんでした。',
+    networkError: 'ネットワーク',
+    reportHeading: '最近のゲストアップロードエラー',
+  },
+
   banner: {
     heading: '管理者診断: 0枚の写真でページを読み込みました',
     leadPath: (path: string) => `ページ ${path} はギャラリー設定で有効です`,

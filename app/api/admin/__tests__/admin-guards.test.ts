@@ -75,6 +75,13 @@ const ROUTES: {
     args: () => [],
   },
   {
+    name: 'DELETE /api/admin/upload-logs',
+    path: 'upload-logs',
+    load: () => import('../upload-logs/route'),
+    method: 'DELETE',
+    args: () => [],
+  },
+  {
     // Reports album titles, where passwords live and the proxy topology.
     name: 'GET /api/admin/doctor',
     path: 'doctor',

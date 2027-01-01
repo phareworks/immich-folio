@@ -149,6 +149,24 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearCacheNetworkError: 'Server zum Leeren des Caches nicht erreichbar.',
   },
 
+  uploadLogs: {
+    title: 'Gäste-Uploads',
+    summaryTitle: (succeeded: number, duplicates: number, failed: number) =>
+      `Gäste-Uploads: ${succeeded} hochgeladen, ${duplicates} Duplikat, ${failed} fehlgeschlagen`,
+    emptyDetail: 'Seit dem Serverstart wurden keine Upload-Fehler protokolliert.',
+    recentDetail: (shown: number) =>
+      `Zeigt die letzten ${shown} fehlgeschlagenen Upload-Versuche im Arbeitsspeicher. Alle Fehler stehen auch im Container-Log.`,
+    showLog: 'Fehler anzeigen',
+    hideLog: 'Fehler ausblenden',
+    clear: 'Log leeren',
+    clearing: 'Wird geleert…',
+    clearSuccess: 'Upload-Log geleert.',
+    clearFailed: (status: number) => `Upload-Log konnte nicht geleert werden (HTTP ${status}).`,
+    clearNetworkError: 'Server zum Leeren des Upload-Logs nicht erreichbar.',
+    networkError: 'Netzwerk',
+    reportHeading: 'Letzte Gäste-Upload-Fehler',
+  },
+
   banner: {
     heading: 'Admin-Diagnose: Seite mit 0 Fotos geladen',
     leadPath: (path: string) => `Die Seite ${path} ist in deiner Galerie-Konfiguration aktiv`,

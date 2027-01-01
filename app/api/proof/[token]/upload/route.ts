@@ -15,6 +15,11 @@ import {
   ProofUploadError,
   uploadFileViaShareLink,
 } from '@/lib/proofUpload';
+import {
+  recordProofUploadError,
+  recordProofUploadSuccess,
+  type ProofUploadLogStage,
+} from '@/lib/proofUploadLog';
 import { markPublishedAsset } from '@/lib/publishedAssets';
 import { encodeAssetId } from '@/lib/tokens';
 
@@ -63,18 +68,22 @@ function acquireUploadSlot(ip: string): (() => void) | null {
 
 async function parseBoundedFormData(
   request: NextRequest,
-): Promise<{ formData: FormData } | { error: Response }> {
+): Promise<{ formData: FormData } | { error: Response; statusCode: number; message: string }> {
   const contentLengthHeader = request.headers.get('content-length');
   if (contentLengthHeader) {
     const declared = Number(contentLengthHeader);
     if (Number.isFinite(declared) && declared > MAX_MULTIPART_BYTES) {
-      return { error: proofError(413, 'File exceeds 100 MB limit.') };
+      const message = 'File exceeds 100 MB limit.';
+      return { error: proofError(413, message), statusCode: 413, message };
     }
   }
 
   if (!request.body) {
     const formData = await request.formData().catch(() => null);
-    if (!formData) return { error: proofError(400, 'Expected multipart/form-data upload.') };
+    if (!formData) {
+      const message = 'Expected multipart/form-data upload.';
+      return { error: proofError(400, message), statusCode: 400, message };
+    }
     return { formData };
   }
 
@@ -142,12 +151,15 @@ async function parseBoundedFormData(
     return { formData };
   } catch (err) {
     if (timedOut || err === UPLOAD_TIMEOUT) {
-      return { error: proofError(408, 'Upload timed out.') };
+      const message = 'Upload timed out.';
+      return { error: proofError(408, message), statusCode: 408, message };
     }
     if (exceeded || err === PAYLOAD_TOO_LARGE) {
-      return { error: proofError(413, 'File exceeds 100 MB limit.') };
+      const message = 'File exceeds 100 MB limit.';
+      return { error: proofError(413, message), statusCode: 413, message };
     }
-    return { error: proofError(400, 'Expected multipart/form-data upload.') };
+    const message = 'Expected multipart/form-data upload.';
+    return { error: proofError(400, message), statusCode: 400, message };
   } finally {
     clearTimers();
   }
@@ -163,49 +175,111 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
+  const userAgent = request.headers.get('user-agent') ?? undefined;
+  const logCtx: {
+    sessionId?: string;
+    sessionLabel?: string;
+    uploader?: string;
+    fileName?: string;
+    fileSize?: number;
+    fileType?: string;
+  } = {};
+
+  const logFail = (
+    stage: ProofUploadLogStage,
+    statusCode: number,
+    message: string,
+    extra?: { upstreamStatus?: number; upstreamDetail?: string },
+  ) => {
+    recordProofUploadError({
+      source: 'server',
+      stage,
+      statusCode,
+      message,
+      ...logCtx,
+      userAgent,
+      ...extra,
+    });
+  };
+
   if (isCrossOriginWrite(request)) {
+    logFail('access', 403, 'Cross-origin request');
     return proofError(403, 'Cross-origin request');
   }
   const { token } = await params;
   const access = await resolveProofAccess(request, token, 'proof-upload', UPLOAD_RPM, {
     skipAlbum: true,
   });
-  if ('error' in access) return access.error;
+  if ('error' in access) {
+    // Skip 404 (unknown/expired token scanner noise) so real guest errors stay visible.
+    if (access.error.status !== 404) {
+      const stage: ProofUploadLogStage = access.error.status === 429 ? 'rate-limit' : 'access';
+      const body = (await access.error
+        .clone()
+        .json()
+        .catch(() => null)) as { error?: string } | null;
+      logFail(stage, access.error.status, body?.error ?? `HTTP ${access.error.status}`);
+    }
+    return access.error;
+  }
+
+  logCtx.sessionId = access.session.id;
+  logCtx.sessionLabel = access.session.clientName;
+  logCtx.uploader = access.reviewer;
 
   if (getConfig().proofing?.allowGuestUploads !== true) {
-    return proofError(403, 'Guest uploads are disabled in site settings.');
+    const message = 'Guest uploads are disabled in site settings.';
+    logFail('access', 403, message);
+    return proofError(403, message);
   }
 
   if (access.session.submittedAt) {
-    return proofError(409, 'This proofing session is already submitted.');
+    const message = 'This proofing session is already submitted.';
+    logFail('access', 409, message);
+    return proofError(409, message);
   }
 
   const targets = uploadTargetsForSession(access.session);
   if (targets.length === 0) {
-    return proofError(403, 'Uploads are not enabled for this proofing session.');
+    const message = 'Uploads are not enabled for this proofing session.';
+    logFail('access', 403, message);
+    return proofError(403, message);
   }
 
   const releaseSlot = acquireUploadSlot(getClientIp(request));
   if (!releaseSlot) {
-    return proofError(429, 'Too many concurrent uploads', { 'Retry-After': '5' });
+    const message = 'Too many concurrent uploads';
+    logFail('slot-limit', 429, message);
+    return proofError(429, message, { 'Retry-After': '5' });
   }
 
   try {
     const parsed = await parseBoundedFormData(request);
-    if ('error' in parsed) return parsed.error;
+    if ('error' in parsed) {
+      logFail('parse', parsed.statusCode, parsed.message);
+      return parsed.error;
+    }
     const { formData } = parsed;
 
     const file = formData.get('file');
     if (!(file instanceof File)) {
-      return proofError(400, 'Missing file field.');
+      const message = 'Missing file field.';
+      logFail('validate', 400, message);
+      return proofError(400, message);
     }
+
+    logCtx.fileName = file.name || 'photo.jpg';
+    logCtx.fileSize = file.size;
+    logCtx.fileType = file.type || undefined;
 
     const rawTargetId = formData.get('targetId');
     let target = targets[0];
     if (typeof rawTargetId === 'string' && rawTargetId.trim().length > 0) {
       const matched = targets.find((entry) => encodeAssetId(entry.albumId) === rawTargetId.trim());
       if (!matched) {
-        return proofError(403, 'Invalid upload destination for this proofing session.');
+        const message = 'Invalid upload destination for this proofing session.';
+        logFail('access', 403, message);
+        return proofError(403, message);
       }
       target = matched;
     }
@@ -226,14 +300,21 @@ export async function POST(
       : (access.session.reviewers?.length ?? 0) > 0
         ? access.reviewer
         : '';
+    if (effectiveUploader) {
+      logCtx.uploader = effectiveUploader;
+    }
 
     // Re-check session status after reading the potentially large multipart body (TOCTOU).
     const freshSession = await findSessionByToken(token);
     if (!freshSession || isExpired(freshSession)) {
-      return proofError(404, 'Not found');
+      const message = 'Not found';
+      logFail('access', 404, message);
+      return proofError(404, message);
     }
     if (freshSession.submittedAt) {
-      return proofError(409, 'This proofing session is already submitted.');
+      const message = 'This proofing session is already submitted.';
+      logFail('access', 409, message);
+      return proofError(409, message);
     }
 
     const result = await uploadFileViaShareLink({
@@ -251,6 +332,7 @@ export async function POST(
     }
     immich.invalidateProofingAlbum(target.albumId);
     markPublishedAsset(result.assetId);
+    recordProofUploadSuccess(result.status);
 
     return NextResponse.json(
       { ok: true, id: encodeAssetId(result.assetId), status: result.status },
@@ -258,9 +340,16 @@ export async function POST(
     );
   } catch (err) {
     if (err instanceof ProofUploadError) {
+      logFail(err.meta?.stage ?? 'immich-upload', err.statusCode, err.message, {
+        upstreamStatus: err.meta?.upstreamStatus,
+        upstreamDetail: err.meta?.upstreamDetail,
+      });
       return proofError(err.statusCode, err.message);
     }
-    throw err;
+    logFail('server', 500, 'Upload failed unexpectedly.', {
+      upstreamDetail: err instanceof Error ? err.message : String(err),
+    });
+    return proofError(500, 'Upload failed unexpectedly.');
   } finally {
     releaseSlot();
   }

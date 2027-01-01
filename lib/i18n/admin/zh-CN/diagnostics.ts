@@ -123,6 +123,24 @@ export const diagnostics = {
     clearCacheNetworkError: '无法连接服务器以清空缓存。',
   },
 
+  uploadLogs: {
+    title: '访客上传',
+    summaryTitle: (succeeded: number, duplicates: number, failed: number) =>
+      `访客上传：成功 ${succeeded}，重复 ${duplicates}，失败 ${failed}`,
+    emptyDetail: '自服务器启动以来未记录上传错误。',
+    recentDetail: (shown: number) =>
+      `显示内存中最近 ${shown} 次失败的上传尝试。完整日志也会写入容器的 stdout/stderr。`,
+    showLog: '显示错误',
+    hideLog: '隐藏错误',
+    clear: '清除日志',
+    clearing: '正在清除…',
+    clearSuccess: '上传日志已清除。',
+    clearFailed: (status: number) => `无法清除上传日志 (HTTP ${status})。`,
+    clearNetworkError: '无法连接服务器以清除上传日志。',
+    networkError: '网络',
+    reportHeading: '最近的访客上传错误',
+  },
+
   banner: {
     heading: '管理员诊断：页面加载到 0 张照片',
     leadPath: (path: string) => `页面 ${path} 已在画廊配置中启用`,

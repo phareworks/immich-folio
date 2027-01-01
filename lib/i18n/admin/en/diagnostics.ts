@@ -139,6 +139,24 @@ export const diagnostics = {
     clearCacheNetworkError: 'Could not reach the server to clear cache.',
   },
 
+  uploadLogs: {
+    title: 'Guest uploads',
+    summaryTitle: (succeeded: number, duplicates: number, failed: number) =>
+      `Guest uploads: ${succeeded} uploaded, ${duplicates} duplicate, ${failed} failed`,
+    emptyDetail: 'No upload errors recorded since the server started.',
+    recentDetail: (shown: number) =>
+      `Showing the last ${shown} failed upload attempt(s) in memory. Full logs are also written to container stdout/stderr.`,
+    showLog: 'Show errors',
+    hideLog: 'Hide errors',
+    clear: 'Clear log',
+    clearing: 'Clearing…',
+    clearSuccess: 'Upload log cleared.',
+    clearFailed: (status: number) => `Could not clear upload log (HTTP ${status}).`,
+    clearNetworkError: 'Could not reach the server to clear the upload log.',
+    networkError: 'Network',
+    reportHeading: 'Recent guest upload errors',
+  },
+
   banner: {
     heading: 'Admin Diagnostic: Page loaded with 0 photos',
     leadPath: (path: string) => `The page ${path} is active in your gallery configuration`,

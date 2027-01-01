@@ -185,6 +185,7 @@ describe('ProofUploadDrawer upload feedback', () => {
     const list = screen.getByRole('list');
     expect(within(list).getByText('Too large')).toBeTruthy();
     expect(within(list).getByText('Failed')).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/upload-error'))).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry failed' }));
 
@@ -430,9 +431,20 @@ describe('ProofUploadDrawer upload feedback', () => {
     vi.useRealTimers();
   });
 
-  it('shows friendly message after exhausting transient network retries', async () => {
+  it('shows friendly message after exhausting transient network retries and reports to upload-error', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Load failed'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const uploadCalls: string[] = [];
+    const errorReports: Record<string, unknown>[] = [];
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/upload-error')) {
+        errorReports.push(JSON.parse(String(init?.body ?? '{}')));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      uploadCalls.push(url);
+      return Promise.reject(new TypeError('Load failed'));
+    });
     vi.stubGlobal('fetch', fetchMock);
 
     render(
@@ -451,7 +463,50 @@ describe('ProofUploadDrawer upload feedback', () => {
 
     expect(await screen.findByText('Connection interrupted — tap retry')).toBeTruthy();
     expect(screen.queryByText('Load failed')).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(uploadCalls).toHaveLength(4);
+    expect(errorReports).toHaveLength(1);
+    expect(errorReports[0]).toMatchObject({
+      fileName: 'IMG_5253.jpeg',
+      statusCode: 0,
+      attempts: 4,
+    });
+    vi.useRealTimers();
+  });
+
+  it('automatically retries HTTP 408 timeout responses and succeeds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let calls = 0;
+    const fetchMock = vi.fn().mockImplementation(() => {
+      calls += 1;
+      if (calls === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: 'Upload timed out.' }), { status: 408 }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ ok: true, id: 'asset-408-ok', status: 'created' }), {
+          status: 201,
+        }),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <ProofUploadDrawer
+        open
+        onClose={vi.fn()}
+        token="test-token"
+        uploadTargets={TARGETS}
+        activeReviewer="Ralf"
+        onUploadedAny={vi.fn()}
+      />,
+    );
+
+    addFilesViaInput([makeFile('IMG_408.jpeg')]);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(await screen.findByText('1 file uploaded')).toBeTruthy();
+    expect(calls).toBe(2);
     vi.useRealTimers();
   });
 

@@ -122,7 +122,7 @@ describe('resolveImmichShareLink & uploadFileViaShareLink', () => {
     ).rejects.toBeInstanceOf(ProofUploadError);
   });
 
-  it('uploads via POST /assets and links via PUT /albums/:id/assets using only share key', async () => {
+  it('uploads via POST /assets and verifies membership via GET /assets/:id without calling PUT or sending x-api-key', async () => {
     const calls: { url: string; method: string; hasApiKey: boolean }[] = [];
     let uploadForm: FormData | null = null;
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
@@ -136,7 +136,7 @@ describe('resolveImmichShareLink & uploadFileViaShareLink', () => {
         uploadForm = init?.body instanceof FormData ? init.body : null;
         return new Response(JSON.stringify({ id: ASSET_UUID, status: 'created' }), { status: 201 });
       }
-      return new Response(JSON.stringify([{ id: ASSET_UUID, success: true }]), { status: 200 });
+      return new Response(JSON.stringify({ id: ASSET_UUID }), { status: 200 });
     });
 
     const file = new File([new Uint8Array([1, 2, 3, 4])], 'IMG_001.HEIC', {
@@ -169,10 +169,81 @@ describe('resolveImmichShareLink & uploadFileViaShareLink', () => {
         hasApiKey: false,
       },
       {
-        url: `http://immich.internal:2283/api/albums/${ALBUM_UUID}/assets?key=ShareKey123456`,
-        method: 'PUT',
+        url: `http://immich.internal:2283/api/assets/${ASSET_UUID}?key=ShareKey123456`,
+        method: 'GET',
         hasApiKey: false,
       },
+    ]);
+  });
+
+  it('accepts duplicate uploads when Immich confirms membership via GET /assets/:id (avoids 403 PUT)', async () => {
+    const calls: { url: string; method: string }[] = [];
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), method: init?.method ?? 'GET' });
+      if ((init?.method ?? 'GET') === 'POST') {
+        return new Response(JSON.stringify({ id: ASSET_UUID, status: 'duplicate' }), {
+          status: 200,
+        });
+      }
+      if ((init?.method ?? 'GET') === 'GET') {
+        return new Response(JSON.stringify({ id: ASSET_UUID }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 });
+    });
+
+    const file = new File([new Uint8Array([1, 2])], 'dup.jpg', { type: 'image/jpeg' });
+    const result = await uploadFileViaShareLink(
+      {
+        shareKey: 'ShareKey123456',
+        albumId: ALBUM_UUID,
+        file,
+        reviewer: 'Julia',
+        sessionId: 'sess-1',
+      },
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(result).toEqual({ assetId: ASSET_UUID, status: 'duplicate' });
+    expect(calls).toEqual([
+      { url: 'http://immich.internal:2283/api/assets?key=ShareKey123456', method: 'POST' },
+      {
+        url: `http://immich.internal:2283/api/assets/${ASSET_UUID}?key=ShareKey123456`,
+        method: 'GET',
+      },
+    ]);
+  });
+
+  it('falls back to PUT /albums/:id/assets when GET /assets/:id does not confirm membership (legacy Immich)', async () => {
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      calls.push(`${method} ${String(url)}`);
+      if (method === 'POST') {
+        return new Response(JSON.stringify({ id: ASSET_UUID, status: 'created' }), { status: 201 });
+      }
+      if (method === 'GET') {
+        return new Response('Not found', { status: 404 });
+      }
+      return new Response(JSON.stringify([{ id: ASSET_UUID, success: true }]), { status: 200 });
+    });
+
+    const file = new File([new Uint8Array([1, 2])], 'legacy.jpg', { type: 'image/jpeg' });
+    const result = await uploadFileViaShareLink(
+      {
+        shareKey: 'ShareKey123456',
+        albumId: ALBUM_UUID,
+        file,
+        reviewer: 'Julia',
+        sessionId: 'sess-1',
+      },
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(result).toEqual({ assetId: ASSET_UUID, status: 'created' });
+    expect(calls).toEqual([
+      'POST http://immich.internal:2283/api/assets?key=ShareKey123456',
+      `GET http://immich.internal:2283/api/assets/${ASSET_UUID}?key=ShareKey123456`,
+      `PUT http://immich.internal:2283/api/albums/${ALBUM_UUID}/assets?key=ShareKey123456`,
     ]);
   });
 
@@ -181,7 +252,7 @@ describe('resolveImmichShareLink & uploadFileViaShareLink', () => {
       if (String(url).includes('/assets?') && (init?.method ?? 'GET') === 'POST') {
         return new Response(JSON.stringify({ id: ASSET_UUID, status: 'created' }), { status: 201 });
       }
-      return new Response(JSON.stringify([{ id: ASSET_UUID, success: true }]), { status: 200 });
+      return new Response(JSON.stringify({ id: ASSET_UUID }), { status: 200 });
     });
 
     const file = new File([new Uint8Array([1, 2])], 'photo.jpg', { type: 'image/jpeg' });
@@ -199,7 +270,7 @@ describe('resolveImmichShareLink & uploadFileViaShareLink', () => {
     expect(result).toEqual({ assetId: ASSET_UUID, status: 'created' });
   });
 
-  it('rejects duplicate uploads when linking into the contributor album returns 403', async () => {
+  it('rejects duplicate uploads when both GET verification and PUT fallback return 403', async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).includes('/assets?') && (init?.method ?? 'GET') === 'POST') {
         return new Response(JSON.stringify({ id: ASSET_UUID, status: 'duplicate' }), {
@@ -221,7 +292,42 @@ describe('resolveImmichShareLink & uploadFileViaShareLink', () => {
         },
         fetchMock as unknown as typeof fetch,
       ),
-    ).rejects.toMatchObject({ statusCode: 403 });
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      meta: {
+        stage: 'immich-link',
+        upstreamStatus: 403,
+        upstreamDetail: 'Forbidden',
+      },
+    });
+  });
+
+  it('captures upstreamStatus and upstreamDetail when POST /assets fails', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ message: 'Quota has been exceeded!' }), { status: 400 }),
+    );
+
+    const file = new File([new Uint8Array([1, 2])], 'photo.jpg', { type: 'image/jpeg' });
+    await expect(
+      uploadFileViaShareLink(
+        {
+          shareKey: 'ShareKey123456',
+          albumId: ALBUM_UUID,
+          file,
+          reviewer: 'Julia',
+          sessionId: 'sess-1',
+        },
+        fetchMock as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 502,
+      meta: {
+        stage: 'immich-upload',
+        upstreamStatus: 400,
+        upstreamDetail: 'Quota has been exceeded!',
+      },
+    });
   });
 });
 

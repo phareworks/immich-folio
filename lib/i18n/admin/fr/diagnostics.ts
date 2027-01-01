@@ -148,6 +148,24 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearCacheNetworkError: 'Impossible de joindre le serveur pour vider le cache.',
   },
 
+  uploadLogs: {
+    title: 'Envois des invités',
+    summaryTitle: (succeeded: number, duplicates: number, failed: number) =>
+      `Envois des invités : ${succeeded} envoyés, ${duplicates} doublons, ${failed} échoués`,
+    emptyDetail: 'Aucune erreur d’envoi enregistrée depuis le démarrage du serveur.',
+    recentDetail: (shown: number) =>
+      `Affichage des ${shown} dernière(s) tentative(s) échouée(s) en mémoire. Les journaux complets sont aussi écrits sur stdout/stderr du conteneur.`,
+    showLog: 'Afficher les erreurs',
+    hideLog: 'Masquer les erreurs',
+    clear: 'Vider le journal',
+    clearing: 'Suppression…',
+    clearSuccess: 'Journal des envois vidé.',
+    clearFailed: (status: number) => `Impossible de vider le journal (HTTP ${status}).`,
+    clearNetworkError: 'Impossible de joindre le serveur pour vider le journal des envois.',
+    networkError: 'Réseau',
+    reportHeading: 'Erreurs récentes d’envoi des invités',
+  },
+
   banner: {
     heading: 'Diagnostic admin : page chargée avec 0 photo',
     leadPath: (path: string) => `La page ${path} est active dans la configuration de votre galerie`,

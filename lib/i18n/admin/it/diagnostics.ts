@@ -141,6 +141,24 @@ export const diagnostics: AdminDictionary['diagnostics'] = {
     clearCacheNetworkError: 'Impossibile raggiungere il server per svuotare la cache.',
   },
 
+  uploadLogs: {
+    title: 'Caricamenti ospiti',
+    summaryTitle: (succeeded: number, duplicates: number, failed: number) =>
+      `Caricamenti ospiti: ${succeeded} caricati, ${duplicates} duplicati, ${failed} non riusciti`,
+    emptyDetail: 'Nessun errore di caricamento registrato dall’avvio del server.',
+    recentDetail: (shown: number) =>
+      `Visualizzazione degli ultimi ${shown} tentativi non riusciti in memoria. I log completi sono scritti anche su stdout/stderr del container.`,
+    showLog: 'Mostra errori',
+    hideLog: 'Nascondi errori',
+    clear: 'Svuota log',
+    clearing: 'Svuotamento…',
+    clearSuccess: 'Log dei caricamenti svuotato.',
+    clearFailed: (status: number) => `Impossibile svuotare il log (HTTP ${status}).`,
+    clearNetworkError: 'Impossibile raggiungere il server per svuotare il log dei caricamenti.',
+    networkError: 'Rete',
+    reportHeading: 'Errori recenti nei caricamenti ospiti',
+  },
+
   banner: {
     heading: 'Diagnostica admin: pagina caricata con 0 foto',
     leadPath: (path: string) => `La pagina ${path} è attiva nella configurazione della galleria`,
