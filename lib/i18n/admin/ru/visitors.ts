@@ -141,7 +141,7 @@ export const visitors = {
       filterNeedsEdit: 'На правку',
       filterCommented: 'С заметками',
       filterEmpty: 'Нет фотографий для этого фильтра.',
-      noteBadge: 'замет.',
+      noteBadge: 'заметки',
       contributorsTitle: 'Дополнительные альбомы и загрузка гостями (необязательно)',
       contributorsHint:
         'Объедините дополнительные альбомы Immich или вставьте общую ссылку Immich с «Allow upload», чтобы гости загружали фото в свой входящий альбом, не меняя основной.',
