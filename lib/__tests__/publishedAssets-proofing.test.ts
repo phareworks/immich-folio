@@ -13,6 +13,7 @@ vi.mock('../config', () => ({
     albums: [],
     standaloneAlbums: [],
     heroImages: [],
+    gate: { layout: 'card', image: 'stock' },
     albumSettings: {},
     subpages: [],
     cacheTtl: 300,

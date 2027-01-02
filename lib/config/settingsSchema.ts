@@ -144,6 +144,18 @@ export const settingsSchema = z.looseObject({
   protection: z.looseObject({ disableRightClick: bool, disableImageDrag: bool }).optional(),
 
   sitePassword: str,
+  // Layout and image narrowed by resolveGate, which falls back to the defaults.
+  gate: z
+    .looseObject({
+      layout: str,
+      image: str,
+      photo: str,
+      kicker: str,
+      title: str,
+      text: str,
+      button: str,
+    })
+    .optional(),
 
   watermark: z
     .looseObject({

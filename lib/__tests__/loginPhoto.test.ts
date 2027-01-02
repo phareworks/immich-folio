@@ -98,6 +98,7 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     mapTiles: { provider: 'osm' },
     transitions: true,
     scrollToTop: true,
+    gate: { layout: 'card', image: 'stock' },
     analytics: false,
     proofing: { enabled: false, allowMailto: false, allowGuestUploads: false },
     aboutEnabled: false,

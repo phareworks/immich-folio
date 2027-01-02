@@ -392,6 +392,8 @@ export interface AppConfig {
    * Plaintext or `scrypt:salt:hash`, same as every other password in the app.
    */
   sitePassword: string;
+  /** The site password page: layout, picture and wording. */
+  gate: GateConfig;
   protection?: {
     disableRightClick?: boolean;
     disableImageDrag?: boolean;
@@ -630,6 +632,8 @@ export interface SettingsYaml {
   };
   /** Puts the whole public site behind one password. `SITE_PASSWORD` overrides it. */
   sitePassword?: string;
+  /** The site password page: layout, picture and wording. */
+  gate?: GateYaml;
   watermark?: {
     enabled?: boolean;
     text?: string;
@@ -658,6 +662,47 @@ export const COLOR_MODES: ColorMode[] = ['dark', 'light', 'auto'];
 
 export function resolveColorMode(raw?: string): ColorMode {
   return (COLOR_MODES as string[]).includes(raw ?? '') ? (raw as ColorMode) : 'dark';
+}
+
+/** `home` takes the shape of the home page, whichever `theme.heroStyle` that is. */
+export const GATE_LAYOUTS = ['card', 'home'] as const;
+/** Anything but `stock` makes photos visible to anyone who has the address. */
+export const GATE_IMAGES = ['stock', 'hero', 'photo'] as const;
+
+/** Wording of the site password page; an unset text keeps the built-in one. */
+interface GateTexts {
+  /** Small line above the heading; the site subtitle by default. */
+  kicker?: string;
+  title?: string;
+  text?: string;
+  button?: string;
+}
+
+export interface GateYaml extends GateTexts {
+  layout?: string;
+  image?: string;
+  /** Immich asset ID, used with `image: photo`. */
+  photo?: string;
+}
+
+export interface GateConfig extends GateTexts {
+  layout: (typeof GATE_LAYOUTS)[number];
+  image: (typeof GATE_IMAGES)[number];
+  photo?: string;
+}
+
+export function resolveGate(raw?: GateYaml | null): GateConfig {
+  const gate: GateConfig = {
+    layout: GATE_LAYOUTS.find((value) => value === raw?.layout) ?? 'card',
+    image: GATE_IMAGES.find((value) => value === raw?.image) ?? 'stock',
+  };
+  const keys = ['photo', 'kicker', 'title', 'text', 'button'] as const;
+  for (const key of keys) {
+    // Hand-edited YAML can hold a number here, e.g. `title: 2026`.
+    const value = String(raw?.[key] ?? '').trim();
+    if (value) gate[key] = value;
+  }
+  return gate;
 }
 
 export interface ExifDisplayYaml {

@@ -15,6 +15,7 @@ import { checkAssetAccess } from '@/lib/publishedAssets';
 import { isAdminAuthenticated } from '@/lib/admin/auth';
 import { decodeAssetId } from '@/lib/tokens';
 import { getConfig } from '@/lib/config';
+import { gatePhotoIds } from '@/lib/gate';
 import { env } from '@/lib/env';
 import { checkRateLimit, getClientIp, retryAfterSeconds } from '@/lib/rate-limit';
 import { siteLockResponse } from '@/lib/auth';
@@ -70,13 +71,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   // The page-level gate does not cover route handlers — without this a locked
   // site would still serve to anyone holding the URL.
-  const locked = siteLockResponse(request);
-  if (locked) return locked;
-
+  // The photos the operator chose to show on the password page are the one
+  // exception.
   const { id: token } = await params;
 
   // Decode the opaque token back to an Immich asset ID
   const assetId = decodeAssetId(token);
+  const locked = siteLockResponse(request);
+  if (locked && !(assetId && gatePhotoIds(config).includes(assetId))) return locked;
+
   if (!assetId) {
     console.error(`[Image API] ❌ Invalid token: ${token.substring(0, 10)}...`);
     return NextResponse.json({ error: 'Invalid token' }, { status: 400 });

@@ -20,6 +20,7 @@ import {
   findAlbumSlugCollisions,
   resolveExifDisplay,
   resolveColorMode,
+  resolveGate,
   clamp,
   PHOTO_GRID_COLUMNS_MIN,
   PHOTO_GRID_COLUMNS_MAX,
@@ -866,6 +867,7 @@ function deriveConfig(): AppConfig {
         proofing: { enabled: true, allowMailto: false, allowGuestUploads: false },
         ...(loadedSettings || {}),
         sitePassword: '',
+        gate: undefined,
       }
     : loadedSettings || {};
 
@@ -892,6 +894,7 @@ function deriveConfig(): AppConfig {
       // Nothing to protect yet, and a gate here would sit in front of the
       // setup screen that is trying to tell the operator what is missing.
       sitePassword: '',
+      gate: resolveGate(undefined),
       seo: {
         title: 'Setup Required',
         description: 'Please configure Immich Folio',
@@ -965,6 +968,11 @@ function deriveConfig(): AppConfig {
     // Env wins, so a deployment can rotate the site password without touching
     // settings.yaml — the same precedence the Immich credentials use.
     sitePassword: demo ? '' : (env.SITE_PASSWORD ?? settings.sitePassword ?? ''),
+    gate: (() => {
+      const gate = resolveGate(settings.gate);
+      const photo = gate.photo && validateUuid(gate.photo, 'settings.yaml gate.photo');
+      return { ...gate, photo: photo || undefined };
+    })(),
     seo: {
       title: siteSeoTitle,
       description:

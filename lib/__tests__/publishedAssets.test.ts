@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
     albums: ['album-pub', 'album-offline'],
     standaloneAlbums: ['album-pub'],
     heroImages: ['hero-1'],
+    gate: { layout: 'card', image: 'photo', photo: 'gate-photo' },
     albumSettings: {
       'album-pub': { heroImage: 'album-hero' },
       'album-offline': { heroImage: 'offline-hero' },
@@ -156,6 +157,7 @@ describe('isPublishedAsset', () => {
     ['an album photo', 'a1'],
     ['an album thumbnail', 'thumb'],
     ['a homepage hero', 'hero-1'],
+    ['the photo on the password page', 'gate-photo'],
     ['an album hero', 'album-hero'],
     ['the about portrait', 'portrait-1'],
     ['a journal cover', 'j-cover'],

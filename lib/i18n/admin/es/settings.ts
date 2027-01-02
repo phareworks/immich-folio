@@ -69,8 +69,9 @@ export const settings: AdminDictionary['settings'] = {
         seoMeta: '02 — METADATOS',
         seoCrawler: '03 — RASTREADORES',
         access: '01 — ACCESO',
-        deterrents: '02 — PROTECCIÓN',
-        watermark: '03 — MARCA DE AGUA',
+        gate: '02 — PÁGINA DE CONTRASEÑA',
+        deterrents: '03 — PROTECCIÓN',
+        watermark: '04 — MARCA DE AGUA',
         profile: '01 — PERFIL',
         gearBio: '02 — EQUIPO Y BIO',
       },
@@ -452,6 +453,29 @@ export const settings: AdminDictionary['settings'] = {
     noIndexDesc: 'Indica a los buscadores que NO indexen este sitio en sus resultados',
     noFollow: 'nofollow (no seguir enlaces)',
     noFollowDesc: 'Indica a los rastreadores de los buscadores que no sigan los enlaces salientes',
+  },
+
+  gate: {
+    title: 'Página de contraseña',
+    sub: 'Lo que ven los visitantes antes de introducir la contraseña del sitio.',
+    layout: 'Disposición',
+    layouts: { card: 'Imagen centrada', home: 'Como la página de inicio' },
+    image: 'Imagen',
+    images: {
+      stock: 'Imagen incluida',
+      hero: 'Fotos de la página de inicio',
+      photo: 'Una foto a tu elección',
+    },
+    pickPhoto: 'Elegir una foto',
+    changePhoto: 'Cambiar foto',
+    imagePublic: 'Estas fotos son visibles sin contraseña para cualquiera que tenga la dirección.',
+    imageNone:
+      'El estilo de la página de inicio no tiene imagen, así que esta página tampoco la muestra.',
+    kicker: 'Línea sobre el título',
+    heading: 'Título',
+    text: 'Texto',
+    button: 'Botón',
+    textsHint: 'Un campo vacío usa el texto que se muestra en él.',
   },
 
   security: {

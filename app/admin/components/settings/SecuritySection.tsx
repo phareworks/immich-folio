@@ -5,11 +5,12 @@ import ToggleCard from '../fields/ToggleCard';
 import PasswordField from '../fields/PasswordField';
 import EnvLockNote from '../fields/EnvLockNote';
 import { resolveWatermarkOpacity } from '@/lib/config/schema';
+import GateSection from './GateSection';
 import { InfoPopover, SplitSection } from './fields';
 import type { SectionProps } from './types';
 import { rich, useAdminDictionary } from '../AdminI18n';
 
-export default function SecuritySection({ settings, update, envLocks }: SectionProps) {
+export default function SecuritySection({ settings, update, updateMany, envLocks }: SectionProps) {
   const dict = useAdminDictionary();
   const t = dict.settings.security;
   const v3 = dict.settings.editor.v3;
@@ -55,6 +56,8 @@ export default function SecuritySection({ settings, update, envLocks }: SectionP
           {passwordLock && <EnvLockNote variable={passwordLock} />}
         </div>
       </SplitSection>
+
+      <GateSection settings={settings} update={update} updateMany={updateMany} />
 
       <SplitSection
         num={v3.num.deterrents}

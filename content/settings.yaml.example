@@ -35,6 +35,17 @@ lang: "en"
 # notice and the privacy page stay reachable too; the password page links them.
 # So does the contact form, which the legal notice links as a contact channel.
 # sitePassword: "scrypt:..."
+#
+# The password page itself. All optional; a text left out keeps the built-in one.
+# With image hero or photo, those photos are visible without the password.
+# gate:
+#   layout: home         # card (default) or home: same shape as the home page
+#   image: hero          # stock (default), hero or photo
+#   photo: "asset-uuid"  # only with image: photo
+#   kicker: "Photos from our travels"  # default: the site subtitle
+#   title: "Family album"
+#   text: "Enter the password from your invitation."
+#   button: "Show the photos"
 
 # What a first-time visitor sees: dark (default), light, or auto to follow
 # their operating system. Their own choice from the header toggle overrides it.

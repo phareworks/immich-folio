@@ -149,7 +149,7 @@ Eight sections, each at its own URL (`/admin/settings/theme`, …):
 | **Footer**                | Name, Instagram, email, website, and the header navigation links                                                                    |
 | **Legal**                 | Impressum toggle and all legal fields, the contact form and its notification, the privacy policy                                    |
 | **SEO**                   | Meta title, page title template, description, noindex, nofollow                                                                     |
-| **Security & Protection** | Right-click and image-drag deterrents, lightbox watermark (text, position, opacity)                                                 |
+| **Security & Protection** | Site password, password page (layout, picture, wording), right-click and image-drag deterrents, lightbox watermark                  |
 | **About**                 | Portrait asset, name, location, gear list, and the biography — written to `content/about.md`                                        |
 
 Theme presets, grid layouts, photo frames, hero styles and the Google search snippet are picked from **preview cards** rather than text fields, so the effect of a choice is visible before saving. A light/dark toggle previews both variants of a preset.

@@ -32,6 +32,7 @@ import {
   getPublishedAssetsEpoch,
   resetPublishedAssetsEpochForTest,
 } from './cache';
+import { gatePhotoIds } from './gate';
 import { immich } from './immich';
 import { collectAssetIds, parseJournalMarkdown, type JournalBlock } from './journal';
 import { listJournalEntries, readJournalEntry } from './admin/journal-service';
@@ -269,6 +270,8 @@ async function build(): Promise<PublishedIndex> {
   );
 
   (config.heroImages ?? []).forEach(addPublic);
+  // A photo picked for the password page need not be in any album on the site.
+  gatePhotoIds(config).forEach(addPublic);
   for (const [albumId, settings] of Object.entries(albumSettings)) {
     if (settings.heroImage && online.has(albumId)) addAlbumAsset(albumId, settings.heroImage);
   }

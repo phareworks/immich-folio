@@ -68,8 +68,9 @@ export const settings: AdminDictionary['settings'] = {
         seoMeta: '02 — MÉTADONNÉES',
         seoCrawler: '03 — INDEXATION',
         access: '01 — ACCÈS',
-        deterrents: '02 — PROTECTION',
-        watermark: '03 — FILIGRANE',
+        gate: '02 — PAGE DE MOT DE PASSE',
+        deterrents: '03 — PROTECTION',
+        watermark: '04 — FILIGRANE',
         profile: '01 — PROFIL PERSONNEL',
         gearBio: '02 — MATÉRIEL & BIO',
       },
@@ -428,6 +429,29 @@ export const settings: AdminDictionary['settings'] = {
     noIndexDesc: 'Demande aux moteurs de recherche de NE PAS indexer ce site dans leurs résultats',
     noFollow: 'nofollow (ne pas suivre les liens)',
     noFollowDesc: 'Demande aux robots des moteurs de recherche de ne pas suivre les liens sortants',
+  },
+
+  gate: {
+    title: 'Page de mot de passe',
+    sub: 'Ce que voient les visiteurs avant de saisir le mot de passe du site.',
+    layout: 'Disposition',
+    layouts: { card: 'Image centrée', home: 'Comme la page d’accueil' },
+    image: 'Image',
+    images: {
+      stock: 'Image fournie',
+      hero: 'Photos de la page d’accueil',
+      photo: 'Une photo de votre choix',
+    },
+    pickPhoto: 'Choisir une photo',
+    changePhoto: 'Changer de photo',
+    imagePublic: 'Ces photos sont visibles sans mot de passe par toute personne ayant l’adresse.',
+    imageNone:
+      'Le style de la page d’accueil n’a pas d’image, cette page n’en affiche donc pas non plus.',
+    kicker: 'Ligne au-dessus du titre',
+    heading: 'Titre',
+    text: 'Texte',
+    button: 'Bouton',
+    textsHint: 'Un champ vide utilise le texte qui y est affiché.',
   },
 
   security: {
