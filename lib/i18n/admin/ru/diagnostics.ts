@@ -97,14 +97,14 @@ export const diagnostics = {
       `Изображений в кэше на диске: ${entries} (${usedMb} / ${maxMb} МБ)`,
     diskCacheDetail: (hits: number, misses: number) =>
       hits + misses > 0
-        ? `Попаданий: ${Math.round((hits / (hits + misses)) * 100)}% (${hits} попало, ${misses} промахов). Очищается вместе с кэшем памяти при перезагрузке.`
-        : 'Миниатюры и превью кэшируются на диске. Очищается вместе с кэшем памяти при перезагрузке.',
+        ? `Попаданий: ${Math.round((hits / (hits + misses)) * 100)}% (${hits} попало, ${misses} промахов). Очищается вместе с кэшем памяти при сбросе кэша.`
+        : 'Миниатюры и превью кэшируются на диске. Очищается вместе с кэшем памяти при сбросе кэша.',
     diskCachePrewarming: (warmed: number, queued: number) =>
       `Прогрев в фоне (готово: ${warmed}, в очереди: ${queued}).`,
     diskCachePrewarmed: (warmed: number, skipped: number) =>
       `Последний прогрев: добавлено ${warmed}, уже в кэше ${skipped}.`,
     diskCachePrewarmFailed: (failed: number) => `Ошибок при прогреве: ${failed}.`,
-    clearing: 'Перезагрузка…',
+    clearing: 'Очистка…',
     clearCache: 'Очистить кэш',
     clearCacheSuccess: 'Кэш очищен, настройки перезагружены.',
     clearCacheFailed: (status: number) => `Не удалось очистить кэш (HTTP ${status}).`,

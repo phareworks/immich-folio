@@ -341,7 +341,7 @@ export const journal = {
   },
 
   lighttable: {
-    title: (albumName?: string) => (albumName ? `Просмотр: ${albumName}` : 'Световой стол альбома'),
+    title: (albumName?: string) => (albumName ? `Просмотр: ${albumName}` : 'Просмотр альбома'),
     albumStats: (total: number, favs: number) =>
       favs > 0 ? `${total} фото · избранных: ${favs}` : `${total} фото`,
     filterAll: (n: number) => `Все (${n})`,

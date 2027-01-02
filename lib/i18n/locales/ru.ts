@@ -422,7 +422,7 @@ export const ru = {
     saveToPhotos: (n: number) => `Сохранить в «Фото» (${n})`,
     saveToPhotosSingle: 'Сохранить в «Фото»',
     saveToPhotosPreparing: (done: number, total: number) => `Загрузка ${done} / ${total}…`,
-    saveToPhotosReady: (n: number) => `Нажмите, чтобы сохранить ${n} в «Фото»`,
+    saveToPhotosReady: (n: number) => `Нажмите, чтобы сохранить фото (${n}) в «Фото»`,
     saveToPhotosLimit: (max: number) => `Максимум ${max} фото за раз — для большего скачайте ZIP.`,
     saveToPhotosError: 'Не удалось подготовить фото — попробуйте скачать ZIP.',
     downloadSelectedZip: (n: number) => `Скачать ZIP (${n})`,
